@@ -1,0 +1,19 @@
+THE RED PANEL
+Copyright 2026 Matt Macri. Licensed under the GNU General Public License, version 3 or (at your option) any later
+version (see LICENSE). Every source file carries SPDX-License-Identifier: GPL-3.0-or-later.
+
+Built with the VIBE FM SDK (Apache License 2.0, Copyright 2026 Sven Trogus (zvenson)). The SDK is not part of this
+repository (clone it into sdk/, see README.md), but the built red-panel.wasm contains the SDK's runtime and drawing code
+(sdk/src/vibe_sdk.c, vibe_font.c), so its notice applies to the binary:
+
+  This product includes software developed by Sven Trogus (zvenson) – the VIBE FM SDK.
+  Licensed under the Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+  "VIBE FM" is a trademark of Sven Trogus.
+
+The display fonts in the SDK's vibe_font.c are glyph bitmaps rendered from JetBrains Mono and Archivo, licensed under the
+SIL Open Font License 1.1 (the SDK's LICENSE-FONTS).
+
+Inspirations (named only as inspirations; no code, artwork or trademarks are used): Buchla (Music Easel, 292 Dual Lopass
+Gate, 259, 266), Verbos Electronics, Make Noise, Teletronix LA-2A, Elektron Digitakt. All trademarks belong to their owners;
+this project is not affiliated with or endorsed by any of them. The opossum mascot and the icon are original artwork
+by this project, licensed GPL-3.0-or-later like the rest.
