@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| Status | proposed (implemented in `main.c`; needs the owner's confirmation) |
+| Status | superseded by [ADR 0020](0020-midi-omni-by-default.md) (MULTI mode keeps this rule) |
 | Date | 2026-12-16 |
 | Deciders | PLATFORM; Owner |
 | Relates to | `main.c` `track_of_channel()`; `notes/platform.md` contract issue 9; S5.1.1.1; OI-14 |

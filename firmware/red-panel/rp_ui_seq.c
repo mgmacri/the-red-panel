@@ -485,12 +485,13 @@ static void draw_song_tab(void)
   rpw_led(354, 121, 5, RPC_BLUE, RP.song_loop ? 1.0f : 0.0f);
   vg_text(RP.song_loop ? "LOOPS" : "STOPS AT END", 366, 113, VG_SMALL, RPC_CREAM, VG_LEFT);
   cati(cat(cati(cat(b, "ROW "), n ? clampi(song_cur + 1, 1, n) : 0), " OF "), n);
-  vg_text(b, 350, 135, VG_SMALL, RPC_CREAM, VG_LEFT);
+  vg_text(b, 350, 131, VG_SMALL, RPC_CREAM, VG_LEFT);
   if (ST.song_row >= 0 && RP.song_mode) {
     cati(cat(cati(cat(b, "NOW ROW "), ST.song_row + 1), " REP "), ST.song_rep + 1);
-    vg_text(b, 350, 153, VG_BOLD, RPC_CREAM, VG_LEFT);
-  } else { cati(cat(b, "MUTES OF T"), UI.track + 1); vg_text(b, 350, 153, VG_SMALL, RPC_CREAM, VG_LEFT); }
-  vg_text("PADS 1-8: MUTES", 350, 174, VG_SMALL, RPC_CREAM, VG_LEFT);
+    vg_text(b, 350, 148, VG_BOLD, RPC_CREAM, VG_LEFT);
+  } else { cati(cat(b, "MUTES OF T"), UI.track + 1); vg_text(b, 350, 148, VG_SMALL, RPC_CREAM, VG_LEFT); }
+  vg_text("PADS 1-8: MUTES", 350, 165, VG_SMALL, RPC_CREAM, VG_LEFT);
+  vg_text("PADS 9-13: ROWS", 350, 182, VG_SMALL, RPC_CREAM, VG_LEFT);   /* the five rows shown, top to bottom */
 }
 
 /* ---- the four values ------------------------------------------------------------------------------------------ */
@@ -879,7 +880,7 @@ static int ev_song(const vibe_event *e)
   if (e->type == VIBE_EV_PAD) {
     if (!e->down || e->id > 15) return 1;
     if (e->id < 8) { if (w) { w->mutes ^= (uint8_t)(1u << e->id); rp_edit_touch_global(); } }
-    else if (song_top + e->id - 8 <= n) song_cur = song_top + e->id - 8;     /* the lower eight: pick a visible row */
+    else if (e->id - 8 < SONG_VIS && song_top + e->id - 8 <= n) song_cur = song_top + e->id - 8;   /* 9-13: the five rows on the screen */
     return 1;
   }
   if (e->type == VIBE_EV_ENCODER) {
@@ -1012,7 +1013,7 @@ static void seq_pads(void)
       int m = song_cur < n ? (RP.song[song_cur].mutes >> i) & 1 : 1;
       vibe_led_pad(i, RPC_TRACK[i], m ? 0.06f : 0.8f);
       int r = song_top + i;
-      if (r > n) vibe_led_pad(8 + i, 0, 0.0f);
+      if (i >= SONG_VIS || r > n) vibe_led_pad(8 + i, 0, 0.0f);   /* 14-16: no row on the screen, dark (and inert) */
       else if (r == song_cur) vibe_led_pad(8 + i, RPC_WHITE, 1.0f);
       else vibe_led_pad(8 + i, r == ST.song_row ? RPC_ORANGE : RPC_PANEL_HI, r == n ? 0.08f : (r == ST.song_row ? 0.8f : 0.3f));
     }
@@ -1050,7 +1051,7 @@ static const char *const HELP_STEP[] = {
 };
 static const char *const HELP_PAT[] = {
   "DATA", "the pattern (AT END or AT ONCE, as F2 says)",
-  "A / B", "track / sound   (MUTES: PUSH = mute, SHIFT solo)",
+  "A / B", "track / browse sounds  (MUTES: PUSH mute, SHIFT solo)",
   "ENCODER 1-4", "LENGTH SCALE SWING TEMPO  (SHIFT: coarse)",
   "F1 BANK", "next bank A-D  (SHIFT: back)",
   "F2", "AT END / AT ONCE: when a new pattern takes over",
@@ -1065,13 +1066,13 @@ static const char *const HELP_SONG[] = {
   "DATA / ENC 4", "the row",
   "PUSH / F6 GO", "the song jumps to this row",
   "ENCODER 1-3", "PATTERN (SHIFT: by bank), REPEATS, MUTES",
-  "A / B", "the track for MUTES (the bold number) / sound",
+  "A / B", "the track for MUTES (the bold number) / browse",
   "F1 SONG", "PLAY runs the song / loops the pattern",
   "F2 LOOP", "the song starts over at its end",
   "F3 INSERT", "a new row after the cursor",
   "F4 DELETE", "the row: twice (SURE?), then UNDO",
   "F5 END", "the song ends after this row",
-  "TOUCH / PADS", "a row; a dot = mute (pads 1-8 / 9-13 rows)",
+  "TOUCH / PADS", "a row; a dot = mute (pads 1-8; 9-13 = the 5 rows)",
   SF_ROW,
 };
 static int seq_help(const char *const **rows)

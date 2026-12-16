@@ -21,8 +21,8 @@ Your work saves itself 3 s after each edit, and with the DAW project.
 |---|---|---|
 | 1 | A key, a pad or a MIDI note | Track 1, BONGO LO: a wooden drum pluck. |
 | 2 | **PLAY** | The demo "POSSUM STRUT" on all eight tracks. **STOP** stops it. |
-| 3 | **Encoder 3** (DECAY) on PLAY | A longer or shorter vactrol ring. |
-| 4 | **A** | The next track. The keys play it. |
+| 3 | **Encoders 1–4** on PLAY: TILT, FOLD, DECAY, WOOD | Each changes every sound: darker / thinner, more folds, a longer vactrol ring, more wood. |
+| 4 | **A**, then **B** | **A**: the next track; the keys play it. **B**: the next factory sound on it. Tap `UNDO SOUND` to get yours back. |
 | 5 | **F5 MUTE** | The track is muted. Its tab shows an X. Press again to unmute. |
 | 6 | **K3**, then a pad (or **A**, **B** and the **DATA** push) | A matrix route is plugged. **Encoder 3** sets its amount. |
 | 7 | **K6**, **F1 LOCK**, then **encoder 1** | Only the cursor step gets more FOLD. **F1** again lets go. |
@@ -34,7 +34,7 @@ Your work saves itself 3 s after each edit, and with the DAW project.
 |---|---|
 | **K1 – K6** | SOUND · GATE · MATRIX · KEYS · FX · SEQ |
 | **RETURN** | Back to PLAY (first lets go of a latched step) |
-| **A / B / DATA** | Track / sound (loads a factory sound, no UNDO) / pattern |
+| **A / B / DATA** | Track / browse the factory sounds (heard at once; the `UNDO SOUND` chip brings yours back) / pattern |
 | **DATA** push | As the legend strip says (`PUSH …`). Hold 0.6 s = FOCUS. |
 | **Encoders 1–4** | The four values above the soft keys. SHIFT = fine. |
 | **F1 – F6** | As captioned. `SURE?` = press again within 3 s; then `UNDO`. |

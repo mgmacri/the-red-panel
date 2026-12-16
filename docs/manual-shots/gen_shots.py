@@ -22,6 +22,7 @@ def tab(i, n):                      # tap tab i of n (rp_ui.c tab_field: fw = 46
 def note(n, hold=0.1): ev(9, n, 1, 0.9); w(hold); ev(9, n, 0, 0); w()
 def shot(n): w(0.12); steps.append({"t": t[0], "shot": n}); w(0.1)
 def tap_shift(): ev(3, SHIFT, 1, 0); w(0.08); ev(3, SHIFT, 0, 0); w(0.4)
+UNDO_X = 370                        # the UNDO SOUND chip in the legend strip (left of the SHIFT chip)
 def hold(b, sec=0.75): ev(3, b, 1, 0); w(sec); ev(3, b, 0, 0); w()
 
 # ---- PLAY, stopped, then the overview
@@ -77,6 +78,12 @@ tap_shift(); shot("seq-grid-shift-latched"); tap_shift()
 btn(RET); hold(DPUSH); enc(ED, 3); shot("play-focus"); btn(RET)
 # ---- MOTION CALM
 btn(F3); shot("play-calm"); btn(F3)
+# ---- B BROWSES (polish 2026-12-16): edit FOLD (header: EDITED), B twice (preview toast + UNDO SOUND chip), the chip
+#      alone after the toast, a tap on the chip (the edited sound is back, EDITED again)
+enc(E2, 6); w(2.4); shot("play-edited")
+enc(EB, 1); enc(EB, 1); shot("play-browse")
+w(2.4); shot("play-browse-chip")
+touch(UNDO_X, 207); w(2.4); shot("play-browse-undone")
 
 json.dump({"about": "THE RED PANEL operator manual screenshots (docs/manual-shots/gen_shots.py)",
            "seconds": round(t[0] + 0.5, 2), "steps": steps}, open(sys.argv[1], "w"), indent=0)

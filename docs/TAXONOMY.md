@@ -17,12 +17,12 @@ Work is split into five levels. Each level answers one question.
 | **Milestone** | *When* are we at a safe stopping point? | Hours to a day | `M<n>` | `M2` |
 | **Epic** | *Which large capability* are we building? | One module or one area | `E<m>.<n>` | `E2.3` |
 | **Feature** | *What can the product do* when this is finished? | One visible ability | `F<m>.<e>.<n>` | `F2.3.1` |
-| **Story** | *Who needs what, and why?* | One need, testable | `S<m>.<e>.<f>.<n>` | `S2.3.1.2` |
-| **Task** | *What does one agent do next?* | Half a day or less | `T<m>.<e>.<f>.<s>.<letter>` | `T2.3.1.2.a` |
+| **Story** | *Who needs what, and why?* | One need, testable | `S<m>.<e>.<f>.<n>` | `S2.3.1.1` |
+| **Task** | *What does one agent do next?* | Half a day or less | `T<m>.<e>.<f>.<s>.<letter>` | `T2.3.1.1.a` |
 
 Rules for IDs:
 
-- The numbers of the parents are part of the ID. `T2.3.1.2.a` is the first task of story `S2.3.1.2`, in feature `F2.3.1`, in epic `E2.3`, in milestone `M2`.
+- The numbers of the parents are part of the ID. `T2.3.1.1.a` is the first task of story `S2.3.1.1`, in feature `F2.3.1`, in epic `E2.3`, in milestone `M2`.
 - Milestones count from 0. Everything else counts from 1. Tasks use lower-case letters.
 - **IDs are never reused.** An item that is dropped keeps its ID and gets the status `deferred`.
 - In text, write the ID first and then the title: "S1.4.1.1 · Pluck it and it rings".
@@ -145,7 +145,7 @@ Prefer the method highest in this table that can prove the point. A listening te
 | `done` | Meets the [definition of done](playbook/definition-of-done.md), **with evidence** (a notes file, a test run, a commit) | Integrator |
 | `deferred` | Consciously not done in this release | Integrator or owner |
 
-A story is `done` only when all its tasks are `done` and its acceptance criteria pass.
+A story is `done` only when all its tasks are `done` or `deferred` (with a reason), none is open, and its acceptance criteria pass. A story whose only open criterion is an owner listening test or approval stays `in progress` and its evidence says "awaiting owner". A feature, epic or milestone has no status cell: it is `done` when all its stories are `done` or `deferred`, `in progress` when some are `done` or `in progress`, and `ready` when none has started. A task marked `deferred` says to when, or why. When an acceptance criterion is changed because the build showed a better number, the story says **Changed** and the date (amended 16 Dec 2026).
 
 ### 2.7 Owner role
 
@@ -249,7 +249,13 @@ Rules:
 | **House layout** | The platform's standard screen layout: header, tabs, four values, six soft keys. |
 | **Soft key** | One of the six buttons F1 to F6 under the display. Its caption is drawn on the screen. |
 | **FOCUS** | The platform's way to reach every on-screen control with one knob (DATA) and one button. |
-| **Toast** | A short message shown for about one second. |
+| **Toast** | A short message shown for 2.2 seconds in the legend strip. Never the only place a fact appears. |
+| **Chip** | A small label on the screen that shows a lasting state, for example `OCT +1`, `FILL ON` or `MIDI OMNI`. |
+| **Badge** | A small mark on a control or a step, for example the lock flag. |
+| **Latch** | A button that stays on after you let go, so that you do not have to hold two controls at once (the SHIFT latch, the F1 LOCK latch). |
+| **MOTION** | The PLAY page switch (F3) between FULL animation and CALM, a still pose. |
+| **SURE? / UNDO** | The two-press confirmation before a destructive action, and the one-level take-back after it. |
+| **Evidence** | The test, script, screenshot or note that shows a story's acceptance criteria. Every story in the SRS has an Evidence line. |
 | **`vibe-check`** | The platform's compliance tool. A firmware must pass it. |
 | **`wasmtest`** | The platform's tool that plays a scripted performance and saves the sound and screenshots. |
 | **`wasmcheck`** | This project's compile-only check of single files for the real target. |

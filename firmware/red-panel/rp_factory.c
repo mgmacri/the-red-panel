@@ -97,10 +97,12 @@ static const fsound SOUNDS[] = {
       { RP_ENV_DEC, 0.55f }, { RP_ENV_MODE, 0.5f }, { RP_PORTA, 0.35f }, { RP_SEND, 0.3f }, { RP_LPG_VEL, 0.9f },
       { RP_LEVEL, 0.65f }, END },
     { { ENV, RP_DST_LPG, 100 }, { ENV, RP_DST_FOLD, 35 }, { PRS, RP_DST_FOLD, 50 }, { MOD, RP_DST_PITCH, 1 }, { PRE, RP_DST_SCAN, 50 } } },
-  { "DRONE",                    /* self-cycling swells, random scan, a slow LFO walking it across the field */
+  { "DRONE",                    /* self-cycling swells (E.MODE CYCLE): one held key / a HOLD / an endless step and it
+                                   breathes by itself – the cycle runs only while the gate is up, so STOP and ALL OFF
+                                   still silence it (rp_mod.c); random scan, a slow LFO walking it across the field */
     { HARM(0.7f, 0.6f, 0.6f, 0.5f, 0.5f, 0.5f, 0.4f, 0.4f), { RP_SCAN_MIX, 0.8f }, { RP_SCAN_CENTER, 0.3f }, { RP_SCAN_WIDTH, 0.3f },
       { RP_FOLD, 0.2f }, { RP_WOOD, 0.5f }, { RP_WOOD_TONE, 0.15f }, { RP_MOD_RANGE, 0.0f }, { RP_MOD_RATE, 0.1f },
-      { RP_LPG_MODE, 0.0f }, { RP_LPG_DECAY, 0.8f }, { RP_ENV_ATK, 0.8f }, { RP_ENV_DEC, 0.75f }, { RP_ENV_MODE, 0.5f },
+      { RP_LPG_MODE, 0.0f }, { RP_LPG_DECAY, 0.8f }, { RP_ENV_ATK, 0.8f }, { RP_ENV_DEC, 0.75f }, { RP_ENV_MODE, 1.0f },
       { RP_RND_RATE, 0.3f }, { RP_RND_SMOOTH, 1.0f }, { RP_SEND, 0.45f }, { RP_LEVEL, 0.53f }, END },
     { { ENV, RP_DST_LPG, 70 }, { RND, RP_DST_SCAN, 50 }, { MOD, RP_DST_WIDTH, 20 }, { MOD, RP_DST_PAN, 40 }, { PRS, RP_DST_FOLD, 50 } } },
 

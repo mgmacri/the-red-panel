@@ -7,6 +7,7 @@
 > - **How it is ranked.** Score = value x 2 - effort - risk. Higher is better. The top three are FM-01, FM-02 and FM-03.
 > - **The two-effects rule.** The owner said: only a spring reverb and a levelling amplifier. Anything that would be a third effect is marked **OUT** and is not ranked, unless the owner changes the rule.
 > - **Names.** Product names say what inspired an idea. Nothing would be copied.
+> - **Checked.** On 16 Dec 2026 against the final contract (`rp.h`): 8 sources, 8 destinations, 48 track parameters, 9 effect parameters, and the CPU numbers measured in the notes.
 
 ## 1. How to read the table
 
@@ -20,15 +21,16 @@
 
 What "fits the contract" means today:
 
-- The matrix has exactly 8 sources and 8 destinations, stored as one bit per destination in a byte (`mtx_on`). **Adding a ninth source or destination changes the stored format and the 8 x 8 grid.** Cheap additions therefore *replace or extend what an existing source does*, or add parameters only.
-- Parameters are append-only (`enum rp_param`). New parameters go at the end. Each new parameter is lockable in the sequencer for free.
-- CPU is the tightest budget: 8 voices already carry 8 partials, a folder, a wood body and a gate each.
+- The matrix has exactly 8 sources (ENV, MOD, RANDOM, PULSER, PRESS, KEY, SVS, PRESET) and 8 destinations (PITCH, SCAN, WIDTH, FOLD, FM, LPG, M.RATE, PAN), stored as one bit per destination in a byte (`mtx_on`). It is unchanged since the first design. **Adding a ninth source or destination changes the stored format and the 8 x 8 grid.** Cheap additions therefore *replace or extend what an existing source does*, or add parameters only.
+- Parameters are append-only (`enum rp_param`; there are 48 today, `RP_P_COUNT`). New parameters go at the end. Each new parameter is lockable in the sequencer for free.
+- **Two limits found in the build.** The host accepts 256 parameters: 43 are fixed, which leaves 26 per track for DAW parameters (`notes/platform.md`). And `rp_keys_cfg` has **no reserve byte left**: `midi_mode` and `motion` used the last ones, so a new keyboard setting needs a format version and a migration test.
+- CPU is the tightest budget: 8 voices already carry 8 partials, a folder, a wood body and a gate each. **Measured on 16 Dec 2026** (`notes/osc.md`, `notes/lpg.md`, `notes/fx.md`, `vibe-check`): oscillator 14.2 / 35.7 / 45.9 ns per sample per voice for the three folder settings measured, gate 13.5 ns, spring 38.5 ns (521 instructions), leveller 20 ns (157 instructions). `vibe-check` on the build machine: mean 2.9 - 3.1 %, 99.9th percentile 5.9 - 10.7 %, peak 24 - 89 % of a 128-frame block, against a 25 % budget. There is room for one more small voice stage, not for twelve filters per voice. No device number exists (SRS OI-10).
 
 ## 2. Ranked candidates
 
 | Rank | ID | Module (inspiration) | What it adds | Value | Effort | Risk | Score | Fit |
 |---|---|---|---|---|---|---|---|---|
-| 1 | FM-01 | **Krell-patch generator** | One button makes a track play itself: random pitch, random envelope times, self-cycling | 4 | 1 | 1 | 6 | No DSP. A factory sound plus matrix routes that already exist (RANDOM to PITCH, self-cycling envelope, PULSER). Perhaps one soft key "KRELL" that writes those settings. Note: the self-cycling envelope runs only while the gate is high (SRS OI-15), so the patch needs HOLD or a step of endless length. No CPU. |
+| 1 | FM-01 | **Krell-patch generator** | One button makes a track play itself: random pitch, random envelope times, self-cycling | 4 | 1 | 1 | 6 | **Partly done:** the factory sound KRELL BLIP exists (a self-cycling envelope re-strikes and each cycle draws a new random pitch and scan; measured sane, never auditioned). What is left is the one-button generator. No DSP. Matrix routes that already exist (RANDOM to PITCH, self-cycling envelope, PULSER). Perhaps one soft key "KRELL" that writes those settings. Note: the self-cycling envelope runs only while the gate is high (SRS OI-15), so the patch needs HOLD or a step of endless length. No CPU. |
 | 2 | FM-02 | **Second gate flavour** (Make Noise Optomix style) | A faster, brighter gate response next to the slow one | 4 | 2 | 1 | 5 | One more choice in a new stepped parameter `LPG_TYPE`, appended. A second constant set in `rp_lpg.c`. No CPU change. |
 | 3 | FM-03 | **Full source of uncertainty** (Buchla 266 style) | Quantised random, "stored random" with distribution control, sample and hold | 4 | 2 | 1 | 5 | Extends source RANDOM. Two or three appended parameters (distribution, quantise steps). Control rate only: tiny CPU. |
 | 4 | FM-04 | **Twin oscillator mode** (Buchla 259 style) | The modulation oscillator can also be heard, with its own level, for two-oscillator tones and hard sync | 4 | 2 | 2 | 4 | Appended parameters `MOD_LEVEL`, `SYNC`. The modulation oscillator is already rendered; add a band-limited audible path. Small CPU. |
@@ -60,8 +62,8 @@ Several candidates want a new matrix source (a second function generator) or des
 
 | Option | Change | Cost |
 |---|---|---|
-| A | **Switchable source**: an appended parameter chooses what a source row carries (for example RANDOM = classic or woggle; SVS = 5-stage or multistage) | No format change. UI: one more value. |
-| B | **Switchable destination**: an appended parameter chooses what a column drives (for example WIDTH or WOOD) | No format change. Slightly harder to explain. |
+| A | **Switchable source**: an appended parameter chooses what a source row carries (for example RANDOM = classic or woggle; SVS = 5-stage or multistage; `ST.svs_stage` today runs 0 to 4) | No format change. UI: one more value. |
+| B | **Switchable destination**: an appended parameter chooses what a column drives (for example WOOD amount or the modulation level; WIDTH is already a destination) | No format change. Slightly harder to explain. |
 | C | **Grow to 8 x 16**: `mtx_on` becomes 16 bits per source, `mtx_amt` doubles | Stored-format change with migration; the pad window needs four positions more; new ADR needed. |
 
 Recommendation: A, then B. Use C only after the release.

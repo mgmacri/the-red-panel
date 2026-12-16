@@ -140,13 +140,14 @@ There is no "save" key. There is no "load" key. Your project is always the one y
 > **In short**
 > - The screen has six zones. They are always in the same place.
 > - **K1–K6** open the pages. **RETURN** goes back to PLAY.
-> - **A** = track, **B** = sound, **DATA** = pattern, on every page unless the legend strip says otherwise.
+> - **A** = track, **B** = browse the factory sounds (UNDO brings yours back), **DATA** = pattern, on every page unless the
+>   legend strip says otherwise.
 > - **HOME** shows the controls of the open page.
 > - **SHIFT** gives a second job. Tap it once to latch it.
 
 ### The screen
 
-![The PLAY page with the sequencer stopped. Top: the header reads PLAY, T1 BONGO LO, A01, 108 BPM, a square for stopped, and the possum. Under it the tabs T1 to T8. The body shows the harmonic oscillator bars and the low pass gate panel. Under the body: the legend strip "A TRACK · B SOUND · DATA PATTERN" with the SHIFT chip at its right end. Then four values: CENTER H 2.4, FOLD 20 %, DECAY 62 %, WOOD 75 %. At the bottom six soft keys: HARM, GATE, MOTION, STRIKE, MUTE, FILL.](img/manual/play-idle.png)
+![The PLAY page with the sequencer stopped. Top: the header reads PLAY, T1 BONGO LO, A01, 108 BPM, a square for stopped, and the possum. Under it the tabs T1 to T8. The body shows the harmonic oscillator bars and the low pass gate panel. Under the body: the legend strip "A TRACK · B BROWSE · DATA PATTERN" with the SHIFT chip at its right end. Then four values: TILT 0, FOLD 20 %, DECAY 62 %, WOOD 75 %. At the bottom six soft keys: HARM, GATE, MOTION, STRIKE, MUTE, FILL.](img/manual/play-idle.png)
 
 The screen is 480 × 320 pixels. From top to bottom:
 
@@ -165,7 +166,7 @@ The screen is 480 × 320 pixels. From top to bottom:
 |---|---|---|
 | Page name | `PLAY` | The open page. |
 | Track | a colour cap and `T1` | The selected track. Tap it for the next track. |
-| Sound | `BONGO LO` | The sound of the selected track. A name cut short ends in a full stop. |
+| Sound | `BONGO LO` | The sound of the selected track. A name cut short ends in a full stop. A cream `EDITED` tag under the name: the sound is no longer the factory sound of that name (turning **B** would replace it; UNDO can bring it back). |
 | Pattern | `A01` | The pattern that plays. A cued pattern has a frame and a pulsing arrow until it takes over. |
 | Tempo | `108 BPM` | The tempo in use. |
 | Transport | a box | A triangle = playing. A square = stopped. A red disc = REC armed. |
@@ -186,6 +187,7 @@ The screen is 480 × 320 pixels. From top to bottom:
 | `OCT ±n` | The keyboard octave is not 0. |
 | `FILL ON` | FILL is latched on. |
 | `LOCKS FULL` (yellow) | The latched step's lock could not be written. All 8 lock lanes of the track are in use. |
+| `UNDO SOUND` (cream, a back arrow) | **B** has browsed this track's sound. Tap it (or press it in FOCUS) to get the sound from before the browse back. See "B browses" below. |
 
 ### The controls and their global jobs
 
@@ -202,7 +204,7 @@ These jobs hold on every page. A page can take a control for its own job. The le
 | **RETURN** | Back to PLAY. If a step is latched, the first press only lets it go. |
 | **HOME** | Tap: the control overview of the open page. **HOME** again or **RETURN** closes it. Hold 1 s (or **SHIFT + HOME**): the firmware library (the host's job). |
 | **A** | The track (1–8). |
-| **B** | The sound: loads the next or previous factory sound into the track. |
+| **B** | BROWSE: loads the next or previous factory sound into the track, so you hear it at once. The sound you had is kept: the `UNDO SOUND` chip brings it back. |
 | **DATA** | The pattern. It changes at the pattern's end or at once, as SEQ · PATTERN **F2** says. |
 | **DATA** push | Its job is shown in the legend strip after `PUSH`. Hold it 0.6 s for FOCUS. |
 | **Encoders 1–4** | The four values above the soft keys. **SHIFT** = fine steps (or coarse, where HOME says so). |
@@ -216,13 +218,34 @@ These jobs hold on every page. A page can take a control for its own job. The le
 | Pads 9–16 (VIBE FM only) | Mute or unmute tracks 1–8 (default). |
 | Keys (VIBE FM only) | Play the selected track. |
 
-> **Careful with B.** Turning **B** replaces the track's sound with a factory sound. Your edits to that sound are gone. There is no SURE? and no UNDO for this. Turn **A** if you only want another track.
+**B browses.** Turning **B** loads a factory sound into the track as a preview: you hear it on the pads, keys, **F4 STRIKE** and in the
+pattern. Your own sound is not lost:
+
+1. The first detent of **B** keeps a copy of the track's sound as it is. The toast shows the new name and `UNDO RESTORES`,
+   for example `WOODBLOCK · UNDO RESTORES`.
+2. Turn **B** on. Each detent loads the next sound. Play it as long as you like; other pages and other tracks are fine.
+3. The `UNDO SOUND` chip in the legend strip stays while the track holds the browsed sound unchanged. Tap the chip (or
+   press it in FOCUS) and the sound from before the first detent comes back, exactly as it was. The toast says
+   `UNDONE: SOUND AS BEFORE`.
+4. Change any value of the browsed sound, or change the pattern, and the chip goes: the browsed sound is now yours. The
+   next turn of **B** keeps a copy of it.
+
+Each track keeps its own copy. One UNDO per browse. The `EDITED` tag in the header tells you before you turn **B** that
+the track holds a sound of your own.
+
+![The PLAY page with an edited sound: under BONGO LO in the header a cream tag reads EDITED. FOLD reads 26 %.](img/manual/play-edited.png)
+
+![The PLAY page after two detents of B: the header reads WOODBLOCK, the toast reads WOODBLOCK · UNDO RESTORES and the UNDO SOUND chip with a back arrow sits left of the SHIFT chip.](img/manual/play-browse.png)
+
+![The same page after the toast: the legend strip reads A TRACK · B BROWSE · DATA PATTERN, the UNDO SOUND chip is still there.](img/manual/play-browse-chip.png)
+
+![After a tap on UNDO SOUND: the header reads BONGO LO with the EDITED tag again, FOLD 26 %, no UNDO SOUND chip.](img/manual/play-browse-undone.png)
 
 **Encoder steps.** One detent moves a continuous value by 1/100 of its range. With **SHIFT** it moves 1/400. A value with named steps (MODE, RANGE …) moves one step per detent.
 
 ### HOME: the built-in help
 
-![HOME on the PLAY page: a list titled CONTROLS PLAY with eleven rows, each a control and its job, for example ENCODER 1-4: CENTER, FOLD, DECAY, WOOD (SHIFT: fine).](img/manual/home-play.png)
+![HOME on the PLAY page: a list titled CONTROLS PLAY with eleven rows, each a control and its job, for example ENCODER 1-4: TILT FOLD DECAY WOOD, on every sound (SHIFT: fine).](img/manual/home-play.png)
 
 - Tap **HOME**. A list of the open page's controls covers the body.
 - Each row names a control and says its job, in the words of the screen.
@@ -247,12 +270,12 @@ These jobs hold on every page. A page can take a control for its own job. The le
 FOCUS lets you reach every control on the screen with **DATA** alone.
 
 1. Hold the **DATA** push for 0.6 s. A light cyan frame appears.
-2. Turn **DATA**. The frame walks: header, tabs, body, the four values, the soft keys, the SHIFT chip.
+2. Turn **DATA**. The frame walks: header, tabs, body, the four values, the soft keys, the chips (UNDO SOUND, SHIFT).
 3. Press **DATA** on a key or a tab: it is pressed.
 4. Press **DATA** on a value: you edit it. Turn **DATA** to change it. Press again to finish.
 5. Hold **DATA** 0.6 s again, or press **RETURN**, to end FOCUS.
 
-The header's track, sound and pattern are FOCUS items too. With an MPK mini or another small controller, use its wheel and its wheel press the same way.
+The header's track, sound and pattern are FOCUS items too (the sound browses like **B**, with the same `UNDO SOUND`). With an MPK mini or another small controller, use its wheel and its wheel press the same way.
 
 ![The PLAY page in FOCUS: a thin light cyan frame surrounds the T4 tab.](img/manual/play-focus.png)
 
@@ -267,6 +290,7 @@ The VIBE Box screen is a touch screen. The plugin and the browser take mouse cli
 | A value cell | Drag up or down to change it. |
 | A soft key | Presses it. |
 | The SHIFT chip | Latches SHIFT. |
+| The `UNDO SOUND` chip | Brings back the track's sound from before **B** browsed. |
 | Page items | As listed in each page's reference (steps, jacks, plates, strips, rows). |
 
 Touch is always a short way. Every job also has a control.
@@ -309,7 +333,7 @@ MOTION is saved with the project.
 > **In short**
 > - Nothing on the screen flashes faster than 2 times per second. CALM stops all motion.
 > - Colour is never the only cue. Every state also has a shape, a word or a mark.
-> - Actions that destroy work ask first (`SURE?`) and can be undone (`UNDO`).
+> - Actions that destroy work ask first (`SURE?`) and can be undone (`UNDO`). **B** browses and keeps your sound (`UNDO SOUND`).
 > - Two-handed moves have one-handed ways: the SHIFT latch, the LOCK latch, FOCUS.
 
 | Feature | What you get |
@@ -336,6 +360,7 @@ There is one level of UNDO. These keys use SURE? and UNDO:
 | SEQ · STEP | NO LOCK |
 | SEQ · SONG | DELETE |
 | MATRIX · ROUTER | CLEAR, CLR ALL (SHIFT) |
+| wherever the legend says `B BROWSE` | encoder **B**: no SURE? – it only previews; the `UNDO SOUND` chip undoes it (see "B browses" above) |
 
 ![SEQ GRID after one press of F5: the key reads SURE? and is lit. The toast in the legend strip reads CLEAR TRACK 1?.](img/manual/seq-grid-clear-sure.png)
 
@@ -354,6 +379,10 @@ There is one level of UNDO. These keys use SURE? and UNDO:
 2. Play a key (or a MIDI note). **Result:** a short wooden drum. The LAMP in the LOW PASS GATE panel glows and fades.
 3. Turn **A** one detent clockwise. **Result:** the header says `T2 BONGO HI`. The keys now play track 2.
 4. Turn **A** back to track 1.
+5. Turn **encoder 1** (TILT) to the left while you play. **Result:** a darker drum. To the right it gets thinner and
+   quieter. Set it back to 0.
+6. Turn **B** one detent. **Result:** the header says `BONGO HI` – track 1 now plays that sound. The toast says
+   `BONGO HI · UNDO RESTORES` and the `UNDO SOUND` chip appears. Tap the chip. **Result:** `BONGO LO` is back.
 
 ### 4.2 Change the harmonics
 
@@ -428,11 +457,18 @@ There is one level of UNDO. These keys use SURE? and UNDO:
 
 | Control | Job |
 |---|---|
-| Encoder 1 | CENTER (scan window) |
+| Encoder 1 | TILT (the slope over the eight harmonics) |
 | Encoder 2 | FOLD |
 | Encoder 3 | DECAY (the low pass gate) |
 | Encoder 4 | WOOD |
-| A / B / DATA | track / sound / pattern |
+| A / B / DATA | track / browse sounds / pattern |
+
+**The four knobs act on every sound.** That is the rule of the start page: four fixed parameters, each of which changes
+every factory sound. Each one is the sound's own parameter (the same value as on its SOUND or GATE tab), so a latched step
+locks it and a DAW sees it like any other value. TILT tilts the harmonics whatever the scan does: at 0 the sliders sound
+as set; to the left the upper harmonics drop (darker), to the right the lower ones drop – the fundamental most, so the
+sound gets thinner and quieter (at the ends, 6 dB per harmonic). The scan window (CENTER) is on SOUND · SCAN; it is heard
+only when S.MIX is above 0 % (6.2).
 
 | Key | Plain | With SHIFT |
 |---|---|---|
@@ -501,7 +537,7 @@ A plugged route is a filled jack with a triangle. A triangle pointing up is a po
 | Control | Plain | With SHIFT |
 |---|---|---|
 | A | source (row) | track |
-| B | destination (column) | sound |
+| B | destination (column) | browse sounds (as on every page) |
 | DATA / push | pattern / plug or unplug the cursor route | – |
 | Encoder 1 / 2 | as A / B | – |
 | Encoder 3 | AMOUNT, −100 to +100, 2 per detent; 0 = off | 1 per detent |
@@ -517,7 +553,11 @@ A plugged route is a filled jack with a triangle. A triangle pointing up is a po
 **Pads (VIBE FM):** the framed 4 × 4 part of the matrix. Tap a pad = route on or off. Hold a pad and turn **encoder 3** = its amount.
 **Without pads (VIBE Box):** **A** and **B** move the cursor, the **DATA** push plugs, **encoder 3** sets the amount.
 
-A new route starts at +50. A route that was patched before and switched off keeps its last amount. Factory sounds keep +40 (PITCH +8) on their unplugged routes, so a plugged route is heard at once.
+**The amount a route is plugged with.** The **DATA** push (or a pad, or a second tap) plugs a route at the amount it
+keeps. Factory sounds keep +40 on every route they leave unplugged (+8 on PITCH), so on a factory sound a route is heard
+at once at +40. A route that was plugged and unplugged keeps its last amount. Only a route whose amount is 0 – turned down
+to 0 with **encoder 3**, which also unplugs it – comes back at +50. **Encoder 3** on an unplugged route starts from 0: its
+first detent plugs the route at ±2.
 
 #### SOURCES
 
@@ -672,7 +712,7 @@ On MIXER, encoders 1–3 work on the selected strip. **A**, or a tap on a strip,
 | Encoder 3 | SWING, 50–80 % |
 | Encoder 4 | TEMPO, 30–300 BPM (SHIFT: 0.1 steps) |
 | DATA | the pattern, AT END or AT ONCE as F2 says |
-| A / B | track / sound. In MUTES mode the push mutes the track (SHIFT: solo). |
+| A / B | track / browse sounds. In MUTES mode the push mutes the track (SHIFT: solo). |
 
 | Key | Plain | With SHIFT |
 |---|---|---|
@@ -690,7 +730,7 @@ On MIXER, encoders 1–3 work on the selected strip. **A**, or a tap on a strip,
 
 #### SONG
 
-![SEQ SONG: columns ROW, PAT, REP and 1 to 8. Row 01 A01 x2; row 02 A02 x1 with rings on tracks 3 and 6; row 03 A01 x2 END; then + end of the song (INSERT adds a row). The SONG panel: PATTERN PLAYS, STOPS AT END, ROW 1 OF 3, MUTES OF T1, PADS 1-8: MUTES. Legend DATA ROW · PUSH GO. Values PATTERN A01, REPEATS x2, MUTES T1 PLAYS, ROW 1/3. Keys SONG, LOOP, INSERT, DELETE, END, GO.](img/manual/seq-song.png)
+![SEQ SONG: columns ROW, PAT, REP and 1 to 8. Row 01 A01 x2; row 02 A02 x1 with rings on tracks 3 and 6; row 03 A01 x2 END; then + end of the song (INSERT adds a row). The SONG panel: PATTERN PLAYS, STOPS AT END, ROW 1 OF 3, MUTES OF T1, PADS 1-8: MUTES, PADS 9-13: ROWS. Legend A TRACK · B BROWSE · DATA ROW · PUSH GO. Values PATTERN A01, REPEATS x2, MUTES T1 PLAYS, ROW 1/3. Keys SONG, LOOP, INSERT, DELETE, END, GO.](img/manual/seq-song.png)
 
 | Control | Job |
 |---|---|
@@ -699,7 +739,7 @@ On MIXER, encoders 1–3 work on the selected strip. **A**, or a tap on a strip,
 | Encoder 1 | PATTERN of the row (SHIFT: by bank) |
 | Encoder 2 | REPEATS, 1–64 |
 | Encoder 3 | MUTES: the track in bold plays or is muted in this row |
-| A / B | the track for MUTES / sound |
+| A / B | the track for MUTES / browse sounds |
 
 | Key | Job |
 |---|---|
@@ -710,7 +750,9 @@ On MIXER, encoders 1–3 work on the selected strip. **A**, or a tap on a strip,
 | F5 | END: the song ends after this row (one END at most) |
 | F6 | GO: the song goes to this row |
 
-**Touch:** tap a row; tap a dot to mute. **Pads (VIBE FM):** 1–8 = the row's mutes; 9–13 = the five visible rows.
+**Touch:** tap a row; tap a dot to mute. **Pads (VIBE FM):** 1–8 = the row's mutes; 9–13 = the five rows on the screen,
+top to bottom (the lit one is the cursor row, an orange one is playing). Pads 14–16 are dark and do nothing. To reach a row
+below the list, turn **DATA** (or **encoder 4**): the list scrolls with the cursor, and the pads follow it.
 **Without pads:** **A** chooses the track, **encoder 3** mutes it.
 
 ![SEQ SONG while playing: an orange arrow on row 01 with 1/2, the SONG PLAYS lamp lit, NOW ROW 1 REP 1, the toast SONG GOES TO THIS ROW, and SONG lit.](img/manual/seq-song-playing.png)
@@ -728,7 +770,7 @@ Every track has these 48 parameters. "Abbr." is the name on the screen. Values i
 | Harmonic 1–8 | H1–H8 | 0–100 % | 100, 50, 30, 20, 10, 5, 0, 0 % | The level of each harmonic. H1 is the fundamental. |
 | Scan Center | CENTER | H 1.0 to H 8.0 | H 2.4 | Where the scan window sits. Heard only when S.MIX is above 0. |
 | Scan Width | WIDTH | 0–100 % | 40 % | How many harmonics the window lets through: one at 0 %, all at 100 %. |
-| Scan Tilt | TILT | −100 to +100 | 0 | Leans the spectrum: dark below 0, bright above 0. Up to 6 dB per harmonic. |
+| Scan Tilt | TILT | −100 to +100 | 0 | Leans the spectrum: dark below 0, bright above 0 (the fundamental drops most: thinner and quieter). Up to 6 dB per harmonic. Works at any S.MIX. PLAY encoder 1. |
 | Scan Mix | S.MIX | 0–100 % | 0 % | 0 % = the sliders alone; 50 % = sliders × window; 100 % = the window alone. |
 
 **Timbre (SOUND · TIMBRE)**
@@ -862,7 +904,7 @@ The scan window is a soft bump that sits over the harmonics.
 
 - **CENTER** says where the bump sits: from H 1.0 to H 8.0.
 - **WIDTH** says how wide it is. At 0 % only the harmonic under CENTER sounds (two, if CENTER lies between them). At 100 % every harmonic passes.
-- **TILT** leans the whole spectrum. Below 0 the low harmonics win. Above 0 the high harmonics win. At the ends the step is 6 dB per harmonic.
+- **TILT** leans the whole spectrum. Below 0 the low harmonics win. Above 0 the high harmonics win. At the ends the step is 6 dB per harmonic. TILT acts on the sliders too, so it works at every S.MIX, 0 % included – that is why it is PLAY's first knob.
 - **S.MIX** says how much the window counts:
 
 | S.MIX | You hear |
@@ -1008,7 +1050,7 @@ The envelope has three stages: ATTACK (1 ms – 2 s), SUSTAIN (a time, 0 – 4 s
 - The envelope does **not** open the gate on its own. You patch it: **ENV → LPG**.
 - This keeps the two West Coast ideas apart: the pluck (the strike) and the shaped note (the envelope).
 - Every factory sound has ENV → LPG patched. Unplug it to hear the bare vactrol.
-- Sustained sounds (DRONE, FOLD LEAD, BRASS 259) use ENV → LPG at +70 to +100.
+- The slow sounds (DRONE, FOLD LEAD, BRASS 259) use ENV → LPG at +70 to +100.
 - Velocity scales the ENV → LPG route the same way it scales the strike.
 - With ENV → LPG plugged and an ATTACK above 5 ms, the strike is made smaller. A slow attack then swells instead of starting with a click.
 
@@ -1156,7 +1198,7 @@ The keys are listed in 5.7 · SONG. How it behaves:
 | Copy / paste | One clipboard each for step, track and pattern. Copying a track copies its sound too. |
 | UNDO | One level, only for the keys marked SURE?. |
 | Song | Rows with repeats, mutes, END and LOOP. No per-row tempo. |
-| Sound select | **B** loads a factory sound into the track. There is no sound library of your own. |
+| Sound select | **B** browses the factory sounds; `UNDO SOUND` brings back the sound you had. There is no sound library of your own. |
 
 ## 8. The Easel keyboard mode (KEYS)
 
@@ -1290,7 +1332,7 @@ The FX · MIXER tab is described in 5.6. MASTER is a square law: 88 % = −2.2 d
 
 > **In short**
 > - 19 factory sounds. The first 8 are the default kit on tracks 1–8.
-> - **B** steps through all 19 on the selected track (it replaces the track's sound).
+> - **B** browses all 19 on the selected track: each detent loads one, and `UNDO SOUND` brings back the sound you had (3, "B browses").
 > - Pattern A01 "POSSUM STRUT" is the demo. A02 "BACKBONE" is its breakdown.
 > - The factory song plays A01 ×2, A02 ×1, A01 ×2 and stops. Song mode is off at first.
 > - The sounds were voiced by measurement. Nobody has tuned them by ear yet.
@@ -1308,7 +1350,7 @@ Every sound patches ENV → LPG. "Register" is where the sound was levelled and 
 | 5 | MARIMBA | A tuned bar. The mallet opens the scan window. | D4–E5 | ENV→LPG +50, ENV→SCAN +55, ENV→FM +35, ENV→FOLD +20, RANDOM→PAN +20, PRESS→FM +30 |
 | 6 | KALIMBA | A tine: a short clang (ratio 1:5.4) over a long, pure ring. | D5–C6 | ENV→LPG +50, ENV→FM +60, RANDOM→SCAN +10, PRESS→FOLD +30 |
 | 7 | FOLD LEAD | A saw-like lead into the folder. Sustained, with glide and slow vibrato. | G3–A4 | ENV→LPG +100, ENV→FOLD +35, PRESS→FOLD +50, MOD→PITCH +1, PRESET→SCAN +50 |
-| 8 | DRONE | Slow swells, a wandering random scan, slow auto-pan. LOWPASS gate. | D2–D4 | ENV→LPG +70, RANDOM→SCAN +50, MOD→WIDTH +20, MOD→PAN +40, PRESS→FOLD +50 |
+| 8 | DRONE | Self-cycling swells (E.MODE CYCLE): while a note is held it breathes by itself, a swell about every 2 s, down to silence between them. Letting go of the note (or STOP) ends it. A wandering random scan, slow auto-pan. LOWPASS gate. | D2–D4 | ENV→LPG +70, RANDOM→SCAN +50, MOD→WIDTH +20, MOD→PAN +40, PRESS→FOLD +50 |
 | 9 | HARM SWEEP | A narrow window walks up the harmonic series and back. | C3–C5 | ENV→LPG +100, ENV→SCAN +100, MOD→WIDTH +20, PRESS→WIDTH +60, KEY→SCAN −20 |
 | 10 | BELL 148 | An inharmonic bell (ratio 1:2.76), long vactrol. | C4–C6 | ENV→LPG +60, ENV→FM +40, PRESS→FM +40, RANDOM→PAN +25 |
 | 11 | CLAVE | A hard little stick, an octave up. | D4–D6 | ENV→LPG +50, ENV→FM +45, ENV→PITCH +3 |
@@ -1336,7 +1378,7 @@ Routes that are not patched still carry an amount (+40, PITCH +8). Plug one and 
 | 5 | MARIMBA | L 40 | A pentatonic figure. SCAN CENTER locks open the window through each bar. Two notes ring long (DECAY locks). |
 | 6 | KALIMBA | R 44 | Sparse high answers, many with conditions. One folded note (a FOLD lock). |
 | 7 | FOLD LEAD | C | Only on every second pass (2:2): a gliding D4 – F4 – A4 phrase. FOLD locks open and close it. |
-| 8 | DRONE | C | One D3 held all through (length INF). A trigless lock on step 17 moves its window in bar 2. |
+| 8 | DRONE | C | One D3 held all through (length INF), so its envelope cycles: it swells by itself. A trigless lock on step 17 moves its window in bar 2. |
 
 The demo has 85 trigs, one lock trig, 37 parameter locks, 27 conditional trigs and 26 micro-timed trigs. Explore it on SEQ · GRID and SEQ · STEP.
 
@@ -1472,11 +1514,11 @@ The plugin reports a mixer with eight channels. A mixer controller or the DAW's 
 | Symptom | Cause | Fix |
 |---|---|---|
 | No sound from the keys. | The track is muted (X on its tab), or its LEVEL is OFF. | Press **F5 MUTE** or pad 9–16. Check LEVEL on FX · MIXER. |
-| Turning CENTER changes nothing. | S.MIX is 0 %: the window is not used. | Raise S.MIX on SOUND · SCAN. |
+| Turning CENTER (SOUND · SCAN, GRID encoder 2) changes nothing. | S.MIX is 0 %: the window is not used. | Raise S.MIX on SOUND · SCAN. PLAY's first knob is TILT, which works on every sound. |
 | Overlapping notes are silent. | LEGATO is on with a plucked sound. | Press **F3 LEGATO** on KEYS to turn it off. |
 | CYCLE or the pulser does nothing. | They run only while a note is held. | Hold the key, press **F2 HOLD**, or set the step's LEN to INF. |
 | A sustained sound ends at once. | ENV → LPG is unplugged; only the strike opens the gate. | Plug ENV → LPG on the ROUTER, or raise GATE. |
-| My sound edits are gone. | **B** was turned: it loads a factory sound. | Copy a track before experimenting (GRID **F3 COPY**); paste back with **F4**. |
+| My sound edits are gone. | **B** was turned, and then the browsed sound was changed (or the pattern): the `UNDO SOUND` offer ends there. | While `UNDO SOUND` shows, tap it. To keep a sound for good, copy the track (GRID **F3 COPY**; paste back with **F4**). |
 | Encoders do not lock the step. | The page shows `Sn HELD`: its values cannot lock. | Go to GRID, SOUND, GATE, MATRIX · SOURCES / SVS or FX · MIXER. |
 | A lock is not written. | All 8 lock lanes of the track are used (`LOCKS FULL`). | Clear locks you do not need (**NO LOCK**). |
 | The pattern does not change. | AT END: it waits for the pattern's end. | Wait, or set **F2 AT ONCE** on SEQ · PATTERN. |
@@ -1490,7 +1532,7 @@ The plugin reports a mixer with eight channels. A mixer controller or the DAW's 
 | Area | Limit |
 |---|---|
 | Listening | Sounds, effects and the demo were tuned by measurement. Nobody has tuned them by ear yet. |
-| B (sound) | Loads a factory sound and replaces your edits, without SURE? or UNDO. There is no user sound library. |
+| B (sound) | One copy per track: `UNDO SOUND` brings back the sound from before the browse until you change the browsed sound or the pattern. There is no user sound library. |
 | DAW | Track parameter automation writes into the open pattern's kit (see 12.1). |
 | Arp and pulser | Tempo-locked but not phase-locked to the sequencer's steps. |
 | Retrig | No velocity ramp. |
@@ -1503,7 +1545,6 @@ The plugin reports a mixer with eight channels. A mixer controller or the DAW's 
 | Spring | At 48 kHz the chirp is about 10 % shorter. Small aliases around 3.7 kHz at −42 dB. |
 | LPG | One vactrol model, not two mismatched cells. GATE mode with high RESO rings above 10 kHz. |
 | Folder | Folding makes the tone louder; brightness rises only roughly evenly. |
-| Song | Pads 9–16 select rows, but only 5 rows are shown (use pads 9–13). |
 | Safety net | After four broken audio blocks in a row the effects are reset; that block can take long. |
 
 ### 13.3 Glossary
@@ -1533,6 +1574,9 @@ The plugin reports a mixer with eight channels. A mixer controller or the DAW's 
 | Toast | A short message in the legend strip (2.2 s). |
 | Chip | A lasting small label at the right end of the legend strip. |
 | Badge | A label in the header: `LOCK Sn` or `Sn HELD`. |
+| Browse | What **B** does: load the factory sounds one by one into the track as a preview; `UNDO SOUND` brings back the sound from before. |
+| EDITED | The tag under the sound name in the header: the track's sound is not the factory sound of that name. |
+| P.RATE, P.MODE, R.RATE | The pulser's rate and mode, the random source's rate – the names on the screen and in HOME. |
 | FOCUS | The mode where **DATA** walks over every control. |
 
 ### 13.4 Credits and inspirations

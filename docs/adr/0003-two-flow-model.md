@@ -23,7 +23,7 @@ We will split all shared state into two structs. `RP` (patterns, kits, song, key
 |---|---|
 | No locks, no waiting, no priority inversion | The audio flow can read a pattern while it is being edited: one step may be seen half-changed for one chunk. We accept this; values are clamped on use |
 | The rule is simple enough to put in every brief and to review by tag | Editing does not take effect at a musically chosen moment (no swap at the bar) |
-| The display gets everything it needs from `ST` without touching audio state | A full ring drops a command; callers must handle the 0 return |
+| The display gets everything it needs from `ST` without touching audio state | A nearly full ring refuses ordinary commands (callers must handle the 0 return); critical ones are never dropped (amended by [ADR 0017](0017-undroppable-critical-commands.md)) |
 | Works unchanged when a host uses one flow | `ST.pattern` is also written by storage at init (allowed: init runs alone) – a special case to remember |
 
 ## Alternatives considered

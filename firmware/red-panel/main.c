@@ -228,7 +228,7 @@ static void render_chunk(float *out_l, float *out_r, int n, float bpm, float q1)
 
   float m = RP.fx[RP_FX_MASTER];
   m = m < 0.0f ? 0.0f : (m > 1.0f ? 1.0f : m);
-  const float target = m * m;                         /* square law: the top half of the knob is the useful 12 dB */
+  const float target = m * m;                         /* square law (as rp_fx_format reads it): top half 12 dB, 0.88 = -2.2 dB */
   const int click_at = click_check(n, q1, bpm / (60.0f * RP_SR));
   const float smooth = k_smooth, click_dec = k_click, click_dt = click_hz / RP_SR;
   for (int i = 0; i < n; i++) {

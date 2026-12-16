@@ -158,9 +158,14 @@ static void test_seq(void)
   ST.song_row = 3; ST.song_rep = 1; frame(); ST.song_row = -1;
   btn(VB_F1); CHECK(RP.song_mode == 0); btn(VB_F2); CHECK(RP.song_loop == 1); btn(VB_F2);
   enc(VE_DATA, -2); btn2(VB_F4); CHECK(RP.song_len == n && RP.song[1].pattern == 1);
-  pad(8 + 4); btn2(VB_F4); CHECK(RP.song_len == n - 1);              /* pads 9-16 pick a visible row */
+  pad(8 + 4); btn2(VB_F4); CHECK(RP.song_len == n - 1);              /* pads 9-13 pick a visible row */
   enc(VE_DATA, 100); frame(); btn2(VB_F4); CHECK(RP.song_len == n - 1);  /* on the "end of song" line DELETE does nothing */
   btn(VB_F3); CHECK(RP.song_len == n); frame();                      /* … and INSERT appends */
+  /* pads 9-13 = the five rows on the screen; 14-16 are dark and pick nothing (polish 2026-12-16: they used to pick rows
+     below the list) */
+  enc(VE_DATA, -100); frame(); CHECK(NAT.pad_lv[13] == 0.0f && NAT.pad_lv[14] == 0.0f && NAT.pad_lv[15] == 0.0f);
+  pad(8 + 6); btn(VB_F5); CHECK(RP.song[0].flags & 1); CHECK(!(RP.song[6].flags & 1)); btn(VB_F5); CHECK(!(RP.song[0].flags & 1));
+  pad(8 + 2); btn(VB_F5); CHECK(RP.song[2].flags & 1); btn(VB_F5); CHECK(!(RP.song[2].flags & 1));
   for (int guard = 0; RP.song_len && guard < 200; guard++) { enc(VE_DATA, -100); btn2(VB_F4); }
   CHECK(RP.song_len == 0);
   frame(); last_cmd(&c);                                             /* (the deletes' RP_CMD_SONG_SHIFTs) */

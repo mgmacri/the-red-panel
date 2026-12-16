@@ -18,7 +18,8 @@
  *   - nothing that follows the sound may flash faster than 2 Hz: every lamp, glow, pad brightness and the mascot's
  *     mood goes through rpui_calm / rpui_lamp / rpui_glow (time-based, a turn limit; tests/a11y/flash-check.sh).
  *     MOTION CALM (RP.keys.motion, PLAY F3) makes them still: a fixed pose / steady lamps, no scrolling scopes.
- *   - every page has the same skeleton: header 0-39, tabs 41-67, body 70-199, four values 204-277, soft keys 282-319.
+ *   - every page has the same skeleton: header 0-39, tabs 41-67, body 70-199, legend strip 200-215, four values 217-278,
+ *     soft keys 282-319.
  *
  * EVENT DISPATCH – the exact order of rp_ui_event() (UI-SEQ relies on it):
  *   0. Events that are not BUTTON / ENCODER / PAD / TOUCH / NOTE are not the UI's: return 0.
@@ -36,7 +37,8 @@
  *      tab row or on the track badge in the header. No page can override these.
  *   7. The page's event() for everything still open (on SEQ / MATRIX: whatever step 5 did not already offer – ENTER,
  *      MENU, touches in the body, LEFT / RIGHT on a page without tabs …).
- *   8. GLOBAL DEFAULTS: encoder A = track, B = the track's sound from the factory pool, DATA = pattern (cued), pads
+ *   8. GLOBAL DEFAULTS: encoder A = track, B = BROWSE the factory pool (the sound before browsing is kept: the UNDO chip
+ *      in the legend strip puts it back), DATA = pattern (cued), pads
  *      1-8 play the tracks, pads 9-16 toggle the mutes. Every remaining button / encoder / pad / touch returns 1;
  *      a note returns 0 (main.c plays it on rp_ui_track()).
  * Pages get button releases too. A page that starts something on "down" (a held note) must end it on "up"; the core
@@ -66,6 +68,14 @@ static unsigned cue_ms, cue_frame;      /* when it was asked for (audio time / d
 #define CUE_GRACE_MS     250            /* after that the header shows only what ST.cued says (a dropped cue vanishes) */
 #define CUE_GRACE_FRAMES 15             /* … or after this many draws, should the audio clock stand still */
 static int      snd_idx[RP_TRACKS];     /* each track's place in the factory pool, -1 = not looked up yet */
+/* B BROWSES (NFR-A11Y-012: nothing is lost without a way back). The first detent of a browse takes a snapshot of the
+   track's sound as it was; every detent loads the next factory sound into the track, so it can be heard at once (pads,
+   STRIKE, keys, the sequencer). The browse stays open – the UNDO chip in the legend strip offers the snapshot back – as
+   long as the track still holds exactly the sound the last detent loaded, in the same pattern: auditioning (notes,
+   STRIKE, other pages, other tracks) keeps it; an edit of the browsed sound or UNDO ends it, and the next detent then
+   snapshots afresh. One per track. */
+static struct { rp_sound before, loaded; int pat, on; } brw[RP_TRACKS];
+static int      undo_chip_x0 = -1, undo_chip_x1 = -1;   /* where the UNDO chip was drawn (touch), -1 = not shown */
 static float    turn_acc; static int turn_param = -1;
 static int      locks_shown;            /* this draw: a value column showed a track parameter while a step is held */
 static int      lanes_full = -1;        /* the held step whose last lock write found no free lane (R09: shown, not only toasted) */
@@ -87,6 +97,7 @@ static const char *leg[4];
 #define FO_SOUND  201
 #define FO_PAT    202
 #define FO_SHIFT  203
+#define FO_UNDO   204
 static float    fo_track, fo_sound, fo_pat;
 
 /* ------------------------------------------------------------------------------------------------------------------ */
@@ -578,23 +589,59 @@ static int sound_find(int t)
   return i < n ? i : -1;
 }
 static int sound_index(int t) { int i = sound_find(t); return i < 0 ? 0 : i; }
-static void set_sound(int t, int i)
+static int cur_pat(void) { return ST.pattern < 0 || ST.pattern >= RP_PATTERNS ? 0 : ST.pattern; }
+
+int rpui_sound_browsing(int t)
 {
+  t &= 7;
+  return brw[t].on && brw[t].pat == cur_pat() && !memcmp(rp_snd(t), &brw[t].loaded, sizeof(rp_sound));
+}
+
+/* the sound differs from the factory sound of its name (or has a name the pool does not know): browsing would lose it */
+int rpui_sound_edited(int t)
+{
+  rp_sound f; const rp_sound *s = rp_snd(t & 7);
+  int i = sound_find(t & 7);
+  if (i < 0) return 1;
+  rp_factory_sound(i, &f);
+  return memcmp(s->p, f.p, sizeof f.p) || memcmp(s->mtx_amt, f.mtx_amt, sizeof f.mtx_amt) ||
+         memcmp(s->mtx_on, f.mtx_on, sizeof f.mtx_on) || memcmp(s->preset_v, f.preset_v, sizeof f.preset_v);
+}
+
+/* B (and FOCUS on the header's sound name): load factory sound i into track t as a preview – snapshot first */
+static void browse_to(int t, int i)
+{
+  char b[32], *p;
   int n = rp_factory_sound_count();
   if (n <= 0) return;
   if (i < 0) i = 0;
   if (i >= n) i = n - 1;
+  if (!rpui_sound_browsing(t)) { brw[t].before = *rp_snd(t); brw[t].pat = cur_pat(); brw[t].on = 1; }
   snd_idx[t] = i;
   rp_factory_sound(i, rp_snd(t));
+  brw[t].loaded = *rp_snd(t);
   rp_edit_touch();
-  rpui_toast(rp_factory_sound_name(i));
+  p = rpui_app(b, rp_factory_sound_name(i)); rpui_app(p, "  \xC2\xB7  UNDO RESTORES");   /* the preview + the way back */
+  rpui_toast(b);
+}
+
+/* the UNDO chip: the sound from before the browse comes back, bit for bit (whole words, as the R05 UNDO writes a sound) */
+int rpui_sound_undo(void)
+{
+  int t = UI.track;
+  if (!rpui_sound_browsing(t)) return 0;
+  put_words(&RP.pat[brw[t].pat].sound[t], &brw[t].before, sizeof(rp_sound));
+  brw[t].on = 0; snd_idx[t] = -1;
+  rp_edit_touch();
+  rpui_toast("UNDONE: SOUND AS BEFORE");
+  return 1;
 }
 static void turn_sound(int steps)
 {
   int t = UI.track, n = rp_factory_sound_count(), i = sound_find(t);
   if (n <= 0 || !steps) return;
   if (i < 0) i = steps > 0 ? -1 : n;     /* an edited / renamed sound: start at the top (or the bottom) */
-  set_sound(t, i + steps);
+  browse_to(t, i + steps);
 }
 
 static void turn_pattern(int steps)
@@ -628,12 +675,19 @@ static void draw_header(const rp_page *pg)
   p = rpui_app(b, "T"); rpui_app(p, vg_itoa(t + 1, n));
   vg_text(b, HD_TRACK_X0 + 26, 6, VG_BIG, RPC_CREAM, VG_LEFT);
   if (UI.held_step < 0) {                /* the sound's name; a name that has to be cut ends in "." (R24) */
-    int i = 0, cut = 0; const char *s = rp_snd(t)->name;
+    int i = 0, cut = 0, ed = rpui_sound_edited(t); const char *s = rp_snd(t)->name;
     for (; i < 11 && s[i]; i++) b[i] = s[i];
     cut = s[i] != 0; b[i] = 0;
     while (i > 1 && vg_text_width(b, VG_MED) > HD_TRACK_X1 - HD_TRACK_X0 - 54) { b[--i] = 0; cut = 1; }
     if (cut && i > 1) { b[i - 1] = '.'; }
-    vg_text(b, HD_TRACK_X0 + 54, 10, VG_MED, RPC_CREAM, VG_LEFT);
+    /* EDITED: the sound is not (any longer) the factory sound of its name – B would replace it (UNDO can bring it back).
+       A word under the name, not a colour: cream tag, black letters. */
+    vg_text(b, HD_TRACK_X0 + 54, ed ? 2 : 10, VG_MED, RPC_CREAM, VG_LEFT);
+    if (ed) {
+      int w = vg_text_width("EDITED", VG_SMALL) + 8;
+      vg_round(HD_TRACK_X0 + 54, 20, w, 15, 3, RPC_CREAM);
+      vg_text("EDITED", HD_TRACK_X0 + 58, 20, VG_SMALL, RPC_BLACK, VG_LEFT);
+    }
   }
   /* FOCUS (R03): the track, its sound and the pattern, each a value DATA turns while it is edited – on every page,
      whatever A / B / DATA do there. Registered only while FOCUS is on, so a plain tap on the badge stays "next track". */
@@ -735,7 +789,7 @@ static int leg_chip(int xr, const char *t, uint32_t ground, uint32_t ink)   /* a
 static int shift_chip_x0 = 410;
 static void draw_legend(void)
 {
-  static const char *const KEY[4] = { "A", "B", "DATA", "PUSH" }, *const DEF[4] = { "TRACK", "SOUND", "PATTERN", 0 };
+  static const char *const KEY[4] = { "A", "B", "DATA", "PUSH" }, *const DEF[4] = { "TRACK", "BROWSE", "PATTERN", 0 };
   const char *what[4];
   int xr = 470, x, n = 4, y = RPL_LEG_Y;
   /* SHIFT: an up arrow (shape) + the word; held = framed, latched = filled + LATCH */
@@ -751,6 +805,18 @@ static void draw_legend(void)
     vg_text(t, x + 19, LEG_TY, VG_BOLD, ink, VG_LEFT);
     vf_button(FO_SHIFT, x, y, w, RPL_LEG_H);
     xr = x - 6;
+  }
+  /* UNDO (B browsed this track's sound): the way back, while the browsed sound is still untouched. Tap or FOCUS press */
+  undo_chip_x0 = undo_chip_x1 = -1;
+  if (rpui_sound_browsing(UI.track)) {
+    int x1 = xr, w = vg_text_width("UNDO SOUND", VG_BOLD) + 22;
+    xr = x1 - w;
+    vg_round(xr, y, w, RPL_LEG_H, 3, RPC_CREAM);
+    vg_tri((float)xr + 4, (float)y + 8, (float)xr + 11, (float)y + 3, (float)xr + 11, (float)y + 13, RPC_BLACK);   /* a back arrow */
+    vg_text("UNDO SOUND", xr + 15, LEG_TY, VG_BOLD, RPC_BLACK, VG_LEFT);
+    undo_chip_x0 = xr; undo_chip_x1 = x1;
+    vf_button(FO_UNDO, xr, y, x1 - xr, RPL_LEG_H);
+    xr -= 6;
   }
   if (fill_latched) xr = leg_chip(xr, "FILL ON", RPC_CREAM, RPC_BLACK) - 6;
   if (RP.keys.octave) {
@@ -850,6 +916,9 @@ static int global_keys(const vibe_event *e)
     if (tab >= 0) { rpui_set_tab(tab); return 1; }
     if (y < RPL_HEAD_H && x >= HD_TRACK_X0 && x < HD_TRACK_X1) { rpui_set_track((UI.track + 1) % RP_TRACKS); return 1; }
     if (y >= RPL_LEG_Y - 2 && y < RPL_LEG_Y + RPL_LEG_H + 2 && x >= shift_chip_x0 - 3) { rpui_shift_latch(-1); return 1; }
+    if (y >= RPL_LEG_Y - 2 && y < RPL_LEG_Y + RPL_LEG_H + 2 && undo_chip_x0 >= 0 && x >= undo_chip_x0 - 2 && x < undo_chip_x1 + 2) {
+      rpui_sound_undo(); return 1;
+    }
     return 0;
   }
   if (e->type != VIBE_EV_BUTTON) return 0;
@@ -934,7 +1003,8 @@ static int ui_event(const vibe_event *e)
   if (r == VF_PRESS && id >= FO_TAB && id < FO_TAB + 16) rpui_set_tab(id - FO_TAB);
   else if (r == VF_PRESS && id == FO_SHIFT) rpui_shift_latch(-1);
   else if (r == VF_CHANGED && id == FO_TRACK) rpui_set_track((int)(fo_track + 0.5f));
-  else if (r == VF_CHANGED && id == FO_SOUND) set_sound(UI.track, (int)(fo_sound + 0.5f));
+  else if (r == VF_CHANGED && id == FO_SOUND) browse_to(UI.track, (int)(fo_sound + 0.5f));
+  else if (r == VF_PRESS && id == FO_UNDO) rpui_sound_undo();
   else if (r == VF_CHANGED && id == FO_PAT) turn_pattern((int)(fo_pat + 0.5f) - pat_base());
   else if ((r == VF_PRESS || r == VF_CHANGED) && id >= RPUI_FO_PAGE && pg->focus) pg->focus(id - RPUI_FO_PAGE);
   if (r != VF_NO) return 1;
@@ -977,7 +1047,8 @@ void rp_ui_init(void)
   memset(&UI, 0, sizeof UI);
   UI.held_step = -1;
   UI.page = RPP_PLAY;
-  for (int t = 0; t < RP_TRACKS; t++) { snd_idx[t] = -1; pad_note[t] = 0; }
+  for (int t = 0; t < RP_TRACKS; t++) { snd_idx[t] = -1; pad_note[t] = 0; brw[t].on = 0; }
+  undo_chip_x0 = undo_chip_x1 = -1;
   for (int i = 0; i < 8; i++) acc[i] = 0;
   toast[0] = 0; trig_note = 0; fill_on = 0; fill_latched = 0; cue_want = -1; turn_param = -1; turn_acc = 0;
   shift_down = shift_other = shift_pending = 0; conf_act = undo_act = 0; ev_depth = 0; lanes_full = -1;

@@ -102,6 +102,11 @@ ids `spring_mix spring_decay spring_tone spring_drip comp_peak comp_gain comp_mo
 COMPRESS; master 0.8. Formats: `50 %`, `2.0 s`, `+12` (TONE, −50 .. +50), `35` (PEAK, the knob's 0 .. 100),
 `+6.0 dB`, `COMPRESS` / `LIMIT`, `OFF` / `ON`, `-3.9 dB` (MASTER). All `daw = 1`; `group` is 0 (unused).
 
+> **Correction 2026-12-16** (the operator manual's review): the defaults above are this note's first version. The code
+> now has **PEAK RD 0.44** (`44`, voiced on the demo: ~2.5 dB of gain reduction, notes/sound-qa.md section 4) and
+> **MASTER 0.88**, which reads **−2.2 dB** (square law, main.c: 20·log10(0.88²)); the 0.8 above read −3.9 dB. The
+> table comment in rp_fx_params.c said −1.1 dB (a linear reading); it now says −2.2 dB, as the screen does.
+
 ## CPU
 
 Host: Xeon 2.3 GHz, clang -O2, no sanitizers (the BENCH lines of the tests run under ASan and read ~3.5× higher).

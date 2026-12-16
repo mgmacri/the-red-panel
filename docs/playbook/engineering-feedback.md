@@ -6,7 +6,7 @@
 > - **Tone.** The SDK is good and well documented; we built a full instrument on it in hours. These are the places where we lost time or had to guess.
 > - **Shape.** Each item: what we saw, the effect, a suggestion. Items are sorted by how much they would help.
 > - **Sources.** `ARCHITECTURE.md`, `notes/*.md` and `notes/*-contract.md`. The integrator adds items as more notes arrive.
-> - **To do.** The owner decides which items to file as issues with the SDK maintainers.
+> - **State.** Section 2.1 marks which of our own items are resolved (16 Dec 2026). Items for the SDK maintainers are EF-01 to EF-21, EF-50 and EF-52. The owner decides which to file as issues.
 
 ## 1. For the SDK maintainers
 
@@ -55,6 +55,41 @@ These are not SDK issues. They are recorded here so that they are not lost.
 | EF-42 | `rp_edit_dirty` is one flag that storage clears when it *sees* it, not when the save is done; `rp_edit_touch()` marks the open pattern used even for mutes, effects and tempo | Split into project-level and pattern-level touch | Integrator, SEQ |
 | EF-43 | OCT -/+ is handled in both `rp_ui.c` and `main.c`; only the first is reached | Remove one | Integrator |
 | EF-44 | An essential gesture (the step latch for parameter locks) is on ENTER only; the VIBE Box has no ENTER (SRS OI-19) | Add a second control | UI-SEQ |
+
+### 2.1 Where the items stand (16 Dec 2026)
+
+Checked against `rp.h`, `rp_ui.h`, `main.c` and `notes/integration.md`.
+
+| ID | State | Evidence |
+|---|---|---|
+| EF-30 | Resolved | `tests/native/run.sh` builds all 14 tests under ASan / UBSan on the build host |
+| EF-31 | Resolved | `rpui_ms`, `rpui_blink` and the other helpers are declared in `rp_ui.h` |
+| EF-32 | Resolved | `rp.h` says `rp_keys_run` keeps time on `rp_voice_frames()` (ADR 0013, accepted) |
+| EF-33 | **Open** | No `rp_spring_reset` / `rp_comp_reset` yet (SRS OI-21, review finding A11) |
+| EF-34 | Resolved | `rp.h` says 35 (`notes/integration.md`) |
+| EF-35 | Resolved | Mascot box documented; file name fixed (`notes/integration.md`) |
+| EF-36 | Resolved | `tools/test.sh` finds `tests/native/test_*.c` and `tests/stubs_*/test_*.c` |
+| EF-37 | Resolved | `RP.keys.motion` (MOTION FULL / CALM, ADR 0018) and `RP.keys.midi_mode` |
+| EF-38 | Resolved | `ST.svs_stage` exists |
+| EF-39 | Resolved | The cross-module functions are in `rp.h` |
+| EF-40 | Resolved | UI call sites use `rp_param_format_snd` |
+| EF-41 | **Open** | The master level law is still in `main.c`; no `rp_master_gain` in `rp.h` |
+| EF-42 | Resolved | `rp_edit_touch_global` and `rp_edit_dirty` as a count (`notes/integration.md`) |
+| EF-43 | Kept on purpose | `main.c` keeps an OCT -/+ fallback "for a UI that leaves OCT -/+ alone" |
+| EF-44 | Resolved | F1 LOCK latch (SRS OI-19 closed) |
+
+### 2.2 New items from the build
+
+| ID | What we saw | Action | Owner |
+|---|---|---|---|
+| EF-45 | Track parameters from the DAW address the **open** pattern's kit, not the playing pattern's (`notes/platform.md` item 11; review finding A10) | Decide, then change `rp_daw.c` and `rp.h` (SRS OI-20) | Owner, integrator |
+| EF-46 | `rp_keys_cfg` has **no reserve byte left**: `midi_mode` took byte 10, `motion` the 12th. The head file's trailing view block is length-prefixed so the format version stays 1 | The next keys field needs a format version bump and a migration test | Integrator |
+| EF-47 | `ui-seq-contract.md` items 3 and 4: `rp_edit_step_toggle` wipes a step including its locks; what `rp_edit_song_insert(row)` puts in the new row is not in `rp.h` | Write both into `rp.h` | Integrator, SEQ |
+| EF-48 | UNDO writes `RP.pat` and `RP.song` from the UI flow without `bulk_begin` / `bulk_end` | Add `rp_edit_restore_*` (SRS OI-23) | SEQ |
+| EF-49 | The flash-rate check is outside `tools/test.sh` and `ci.yml` | Add it (T0.3.3.1.f) | PLATFORM |
+| EF-50 | **For the SDK:** an agent cannot hear. We wrote our own offline renderer and analyser (`tools/render/`: levels, centroid, DC, gain reduction, spectrum) to design sounds by number | Ship a small analyser beside `wasmtest` (RMS, peak, centroid, DC per WAV), so that every firmware can state its sound in numbers | SDK maintainers |
+| EF-51 | **For the owner:** the LPG reference (a YouTube video) was blocked in the build sandbox, so the central claim of brief line B03 rests on measurement (SRS OI-01) | Put any reference media into the repository as a file before the build starts | Owner |
+| EF-52 | **For the SDK:** `vibe-check` reports CPU only as a percentage of a block on the build machine (Node / V8): mean 2.9 - 3.1 %, 99.9th percentile 5.9 - 10.7 %. We still cannot say what that means on the Cortex-A53 (EF-05) | A published ratio; or a `--device-estimate` mode | SDK maintainers |
 
 ## 3. What worked well (also worth telling the maintainers)
 

@@ -24,7 +24,7 @@ const rp_param_desc RP_FX_PARAM[RP_FX_COUNT] = {
   [RP_FX_COMP_GAIN]    = { "comp_gain",    "Gain",            "GAIN",    0.00f, 0, 0, 0, 1, 0 },   /* unity */
   [RP_FX_COMP_MODE]    = { "comp_mode",    "Mode",            "MODE",    0.00f, 2, 0, 0, 1, CH_MODE },
   [RP_FX_COMP_ON]      = { "comp_on",      "Leveller",        "ON",      1.00f, 2, 0, 0, 1, CH_ON },
-  [RP_FX_MASTER]       = { "master",       "Master",          "MASTER",  0.88f, 0, 0, 0, 1, 0 },   /* -1.1 dB */
+  [RP_FX_MASTER]       = { "master",       "Master",          "MASTER",  0.88f, 0, 0, 0, 1, 0 },   /* -2.2 dB (square law, main.c) */
 };
 
 /* ---- small text helpers (no libc): everything stays within 11 characters + the zero ---------------------------- */

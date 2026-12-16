@@ -53,11 +53,15 @@ static void page_enter(void) { trig_held = 0; fill_held = 0; }
  * PLAY
  * ===================================================================================================================*/
 static const char *const PLAY_TABS[8] = { "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8" };
-static const int PLAY_P[4] = { RP_SCAN_CENTER, RP_FOLD, RP_LPG_DECAY, RP_WOOD };
+/* The start page's four knobs must each do something on EVERY sound (polish 2026-12-16). They were CENTER, FOLD,
+   DECAY, WOOD – but CENTER moves the scan window, and a sound with S.MIX 0 (five of the eight kit sounds) does not use
+   the window. TILT acts on the eight harmonics whatever S.MIX is (rp_osc.c: 6 dB per harmonic at the ends): left darker,
+   right thinner. One rule, four real parameters, the same lock / DAW path (rpui_param_turn) as every other value. */
+static const int PLAY_P[4] = { RP_SCAN_TILT, RP_FOLD, RP_LPG_DECAY, RP_WOOD };
 /* HOME (R08): the VIBE Box's way first (no ENTER, no < >, no pads there), the names as on the screen */
 static const char *const PLAY_HELP[] = {
-  "ENCODER 1-4", "CENTER, FOLD, DECAY, WOOD (SHIFT: fine)",
-  "A / B / DATA", "track / sound / pattern (cued: framed until it plays)",
+  "ENCODER 1-4", "TILT FOLD DECAY WOOD, on every sound (SHIFT: fine)",
+  "A / B / DATA", "track / browse sounds (UNDO SOUND chip) / pattern",
   "TABS", "the eight tracks: tap one (or A)",
   "K1-K6", "SOUND  GATE  MATRIX  KEYS  FX  SEQ",
   "F1 F2 / F3", "to HARMONICS, GATE / MOTION: FULL or CALM (still)",
@@ -361,7 +365,7 @@ static const char *const SOUND_HELP[] = {
   "TABS", "tap: HARMONICS  SCAN  TIMBRE  MOD OSC  PITCH/MIX",
   "F1 / F2", "which four: H 1-4 / H 5-8, FM / AM, PITCH / MIX",
   "F4 / F5", "STRIKE: play the track / MUTE it",
-  "A / B / DATA", "track / sound / pattern (cued)",
+  "A / B / DATA", "track / browse sounds (UNDO SOUND chip) / pattern",
   "LOCK S5 (header)", "a SEQ step is latched: the values LOCK it (L)",
   "SHIFT", "tap = latched (chip bottom right); tap again = off",
   "FOCUS", "hold DATA pressed 0.6 s: DATA walks, a push uses",
@@ -374,7 +378,7 @@ static const char *const GATE_HELP[] = {
   "TABS", "tap: LOW PASS GATE / ENVELOPE",
   "F1 / F2", "the 4th value: RESO or VEL, E.MODE or E.TRIG",
   "F4 / F5", "STRIKE: play the track (watch the lamp) / MUTE",
-  "A / B / DATA", "track / sound / pattern (cued)",
+  "A / B / DATA", "track / browse sounds (UNDO SOUND chip) / pattern",
   "LOCK S5 (header)", "a SEQ step is latched: the values LOCK it (L)",
   "SHIFT", "tap = latched (chip bottom right); tap again = off",
   "FOCUS", "hold DATA pressed 0.6 s: DATA walks, a push uses",
@@ -627,7 +631,7 @@ static const char *const KEYS_HELP[] = {
   "TOUCH", "a plate plays it; tap preset 1-4, ARP, HOLD, LEGATO",
   "F1 F2 F3", "ARP, HOLD, LEGATO on / off (lit = on)",
   "F4 / F5 / F6", "strike / mute / next preset (KEYBOARD: MIDI)",
-  "A / B / DATA", "track / sound / pattern (cued)",
+  "A / B / DATA", "track / browse sounds (UNDO SOUND chip) / pattern",
   "SHIFT", "tap = latched (chip bottom right); tap again = off",
   "FOCUS", "hold DATA pressed 0.6 s: DATA walks, a push uses",
   "RETURN", "back to PLAY",
@@ -784,7 +788,7 @@ static const char *const FX_HELP[] = {
   "MIXER 1-4", "LEVEL, PAN, SEND of the strip + MASTER",
   "MIXER", "A or a tap on a strip = the track;  F6 SOLO",
   "F4 / F5", "strike the track / mute it",
-  "A / B / DATA", "track / sound / pattern (cued)",
+  "A / B / DATA", "track / browse sounds (UNDO SOUND chip) / pattern",
   "SHIFT", "tap = latched (chip bottom right); tap again = off",
   "FOCUS", "hold DATA pressed 0.6 s: DATA walks, a push uses",
   "RETURN", "back to PLAY",

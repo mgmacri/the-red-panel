@@ -5,6 +5,7 @@
 > - **What this is.** The list of design decisions for THE RED PANEL. Each record is one short page: context, decision, consequences, alternatives.
 > - **Why.** So that nobody has to guess why the contract (`rp.h`, `rp_ui.h`) is the way it is.
 > - **How to add one.** Copy [`0000-template.md`](0000-template.md). Rules are in [`../playbook/design-review.md`](../playbook/design-review.md).
+> - **Size.** 21 records (0001 to 0021). 0016 to 0021 were written on 16 Dec 2026 for decisions made during the build.
 > - **Status words.** `accepted` = in force. `proposed` = written down, waiting for the integrator or the owner. `superseded` = replaced by a later record.
 
 | ADR | Decision | Status |
@@ -21,15 +22,24 @@
 | [0010](0010-gpl-3-firmware-apache-2-sdk.md) | GPL-3.0-or-later firmware against an Apache-2.0 SDK | accepted |
 | [0011](0011-chunked-audio-32-frames-as-control-rate.md) | Chunked audio at 32 frames or fewer as the control rate | accepted |
 | [0012](0012-self-describing-versioned-project-files.md) | Self-describing, versioned project files, one per pattern | accepted |
-| [0013](0013-nested-chunk-loop-timekeeping.md) | Nested chunk loop: the sequencer owns the span, the keyboard subdivides it | proposed |
+| [0013](0013-nested-chunk-loop-timekeeping.md) | Nested chunk loop: the sequencer owns the span, the keyboard subdivides it | accepted |
 | [0014](0014-accessibility-rules-in-the-ui-core.md) | Accessibility rules are built into the UI core, not left to each page | accepted |
 | [0015](0015-midi-channels-address-tracks.md) | MIDI channels 1 – 8 address tracks 1 – 8; device keys play the selected track | proposed |
+| [0016](0016-flat-shouldered-wavefolder.md) | The wavefolder is a flat-shouldered trapezoid, not the 259 curve | accepted |
+| [0017](0017-undroppable-critical-commands.md) | Critical commands are never dropped from the ring | accepted |
+| [0018](0018-time-based-display-smoothing-and-motion-modes.md) | Time-based display smoothing and MOTION FULL / CALM | accepted |
+| [0019](0019-confirm-before-destroy-and-one-level-undo.md) | Confirm before destroying, and one level of undo | accepted |
+| [0020](0020-midi-omni-by-default.md) | MIDI is OMNI by default, with a MULTI mode | accepted (the owner may veto) |
+| [0021](0021-host-loop-wrap-on-the-exact-frame.md) | The sequencer wraps on the exact frame when the host loops | accepted |
 
 ## Decisions that are still open
 
 | Topic | Where it is tracked |
 |---|---|
 | Does the low pass gate match the owner's reference? | SRS OI-01 |
-| A setting for a still mascot / reduced motion | SRS OI-07 |
-| How MIDI channels map to tracks | ADR 0015, SRS OI-14 |
+| Keep the new folder or restore the 259 curve (a listening decision) | ADR 0016, SRS OI-22 |
+| Which pattern's kit do DAW parameters address? | SRS OI-20 |
+| Re-initialising the effects after a NaN, from the audio flow | SRS OI-21 |
+| UNDO through a clean edit API | ADR 0019, SRS OI-23 |
+| Pitch-bend range as a setting | SRS OI-24 |
 | Growing the matrix beyond 8 × 8 | [`../FUTURE-MODULES.md`](../FUTURE-MODULES.md) section 4 |

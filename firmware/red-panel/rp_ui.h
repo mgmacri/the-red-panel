@@ -137,6 +137,12 @@ const char *rpui_cap(int act, const char *cap);        /* the key's caption: SUR
 void  rpui_undo_save(int act, int kind, int track);    /* snapshot of the open pattern's track / pattern / the song / routes */
 int   rpui_undo_take(int act);                         /* this key offers UNDO: restore + 1; else 0 */
 void  rpui_shift_latch(int on);                        /* on < 0: toggle */
+/* ---- B BROWSES the factory pool (polish 2026-12-16): each detent loads the next sound into the track (heard at once);
+   the sound from before the first detent is kept per track, and the UNDO SOUND chip in the legend strip (tap, or FOCUS
+   press) puts it back bit for bit – as long as the browsed sound is untouched and the pattern the same. ---- */
+int   rpui_sound_browsing(int track);                  /* 1 = a browse of this track can be undone (the chip shows) */
+int   rpui_sound_undo(void);                           /* the selected track: restore the sound from before browsing, 1 = done */
+int   rpui_sound_edited(int track);                    /* 1 = not the factory sound of its name: the header says EDITED */
 
 /* ---- widgets (rp_ui.c). All draw with vg_*; those marked (F) also register FOCUS + vibe_led_ring where it applies ---- */
 void rpw_panel(int x, int y, int w, int h, const char *title);          /* a red panel section with a cream rule + title */

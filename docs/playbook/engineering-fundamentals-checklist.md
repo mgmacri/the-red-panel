@@ -4,18 +4,18 @@
 >
 > - **What this is.** The ISE playbook's engineering fundamentals checklist, filled in for THE RED PANEL.
 > - **How to read it.** `Yes` = in place now. `Planned` = defined, to be done by the named role. `Adapted` = done in another form. `No` = consciously skipped.
-> - **Status date.** 16 Dec 2026, during the build. The integrator re-checks it at release (DoD-R).
+> - **Status date.** 16 Dec 2026, after the first build, two reviews and two fix waves. Checked against `tools/test.sh` (26 checks, all passed), `.github/workflows/ci.yml` (never run) and `tests/a11y`.
 
 ## Source control
 
 | Check | State | How |
 |---|---|---|
-| The main branch is always shippable | Planned | Only gate-green commits (WA-21) |
+| The main branch is always shippable | Adapted | Only gate-green commits (WA-21). Five commits on 16 Dec; the gate result is not written in the messages (T0.3.3.1.e) |
 | Branch and merge strategy is agreed | Adapted | File ownership instead of branches – [`branching-and-commits.md`](branching-and-commits.md) |
-| Commit messages follow a convention | Planned | Prefix + SRS ID |
+| Commit messages follow a convention | No | Prefix + SRS ID. Messages are free text; they name the work, not the SRS ID |
 | Secrets are never committed | Yes | There are none. `.gitignore` covers `build/`, `sdk`, outputs |
 | Third-party code is separated and licensed | Yes | `sdk/` is a link, never edited, git-ignored. The generated test shim carries the SDK notice |
-| The repository has a README, a licence and contribution rules | Planned | `ARCHITECTURE.md` exists; a `README.md` exists; `LICENSE` is a release task (T5.4.2.1.a) |
+| The repository has a README, a licence and contribution rules | Adapted | `ARCHITECTURE.md` exists; a `README.md` exists; `LICENSE` is a release task (T5.4.2.1.a). On 16 Dec: `README.md` and `ARCHITECTURE.md` exist; **`LICENSE` does not yet** (T5.4.2.1.b, OI-26) |
 
 ## Work-item tracking
 
@@ -24,18 +24,18 @@
 | All work is in a backlog | Yes | [`../SRS.md`](../SRS.md) section 7 |
 | Items have acceptance criteria | Yes | Gherkin per story |
 | Items are small | Yes | Tasks of half a day or less |
-| Commits link to items | Planned | IDs in commit messages |
-| Status is kept current | Planned | Integrator, from notes files (WA-22) |
+| Commits link to items | No | IDs in commit messages. Commit messages do not carry IDs; the SRS Evidence lines carry the proof instead |
+| Status is kept current | Yes | Integrator, from notes files (WA-22). The SRS was brought level with the repository on 16 Dec 2026 and the roll-up is counted by script |
 
 ## Testing
 
 | Check | State | How |
 |---|---|---|
-| Unit tests exist for the code | Planned | One `test_<module>.c` per module (WA-4) |
+| Unit tests exist for the code | Yes | One `test_<module>.c` per module (WA-4). 14 native tests pass (16 Dec) |
 | Unit tests run on the developer's machine | Yes | `tests/native/run.sh` – but see EF-30: the sanitizer runtime was missing on the build host |
-| Integration tests | Planned | Stubs; then the linked build |
-| End-to-end tests | Planned | `tests/scripts/*.json` with `wasmtest` |
-| Performance is measured | Planned | `vibe-check` CPU line; `stress.json` |
+| Integration tests | Yes | Stubs; then the linked build. `test_voice`, `test_factory`, `test_uiseq` and `test_main` run real modules together |
+| End-to-end tests | Yes | `tests/scripts/*.json` with `wasmtest`. 10 scripts pass in the gate |
+| Performance is measured | Yes | `vibe-check` CPU line; `stress.json`. `vibe-check` CPU line: mean 2.9 - 3.1 %, 99.9th percentile 5.9 - 10.7 %, peak 24 - 89 % (build machine). No `stress.json`: `torture.json` instead |
 | Tests run before merge | Yes | The quality gate, `tools/test.sh` (WA-21) |
 | The test strategy is written | Yes | [`test-strategy.md`](test-strategy.md) |
 
@@ -43,8 +43,8 @@
 
 | Check | State | How |
 |---|---|---|
-| A build runs on every change | Yes | Per-module `wasmcheck` by each agent; full build by the integrator; `.github/workflows/ci.yml` on push (written, not yet run) |
-| The pipeline runs the tests | Yes | `tools/test.sh`: native tests, warning check, build, `vibe-check`, every script |
+| A build runs on every change | Yes | Per-module `wasmcheck` by each agent; full build by the integrator; `.github/workflows/ci.yml` on push (written; **never run**, OI-16) |
+| The pipeline runs the tests | Adapted | `tools/test.sh`: native tests (incl. `tests/stubs_*`), warning check, build, `vibe-check`, every script. **The flash check (`tests/a11y/flash-check.sh`) is not in it** |
 | The build is reproducible | Yes | Pinned Zig 0.13.0; the SDK pinned to a commit in CI; one script |
 | Deployment is automated | Adapted | The zip is built automatically; submission is manual (owner) |
 
@@ -71,17 +71,17 @@
 | The system reports its health | Adapted | `ST`: meters, gain reduction, glow, step positions – all on screen |
 | Logging | No (by rule) | Forbidden in the audio path; not needed in the control path |
 | Performance metrics | Adapted | `vibe-check` (CPU), `wasmtest` (`draw_max_ms`) |
-| Failures are visible | Planned | A dropped command (`rp_cmd_push` returns 0) and a refused lock show a toast and keep the state visible |
+| Failures are visible | Yes | A dropped command (`rp_cmd_push` returns 0) and a refused lock show a toast and keep the state visible. Critical commands are never dropped (ADR 0017); SURE? and UNDO (ADR 0019) |
 
 ## Security
 
 | Check | State | How |
 |---|---|---|
 | Threat model | Adapted | Sandbox (WebAssembly), no network, no secrets, no user accounts. Inputs: MIDI, host events, one stored file |
-| Input validation | Planned | The stored file: magic, version, size check, fall-back (REQ in S5.1.2.1). Host values are clamped. `rp_pat()` clamps the pattern index |
-| Memory safety | Planned | All static memory; ASan and UBSan in tests; chunk size bounded (`RP_MAX_CHUNK`) |
+| Input validation | Yes | The stored file: magic, version, size check, fall-back (REQ in S5.1.2.1). Host values are clamped. `rp_pat()` clamps the pattern index. `test_store`: truncated and corrupt files, 1000-case fuzz |
+| Memory safety | Yes | All static memory; ASan and UBSan in tests; chunk size bounded (`RP_MAX_CHUNK`). ASan and UBSan on 14 tests; no heap; the audio review (A1 - A13) found and fixed ring and recovery faults |
 | Dependencies | Yes | Only the SDK |
-| Licence compliance | Planned | GPL-3.0-or-later with SPDX lines; SDK Apache-2.0 unmodified (ADR 0010) |
+| Licence compliance | Adapted | GPL-3.0-or-later with SPDX lines; SDK Apache-2.0 unmodified (ADR 0010). SPDX lines are in every firmware source; **9 helper scripts lack one and there is no `LICENSE` file** (OI-26) |
 
 ## Documentation
 
@@ -90,17 +90,17 @@
 | Project overview | Yes | `ARCHITECTURE.md` |
 | Requirements | Yes | SRS |
 | Decisions | Yes | ADRs |
-| User documentation | Planned | Operator manual (S5.3.1.1) |
-| Code is commented where it matters | Planned | File header: what it models and how. Comments say why |
+| User documentation | Adapted | Operator manual (S5.3.1.1). `docs/OPERATOR-MANUAL.md` exists (836 lines); not yet checked against the captions |
+| Code is commented where it matters | Yes | File header: what it models and how. Comments say why. Header comments in every source file (checked on 16 Dec) |
 
 ## Accessibility
 
 | Check | State | How |
 |---|---|---|
 | Accessibility requirements exist | Yes | NFR-A11Y-001 to -013; NFR-DOC-001 to -003 |
-| They are tested | Planned | Greyscale audit, contrast table (SRS 8.1), flash-rate helper, FOCUS walk, `nopads.json` |
+| They are tested | Yes | Greyscale audit, contrast table (SRS 8.1, 8.2), flash-rate helper, FOCUS walk, `nopads.json`. `tests/a11y/flash-check.sh` PASSED; contrast tables 8.1 and 8.2; `nopads.json`; FOCUS walk in `ui-tour.json`. The flash check is not yet in `tools/test.sh` or CI (T0.3.3.1.f) |
 | Documents are accessible | Yes | Summary boxes, plain language, tables, IDs, glossary, text diagrams |
-| An expert reviews | Planned | The owner works in this field: OI-03, OI-13 |
+| An expert reviews | Adapted | The owner works in this field: OI-03, OI-13. The UI review (R01 - R24) was an agent expert; the owner's own review is open (OI-03, OI-13) |
 
 ## Developer experience
 
@@ -116,5 +116,5 @@
 
 | Check | State | How |
 |---|---|---|
-| A retrospective is held | Planned | [`retrospective-template.md`](retrospective-template.md) |
+| A retrospective is held | Yes | [`retrospective-template.md`](retrospective-template.md). [`retrospective.md`](retrospective.md), written 16 Dec 2026 from the notes |
 | Feedback to the platform is collected | Yes | [`engineering-feedback.md`](engineering-feedback.md) |

@@ -24,7 +24,7 @@ We will put the rules where pages cannot miss them. Widgets marked (F) in `rp_ui
 | A page built from the widgets is accessible by default | Less freedom for page designers |
 | Colour-blind and greyscale use is covered by construction | Pairs of cues take screen space on a 480 × 320 display |
 | One blink rate, well below the limit | A custom drawing (the SEQ grid, the matrix) must still follow the rules by hand: review needed |
-| Calm when silent: nothing animates | No user setting yet for a fully still screen (OI-07) |
+| Calm when silent: nothing animates | The still screen is now a setting: MOTION CALM (ADR 0018; OI-07 closed) |
 
 ## Alternatives considered
 

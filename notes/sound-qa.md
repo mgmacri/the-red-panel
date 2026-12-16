@@ -212,6 +212,15 @@ velocities on bar 2's downbeat (woodblock 96, bass 108, marimba 90 → 84, its 2
 
 ## 6. The mix per track (dry, solo, native; RMS dBFS)
 
+> **Correction 2026-12-16** (polish pass, notes/polish.md item 7): section 5 and rp_factory.c called DRONE's swells
+> "self-cycling", but its E.MODE was 0.5 = SUSTAINED (one swell, then held). It is now **E.MODE 1.0 = CYCLE**: while the
+> note is held (the demo's step has LEN ∞) the envelope restarts at the end of each decay – a swell about every 2 s,
+> down to silence between them; the cycle is tied to the gate (rp_mod.c), so STOP / note-off still silence it. Re-measured
+> with tools/render (same method as the table, first second skipped): DRONE alone A01 **-21.4 → -23.8**, A02
+> **-20.9 → -23.5** dBFS RMS; the mix A01 -18.6 → -18.7, A02 -20.2 → -20.9. test_factory: demo mix -19.1 dBFS, song
+> -19.7 dBFS, quietest 250 ms -24.4 dBFS – inside the windows, PASS. The DRONE figures in the table below are the
+> SUSTAINED ones.
+
 | | BONGO LO | BONGO HI | WOODBLOCK | LOG BASS | MARIMBA | KALIMBA | FOLD LEAD | DRONE |
 |---|---|---|---|---|---|---|---|---|
 | A01 | -24.2 | -23.5 | -28.8 | -20.2 | -21.1 | -25.0 | -21.5 (half the time) | -21.3 |

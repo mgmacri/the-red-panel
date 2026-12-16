@@ -60,7 +60,9 @@ static int  route_amt(int s, int d) { return rp_snd(UI.track)->mtx_amt[s][d]; }
 static void route_set(int s, int d, int on)
 {
   rp_sound *k = rp_snd(UI.track);
-  if (on) { k->mtx_on[s] |= (uint8_t)(1u << d); if (!k->mtx_amt[s][d]) k->mtx_amt[s][d] = 50; }   /* a new route: +50 */
+  /* plugged at the amount the route keeps (factory sounds keep +40, PITCH +8, on every route they leave unplugged –
+     rp_factory.c); only a route whose amount is 0 (turned down to 0 with encoder 3) comes back at +50 */
+  if (on) { k->mtx_on[s] |= (uint8_t)(1u << d); if (!k->mtx_amt[s][d]) k->mtx_amt[s][d] = 50; }
   else k->mtx_on[s] &= (uint8_t)~(1u << d);
   rp_edit_touch();
 }
@@ -362,7 +364,7 @@ static void mtx_draw(void)
   if (tab == T_ROUTER) {
     draw_router(); values_router();
     /* R06: A / B walk the field here, SHIFT gives them back their global jobs */
-    if (UI.shift) rpui_legend("TRACK", "SOUND", 0, "PLUG");
+    if (UI.shift) rpui_legend("TRACK", "BROWSE", 0, "PLUG");
     else rpui_legend("SOURCE", "DEST", 0, "PLUG");
     cap[0] = "TOP L"; cap[1] = "TOP R"; cap[2] = "BOT L"; cap[3] = "BOT R";
     cap[4] = UI.shift ? rpui_cap(RPUI_ACT_ROUTES_CLEAR, "CLR ALL") : rpui_cap(RPUI_ACT_ROUTE_CLEAR, "CLEAR");
@@ -467,8 +469,8 @@ static void mtx_pads(void)
 #define MF_ROW "SHIFT / FOCUS", "tap SHIFT = latched;  hold DATA pressed 0.6 s"
 static const char *const HELP[] = {     /* ROUTER */
   "A / B", "the source (row) / destination (column)",
-  "SHIFT + A / B", "track / sound, as on every page",
-  "PUSH", "the cursor route on / off  (a new one starts at +50)",
+  "SHIFT + A / B", "track / browse sounds, as on every page",
+  "PUSH", "the cursor route on / off at its kept amount (0: +50)",
   "ENCODER 3", "its amount -100..+100 (SHIFT fine), 0 = off",
   "ENC 1 2 / ENC 4", "as A / B  /  the window (SHIFT: left / right)",
   "F1-F4", "the window to a quarter TOP L ... BOT R",
@@ -479,8 +481,8 @@ static const char *const HELP[] = {     /* ROUTER */
   MF_ROW,
 };
 static const char *const HELP_SRC[] = {
-  "ENCODER 1-4", "PULSE RATE, PULSE MODE, RANDOM RATE, SMOOTH",
-  "A / B", "track / sound",
+  "ENCODER 1-4", "P.RATE, P.MODE, R.RATE, SMOOTH",
+  "A / B", "track / browse sounds (UNDO SOUND chip)",
   "DATA", "the pattern",
   "F1 F2 F3", "the envelope is struck by KEY / PULSER / BOTH",
   "F4 STRIKE", "play the track while held",
@@ -493,7 +495,7 @@ static const char *const HELP_SRC[] = {
 };
 static const char *const HELP_SVS[] = {
   "ENCODER 1-4", "ROW 1: stages 1-4;  ROW 2: stage 5, STAGES, CLOCK",
-  "A / B", "track / sound",
+  "A / B", "track / browse sounds (UNDO SOUND chip)",
   "DATA", "the pattern",
   "F1 ROW 1>2", "flip the encoder row",
   "F2 STAGES", "3 / 4 / 5 stages",

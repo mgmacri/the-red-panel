@@ -78,9 +78,12 @@
 6. **`rp_edit_touch()` marks the open pattern used.** rp_daw_event calls it for every host change, including mutes, fx
    and tempo, so automation makes the open pattern "used". A project-level `rp_edit_touch_project()` would avoid that.
 7. **The selected track is not saved**: the store loads before `rp_ui_init`, and there is no setter that survives it.
+   **Superseded (correction 2026-12-16):** `RP.view` (track, FOLLOW, the router's pad window) is saved with the project
+   and `rp_ui_init` restores the selected track from it.
 8. **rp_daw.c includes rp_ui.h** for `rpui_set_track` (mix_select) and `RPC_TRACK`.
-9. **MIDI channels 1–8 always address tracks 1–8** (as briefed). A keyboard on channel 1 therefore always plays track 1,
-   not the selected track. If that is wrong for a live player, change `track_of_channel()` – one line.
+9. ~~**MIDI channels 1–8 always address tracks 1–8**~~ – **superseded (correction 2026-12-16):** `RP.keys.midi_mode`
+   (KEYS · KEYBOARD **F6**) chooses: **OMNI** (the default) = every channel plays the selected track; **MULTI** =
+   channels 1–8 address tracks 1–8 (main.c `track_of_channel()`).
 10. **Hold has two writers of intent**: the UI's HOLD and CC64 / the pedal switch both set `RP.keys.hold`; pedal up
     clears a latch set from the panel.
 11. **Track parameters address the open pattern's kit.** Changing pattern reports the whole new kit to the host as

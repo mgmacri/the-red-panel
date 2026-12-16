@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| Status | proposed (implemented in `main.c`; to be written into `rp.h`) |
+| Status | accepted (implemented in `main.c`; written into `rp.h`; confirmed by the integration pass) |
 | Date | 2026-12-16 |
 | Deciders | PLATFORM; Integrator |
 | Relates to | `main.c`; `notes/platform.md` contract issue 1; ADR 0011; S3.1.1.1; S2.2.1.1; EF-32 |

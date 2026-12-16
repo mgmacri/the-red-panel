@@ -33,8 +33,8 @@ Numbers without † are from the contract or the brief. The full criteria are in
 
 | Module | Must test | Story |
 |---|---|---|
-| Oscillator | Each slider gives its harmonic; scan centre / width / tilt; pitch at three sample rates; no partial above Nyquist; FM = AM = 0 is neutral; folder transparent at 0 and brighter with depth; wood transparent at 0; random parameters give no NaN | S1.1.1.1 to S1.3.2.1 |
-| Low pass gate | Closed at or below -70 dB; strike reaches 90 % within 5 ms; T60 rises with DECAY; tail darkens in COMBO and LOWPASS, not in GATE; stable at full resonance; glow in 0..1 | S1.4.1.1 to S1.4.2.1 |
+| Oscillator | Each slider gives its harmonic; scan centre / width / tilt; pitch at three sample rates; no partial above Nyquist; FM = AM = 0 is neutral; folder adds nothing at 0 and gets brighter with depth within a tolerance (ADR 0016); wood transparent at 0; random parameters give no NaN | S1.1.1.1 to S1.3.2.1 |
+| Low pass gate | Closed at or below -70 dB; strike reaches 90 % within 5 ms; T60 rises with DECAY; tail darkens in COMBO and LOWPASS and least in GATE (centroid falls 6.7 / 8.8 / 1.6); stable at full resonance; glow in 0..1 | S1.4.1.1 to S1.4.2.1 |
 | Modulation sources | Envelope times at the range ends and in each mode; pulser period at 120 BPM; random range and rate; SVS stage order | S1.5.1.1 to S1.5.4.1 |
 | Voice and matrix | 8 tracks render; locks apply and clear; every route works; an OFF route adds exactly 0; ENV reaches the gate only when routed; no click on note change | S1.6.1.1, S1.6.1.2, S2.1.1.1, S2.1.1.2 |
 | Keyboard | Arpeggiator order and timing; hold; no hanging notes | S2.2.1.1, S2.2.2.1 |
@@ -44,7 +44,7 @@ Numbers without † are from the contract or the brief. The full criteria are in
 | Levelling amplifier | Ratio about 3 : 1 in COMPRESS, higher in LIMIT; attack; two-stage release; click-free bypass; meter matches | S4.2.1.1, S4.2.2.1 |
 | Storage | Save then load is byte-identical; corrupt and short files fall back | S5.1.2.1 |
 | Parameters | Unique ids; abbreviations of 7 characters or fewer; formatted text of 11 characters or fewer | S1.6.2.1 |
-| Core | Command ring: order, full, empty, wrap | S0.2.3.1 |
+| Core | Command ring: order, full, empty, wrap (**no stand-alone test yet**; `test_main` `t_stalled_ring` covers the stall and the critical commands, S0.2.3.2) | S0.2.3.1 |
 
 How to write a DSP unit test here:
 
@@ -58,50 +58,47 @@ How to write a DSP unit test here:
 
 Any `tests/scripts/<name>.json` is run by `tools/test.sh`. Always checked: no crash, no NaN, peak at most 1.0. A script may add an `"expect"` block (`min_rms`, named `shots`, `distinct_shots`).
 
-Scripts that exist (16 Dec):
+Scripts that exist (16 Dec 2026; all ten pass in the gate):
 
 | Script | Performs | Written by | Covers |
 |---|---|---|---|
 | `boot.json` | Start; first sound | PLATFORM | NFR-USE-001 |
-| `play.json` | Notes and transport | PLATFORM | S5.1.1.1 |
+| `play.json` | Notes and transport | PLATFORM | S5.1.1.1; S4.3.1.1 |
 | `tour.json` | Every page | PLATFORM | NFR-A11Y-006 |
-| `torture.json` | Dense random events, fixed seed | PLATFORM | NFR-RT-001; S4.3.2.1 (peak) |
+| `torture.json` | Dense random events, fixed seed | PLATFORM | NFR-RT-001; S4.3.2.1 (peak 0.996) |
 | `ui-tour.json` | 30 screenshots: pages, tabs, HOME, locks, FOCUS, toast, cue, mute, record | UI-CORE | M2; NFR-A11Y-004, -008 |
 | `uiseq-tour.json` | SEQ and MATRIX pages | UI-SEQ | M3; S2.1.2.1 |
+| `nopads.json` | Device with no pads and no keys: step, route and mute with encoders and buttons, SURE? / UNDO, SHIFT latch, touch keyboard, FOCUS walk | UI-CORE, integrator | NFR-A11Y-005, -011, -012 |
+| `box-locks.json` | Parameter locks on the VIBE Box with the F1 LOCK latch | UI-SEQ | S3.4.3.1 (closes OI-19) |
 | `art-sheet.json`, `art-bench.json` | Mascot sheets; drawing cost | ART | S2.4.1.1 |
 
-Scripts still to write (integrator):
-
-| Script | Performs | Checks | Covers |
-|---|---|---|---|
-| `nopads.json` | Edit a step, a route and a mute with encoders and buttons only | State changed without any pad or key event | NFR-A11Y-005, -011 |
-| `store.json` | Edit; wait; restart with the same store folder | The edit is still there | S5.1.2.1 |
-| `daw.json` | Host transport from beat 6 | In phase with the host | S3.1.1.2 |
-| `stress.json` | 8 dense tracks, all stages on | CPU line | NFR-PERF-001 |
-| `lpg-ab.json` | Struck notes at three DECAY settings, three modes | WAV for the owner | OI-01 |
+Scripts that were planned and not written: `store.json` (covered by the `vibe-check` restart with 34 files and by `test_store`), `daw.json` (deferred, T3.1.1.2.c), `stress.json` (deferred, T5.2.2.1.a), `loud.json` (`torture.json` stands in), `lpg-ab.json` (open: T1.4.3.1.b, OI-01).
 
 Screenshots are inspected by the integrator against the accessibility checks (greyscale, contrast, layout). This is `inspection`, not an automatic pixel comparison.
 
 ## 4. What the gate and CI run
 
-One script runs everything: **`sh tools/test.sh`** (written by PLATFORM). It exits non-zero if anything fails.
+One script runs everything: **`sh tools/test.sh`** (written by PLATFORM). It exits non-zero if anything fails. On 16 Dec 2026 it ran **26 checks and all passed** (logs in `build/test-logs/`).
 
-| Step | What `tools/test.sh` does | Pass means |
-|---|---|---|
-| G1 | Native unit tests, each built with ASan and UBSan (`tests/native/run.sh`) | Every test prints PASS, exit code 0 |
-| G2 | Warning check of every firmware file for the real target (`wasmcheck.sh`) | No warning, no libc / libm symbol |
-| G3 | `tools/build.sh check`: full build, then `vibe-check` | `build/red-panel.wasm` and `.zip` exist; last line `PASSED` |
-| G4 | Every `tests/scripts/*.json` with `wasmtest` | No crash, no NaN, peak at most 1.0, each `"expect"` met |
-| G5 (release only, by hand) | The text scan for names; the accessibility audit; `draw_max_ms` at most 5 ms † | See DoD-R |
+| Step | What `tools/test.sh` does | Pass means | Count on 16 Dec |
+|---|---|---|---|
+| G1 | Native unit tests, each built with ASan and UBSan (`tests/native/run.sh`): every `tests/native/test_*.c` **and** every `tests/stubs_*/test_*.c` (UI-SEQ's page test, ART's mascot test) | Every test prints PASS, exit code 0 | 14 tests |
+| G2 | Warning check of every firmware file for the real target (`wasmcheck.sh`) | No warning, no libc / libm symbol | 1 check, 21 files |
+| G3 | `tools/build.sh check`: full build, then `vibe-check` | `build/red-panel.wasm` and `.zip` exist; last line `PASSED` | 1 check |
+| G4 | Every `tests/scripts/*.json` with `wasmtest` | No crash, no NaN, peak at most 1.0, each `"expect"` met | 10 scripts |
+| G5 (separate) | **`sh tests/a11y/flash-check.sh`**: a model check (12 hostile inputs at 4 frame rates) and screenshot measurement of the mascot and lamp in MOTION FULL and CALM | At most 2 bright-dark cycles in any second in FULL; at most 1 in the run in CALM | PASSED |
+| G6 (release, by hand) | The text scan for names; the accessibility audit; `draw_max_ms` at most 5 ms † | See DoD-R | Draw max 2.7 - 4.8 ms (highest: `torture.json`) |
 
-Modes: `--native` runs G1 only. `--skeleton` runs all steps against PLATFORM's skeleton firmware with stubs, for when the real modules do not link yet.
+Modes: `--native` runs G1 only. `--skeleton` runs all steps against PLATFORM's skeleton firmware with stubs, for when the real modules do not link yet. `--gen-torture [seed]` rewrites `torture.json`. A new native test needs no registration: `tools/test.sh` reads the command from the test's header comment.
+
+**Gap.** G5 (the flash check) is **not part of `tools/test.sh` and not part of `ci.yml`**. It is run by hand (T0.3.3.1.f).
 
 | Where it runs | When | State |
 |---|---|---|
-| Locally, by the integrator | Before every commit (WA-21) | In use |
-| GitHub Actions, `.github/workflows/ci.yml` | On push and pull request. It clones the SDK at a pinned commit, installs Zig 0.13.0 and Node, then runs `tools/test.sh` | Written; **not yet run** (no runner in the build environment) |
+| Locally, by the integrator | Before every commit (WA-21) | In use. Commit messages do not yet record the result (T0.3.3.1.e) |
+| GitHub Actions, `.github/workflows/ci.yml` | On push, pull request and by hand. It clones the SDK at the pinned commit `bf4b58f`, installs Zig 0.13.0 (pip wheel) and Node 22, runs `tools/test.sh`, then uploads the firmware | Written; **has never run**: the repository is not on GitHub (OI-16) |
 
-Agents do not run the full gate (WA-3). They run G1 and G2 for their own files, and private builds.
+Agents do not run the full gate (WA-3). They run G1 and G2 for their own files, and private builds. **What went wrong in practice:** shared test files (`test_voice.c`, `test_factory.c`) were edited by two agents at once, and tests written against a module that was still moving went red (R-12, R-13). Change a module and its test in the same wave.
 
 ## 5. What we do not test, and the risk
 
@@ -111,4 +108,5 @@ Agents do not run the full gate (WA-3). They run G1 and G2 for their own files, 
 | A real DAW | Not in the build environment | Cover: `wasmtest` `daw` section; `vibe-check` |
 | The reference recording | Not reachable | Cover: objective proxies + the owner's listening test (OI-01) |
 | Pixel-exact screens | No time for a comparison tool | Cover: inspection of screenshots |
-| Varying host block sizes end-to-end | `wasmtest` uses a fixed block of 128 (EF-04) | Cover: unit tests drive `rp_seq_run` and the chunk loop with random block sizes |
+| Varying host block sizes end-to-end | `wasmtest` uses a fixed block of 128 (EF-04) | Cover: unit tests drive `rp_seq_run` and the chunk loop with random block sizes; `vibe-check` stage 1 does not yet check block sizes and sample rates ("to follow") |
+| How anything sounds | Nobody listened during the build | The sound design is measured, not heard (R-14, OI-01, OI-02, OI-18, OI-22). The 13-point checklist in `notes/sound-qa.md` is the listening test |
