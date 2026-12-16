@@ -85,11 +85,14 @@ static void ev_note(const vibe_event *e)
   }
 }
 
+/* the sustain pedal: its own state, never the saved HOLD setting (review A9: the pedal used to switch a latched HOLD
+   off and could be saved as HOLD on). rp_keys latches while either is on; letting go of the pedal lets its notes go. */
+static uint8_t pedal_down;           /* [C] */
 static void set_hold(int on)
 {
   on = on ? 1 : 0;
-  if (RP.keys.hold == on) return;
-  RP.keys.hold = (uint8_t)on;        /* rp_keys reads it; letting go of the pedal lets the latched notes go */
+  if (pedal_down == on) return;
+  if (rp_send(RP_CMD_PEDAL, 0, on, 0, 0.0f)) pedal_down = (uint8_t)on;   /* a dropped one is sent at the next change */
 }
 
 static void ev_midi(const vibe_event *e)
@@ -127,7 +130,7 @@ void vibe_on_init(float sample_rate)
   rp_store_init();                   /* the saved project replaces the factory one – before the DAW learns the values */
   rp_daw_init();
   rp_ui_init();
-  forget_held();
+  forget_held(); pedal_down = 0;
   k_smooth = vd_coef(0.02f, RP_SR); k_click = vd_coef(0.012f, RP_SR);
   master_now = 0.0f; click_env = 0.0f; click_beat = -1; click_q = -1.0f; bad_blocks = 0;
   /* the keyboard's octave is the project's (RP.keys.octave, the KEYS page), so the SDK must not move it as well */
@@ -180,7 +183,7 @@ static void dispatch(const rp_cmd *c)
   int all = c->track == 0xFF, ok = c->track < RP_TRACKS;
   switch (c->type) {
   case RP_CMD_NOTE_ON: case RP_CMD_NOTE_OFF: if (ok) rp_keys_cmd(c); break;
-  case RP_CMD_KEYS_RESET: rp_keys_cmd(c); break;
+  case RP_CMD_KEYS_RESET: case RP_CMD_PEDAL: rp_keys_cmd(c); break;
   case RP_CMD_ALL_OFF:
     if (!all && !ok) break;
     rp_keys_cmd(c);                                   /* the arp and the latch forget their notes … */
@@ -193,7 +196,7 @@ static void dispatch(const rp_cmd *c)
     rp_voice_all_off(-1);                             /* STOP never leaves a note hanging */
     break;
   case RP_CMD_PREVIEW: if (ok) rp_seq_cmd(c); break;
-  case RP_CMD_PLAY: case RP_CMD_PATTERN: case RP_CMD_SONG_ROW: case RP_CMD_FILL: rp_seq_cmd(c); break;
+  case RP_CMD_PLAY: case RP_CMD_PATTERN: case RP_CMD_SONG_ROW: case RP_CMD_FILL: case RP_CMD_SONG_SHIFT: rp_seq_cmd(c); break;
   default: break;
   }
 }
@@ -241,6 +244,8 @@ static void render_chunk(float *out_l, float *out_r, int n, float bpm, float q1)
     /* transparent below the knee, then a tanh shoulder that lands at exactly +-1: slope 1 at the knee, so no kink */
     out_l[i] = soft_clip(l); out_r[i] = soft_clip(r);
   }
+  /* x * k rounds back to x in the denormal range: land on 0 instead of multiplying denormals forever (review A5) */
+  if (target == 0.0f && master_now < 1e-9f) master_now = 0.0f;
 }
 
 void vibe_on_audio(const float *in, float *out_l, float *out_r, int frames)

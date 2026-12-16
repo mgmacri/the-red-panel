@@ -259,7 +259,7 @@ if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "balance":
     balance()
 
 # the level targets of notes/sound-qa.md: plucks by their peak (velocity 0.8, own register), sustained sounds by RMS
-TARGET = {0: ("pk", -7.0), 1: ("pk", -7.0), 2: ("pk", -7.0), 3: ("pk", -8.5), 4: ("pk", -7.5), 5: ("pk", -7.5), 6: ("rms", -17.5),
+TARGET = {0: ("pk", -7.0), 1: ("pk", -7.0), 2: ("pk", -6.0), 3: ("pk", -8.5), 4: ("pk", -7.5), 5: ("pk", -7.5), 6: ("rms", -17.5),
           7: ("rms", -22.0), 8: ("rms", -19.5), 9: ("rms", -20.0), 10: ("pk", -7.0), 11: ("pk", -7.5), 12: ("rms", -18.5),
           13: ("pk", -10.0), 14: ("pk", -7.5), 15: ("pk", -7.5), 16: ("pk", -7.0), 17: ("pk", -7.5), 18: ("rms", -18.5)}
 

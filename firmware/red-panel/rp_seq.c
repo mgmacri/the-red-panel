@@ -82,12 +82,14 @@ static struct {
   int      h_loop;                 /* the host loops: h_ls .. h_le (base ticks); h_lec = the first tick at / past h_le */
   double   h_ls, h_le;
   int64_t  h_lec;
+  int64_t  qticks;                 /* base ticks since PLAY from the top (host: its song position) – the metronome */
   /* step 1 with a negative micro timing: ep[t] = pattern + 1 whose step 1 already fired early for the track's next
      round (0 = none). At a round's first tick a step 1 that did not fire early fires late, clamped to that tick. */
   uint8_t  ep[RP_TRACKS];
   float    bpm;
   uint32_t rng;
   seq_ev   q[QN];
+  float    ql[QN][RP_P_COUNT];     /* each queued event's own locks (a later step on the same tick must not change them) */
   int      qn;
   int      blk_total, blk_adv;     /* frames of this block / frames handed out in it (resync if a caller rendered less) */
 } S;
@@ -124,20 +126,35 @@ static float tempo(void)
 static double ticklen(void) { S.bpm = tempo(); return S.sr * 60.0 / ((double)S.bpm * BASE_PER_QN); }
 
 /* ---- voice calls: at once or queued for the tick's frame ------------------------------------------------------- */
-static void call(const seq_ev *e)
+static void call(const seq_ev *e, const float *lk)
 {
   int t = e->track;
   if (e->type == EV_OFF) rp_voice_note_off(t, e->note);
-  else if (e->type == EV_ON) rp_voice_note_on(t, e->note, e->vel, e->has ? S.locks[t] : 0, e->slide);
-  else rp_voice_set_locks(t, e->has ? S.locks[t] : 0);
+  else if (e->type == EV_ON) rp_voice_note_on(t, e->note, e->vel, e->has ? lk : 0, e->slide);
+  else rp_voice_set_locks(t, e->has ? lk : 0);
 }
 static void ev(int type, int t, int note, float vel, int slide, int has)
 {
   seq_ev e = { (uint8_t)type, (uint8_t)t, (uint8_t)note, (uint8_t)slide, (uint8_t)has, vel };
-  if (S.direct) call(&e);
-  else if (S.qn < QN) S.q[S.qn++] = e;
+  if (S.direct) call(&e, S.locks[t]);
+  else if (S.qn < QN) {
+    if (has && type != EV_OFF) memcpy(S.ql[S.qn], S.locks[t], sizeof S.ql[0]);
+    S.q[S.qn++] = e;
+  }
 }
-static void flush(void) { for (int i = 0; i < S.qn; i++) call(&S.q[i]); S.qn = 0; }
+static void flush(void) { for (int i = 0; i < S.qn; i++) call(&S.q[i], S.ql[i]); S.qn = 0; }
+/* a trig of track t on a tick that already struck t (step c nudged late, step c + 1 early, or a retrig): the earlier
+   strike would last zero frames (on, off, on on one frame) – only the later one plays (review A8) */
+static void unstrike(int t)
+{
+  int j = 0;
+  for (int i = 0; i < S.qn; i++) {
+    if (S.q[i].track == t && S.q[i].type == EV_ON) continue;
+    if (j != i) { S.q[j] = S.q[i]; memcpy(S.ql[j], S.ql[i], sizeof S.ql[0]); }
+    j++;
+  }
+  S.qn = j;
+}
 
 static void note_end(int t)
 {
@@ -146,9 +163,8 @@ static void note_end(int t)
 }
 static void release_all(void) { for (int t = 0; t < RP_TRACKS; t++) note_end(t); }
 
-static int build_locks(const rp_pattern *p, int t, int s, float *l)
+static int build_locks(const rp_track_seq *q, int s, float *l)
 {
-  const rp_track_seq *q = &p->seq[t];
   int has = 0;
   for (int i = 0; i < RP_P_COUNT; i++) l[i] = -1.0f;
   if (s < 0 || s >= RP_STEPS) return 0;
@@ -219,12 +235,12 @@ static int cond_eval(int t, int c, uint32_t loopno)
 }
 
 /* step s of track t is due now */
-static void fire(const rp_pattern *p, int t, int s, int flags, uint32_t per, uint32_t loopno)
+static void fire(const rp_track_seq *q, int t, int s, int flags, uint32_t per, uint32_t loopno)
 {
-  const rp_step *sp = &p->seq[t].step[s];
+  const rp_step *sp = &q->step[s];
   if (!cond_eval(t, sp->cond, loopno)) return;
   if (muted(t)) return;                              /* after the condition: PRE / NEI and the dice do not depend on mutes */
-  int has = build_locks(p, t, s, S.locks[t]);
+  int has = build_locks(q, s, S.locks[t]);
   S.has[t] = (uint8_t)has;
   if (!(flags & RP_ST_TRIG)) { ev(EV_LOCKS, t, 0, 0.0f, 0, has); return; }
   int note = sp->note, v = sp->vel, len = sp->len, rt = sp->retrig, slide = (flags & RP_ST_SLIDE) != 0;
@@ -233,6 +249,7 @@ static void fire(const rp_pattern *p, int t, int s, int flags, uint32_t per, uin
   if (v > 127) v = 127;
   float vel = (float)v * (1.0f / 127.0f);
   if (flags & RP_ST_ACCENT) { vel += 0.25f; if (vel > 1.0f) vel = 1.0f; }
+  if (!S.direct) unstrike(t);
   if (S.on_note[t] >= 0 && !slide) ev(EV_OFF, t, S.on_note[t], 0.0f, 0, 0);   /* a slide ties: no note off in between */
   ev(EV_ON, t, note, vel, slide, has);
   S.on_note[t] = (int16_t)note; S.vel[t] = vel; S.pv[t] = 0;
@@ -256,13 +273,13 @@ static uint32_t swing_of(const rp_pattern *p) { return p->swing < 50 ? 0u : (p->
 
 /* does step s fire at `rel` base ticks from its place on the grid? (rel < 0: early, by a negative micro timing)
    Returns 1 when it was due (whether its condition let it sound or not). */
-static int step_try(const rp_pattern *p, int t, uint32_t s, int rel, uint32_t per, uint32_t swing, uint32_t loopno)
+static int step_try(const rp_track_seq *q, int t, uint32_t s, int rel, uint32_t per, uint32_t swing, uint32_t loopno)
 {
-  const rp_step *sp = &p->seq[t].step[s];
+  const rp_step *sp = &q->step[s];
   int flags = sp->flags;
   if (!(flags & (RP_ST_TRIG | RP_ST_LOCK))) return 0;
   if (step_off(sp, s, per, swing) != rel) return 0;
-  fire(p, t, (int)s, flags, per, loopno);
+  fire(q, t, (int)s, flags, per, loopno);
   return 1;
 }
 
@@ -319,15 +336,36 @@ static int do_wrap(void)
 
 /* r base ticks before the master wrap: the early trig of step 1 of track t in pattern np (what wrap_plan says plays
    next: the same pattern, a cued one or the next song row's) – with that pattern's speed, swing and the row's mutes */
-static void early_next(int t, int np, int row, int restart, uint32_t r)
+static void early_next(int t, int np, int row, int restart, uint32_t r, const rp_track_seq *self)
 {
   const rp_pattern *q = &RP.pat[np < 0 ? 0 : (np >= RP_PATTERNS ? RP_PATTERNS - 1 : np)];
+  const rp_track_seq *qs = np == ST.pattern ? self : &q->seq[t];   /* the pattern being edited: its snapshot */
   uint32_t per = per_of(q->per_track ? q->seq[t].scale : q->scale);
   if (r > 23u * per) return;
   int si = S.in_song, sr = S.s_row;
   if (row >= 0) { S.in_song = 1; S.s_row = row; }
-  if (step_try(q, t, 0, -(int)r, per, swing_of(q), restart ? 0 : S.loops[t] + 1)) S.ep[t] = (uint8_t)(np + 1);
+  if (step_try(qs, t, 0, -(int)r, per, swing_of(q), restart ? 0 : S.loops[t] + 1)) S.ep[t] = (uint8_t)(np + 1);
   S.in_song = si; S.s_row = sr;
+}
+
+/* The parts of a track one tick reads (steps c, c + 1 and 1 with their locks), copied under the editor's generation
+   (rp_edit_gen, a seqlock: odd while a paste / rotate / clear is written). 0 = an edit was in progress or came in between:
+   the track sits this tick out rather than play a half-written step or a lock lane's new parameter with old values. */
+static rp_track_seq sn;
+static const rp_track_seq *snap(const rp_track_seq *src, int t, uint32_t c)
+{
+  uint32_t g = rp_edit_gen(t);
+  VIBE_ACQUIRE();
+  if (g & 1u) return 0;
+  uint32_t at[3] = { c, c + 1 < RP_STEPS ? c + 1 : 0, 0 };
+  for (int k = 0; k < RP_LOCK_LANES; k++) sn.lock_param[k] = src->lock_param[k];
+  for (int i = 0; i < 3; i++) {
+    uint32_t s = at[i] < RP_STEPS ? at[i] : 0;
+    sn.step[s] = src->step[s];
+    for (int k = 0; k < RP_LOCK_LANES; k++) sn.lock_val[k][s] = src->lock_val[k][s];
+  }
+  VIBE_ACQUIRE();
+  return rp_edit_gen(t) == g ? &sn : 0;
 }
 
 /* ---- one base tick ---------------------------------------------------------------------------------------------- */
@@ -371,24 +409,27 @@ static void tick(void)
     uint32_t r = tlen - pos;                         /* base ticks until this track starts over */
     int by_master = rm <= r;
     if (by_master) r = rm;
+    const rp_track_seq *q = snap(&p->seq[t], t, c);   /* 0: a paste / rotate / clear is being written: sit it out */
     if (pos == 0) {                                  /* the track's round begins: its early step 1, if that did not fire */
-      const rp_step *s0 = &p->seq[t].step[0];
-      if (S.ep[t] != (uint8_t)(ST.pattern + 1) && (s0->flags & (RP_ST_TRIG | RP_ST_LOCK)) && step_off(s0, 0, per, swing) < 0)
-        fire(p, t, 0, s0->flags, per, S.loops[t]);  /* (PLAY, a cue taken late, a relocation): late, never lost */
+      const rp_step *s0 = q ? &q->step[0] : 0;
+      if (s0 && S.ep[t] != (uint8_t)(ST.pattern + 1) && (s0->flags & (RP_ST_TRIG | RP_ST_LOCK)) && step_off(s0, 0, per, swing) < 0)
+        fire(q, t, 0, s0->flags, per, S.loops[t]);  /* (PLAY, a cue taken late, a relocation): late, never lost */
       S.ep[t] = 0;
     }
-    step_try(p, t, c, (int)d, per, swing, S.loops[t]);
     uint32_t g = stepw - d;                          /* base ticks to the next step's place */
-    if (r <= g) {                                    /* the next place is step 1 of the track's next round */
-      if (r >= lim) {}                               /* the host loops back before it */
-      else if (!by_master) {
-        if (r <= 23u * per && step_try(p, t, 0, -(int)r, per, swing, S.loops[t] + 1)) S.ep[t] = (uint8_t)(ST.pattern + 1);
-      } else {                                       /* the master wraps: step 1 of whatever plays then (cue, next row) */
-        if (!plan_known) { np = wrap_plan(&nrow, &nrestart); plan_known = 1; }
-        if (np >= 0) early_next(t, np, nrow, nrestart, r);
-      }
-    } else if (g <= 23u * per && g < lim)            /* close enough for an early (negative micro) trig */
-      step_try(p, t, c + 1, -(int)g, per, swing, S.loops[t]);
+    if (q) {
+      step_try(q, t, c, (int)d, per, swing, S.loops[t]);
+      if (r <= g) {                                  /* the next place is step 1 of the track's next round */
+        if (r >= lim) {}                             /* the host loops back before it */
+        else if (!by_master) {
+          if (r <= 23u * per && step_try(q, t, 0, -(int)r, per, swing, S.loops[t] + 1)) S.ep[t] = (uint8_t)(ST.pattern + 1);
+        } else {                                     /* the master wraps: step 1 of whatever plays then (cue, next row) */
+          if (!plan_known) { np = wrap_plan(&nrow, &nrestart); plan_known = 1; }
+          if (np >= 0) early_next(t, np, nrow, nrestart, r, q);
+        }
+      } else if (g <= 23u * per && g < lim)          /* close enough for an early (negative micro) trig */
+        step_try(q, t, c + 1, -(int)g, per, swing, S.loops[t]);
+    }
     ST.step[t] = (int32_t)c;
     S.tpos[t] = pos + 1;
   }
@@ -398,6 +439,7 @@ static void tick(void)
   ST.song_rep = S.in_song ? S.s_rep : 0;
   S.mpos++;
   S.abs_next++;
+  S.qticks++;
 }
 
 /* ---- the host's position ---------------------------------------------------------------------------------------- */
@@ -407,6 +449,7 @@ static int64_t ceil_tick(double x) { int64_t a = (int64_t)(x - 1e-6); if ((doubl
 static void locate_at(int64_t a, double rem)
 {
   S.abs_next = a;
+  S.qticks = a;                                      /* the host's quarters are the metronome's */
   S.rem = rem;
   S.clock = 1;
   for (int t = 0; t < RP_TRACKS; t++) S.ep[t] = 0;
@@ -559,14 +602,18 @@ int rp_seq_run(int frames)
 float rp_seq_bpm(void) { return S.bpm; }
 
 /* The musical position for the metronome: base ticks are real time whatever the scale (576 per quarter), so the
-   quarters come from the master position, not from ST.tick (which counts the master's own, scaled ticks). S.mpos is
-   the next base tick to run and S.rem the frames until it, both seen from the end of the span last handed out. */
+   quarters come from a count of base ticks, not from ST.tick (which counts the master's own, scaled ticks). It runs
+   on from PLAY across pattern wraps (a pattern of 3 or 5 steps must not restart the clicks – review A4) and is the
+   host's song position under a host. S.qticks is the next base tick to run and S.rem the frames until it, both seen
+   from the end of the span last handed out. Wraps every 4096 quarters (a multiple of 4: the accents stay; float). */
 float rp_seq_beat_phase(void)
 {
   if (!S.playing) return -1.0f;
+  const int64_t P = (int64_t)BASE_PER_QN * 4096;
   double len = S.sr * 60.0 / ((double)(S.bpm > 0.0f ? S.bpm : 120.0f) * BASE_PER_QN);
-  double pos = (double)S.mpos - S.rem / len;
-  if (pos < 0.0) pos = 0.0;
+  int64_t q = S.qticks < 0 ? 0 : S.qticks;
+  double pos = (double)(q % P) - S.rem / len;
+  if (pos < 0.0) pos = q < P ? 0.0 : pos + (double)P;
   return (float)(pos / BASE_PER_QN);
 }
 
@@ -595,7 +642,7 @@ void rp_seq_cmd(const rp_cmd *c)
       }
       if (S.playing && a) break;                     /* continue while playing: nothing to do */
       flush(); release_all();
-      if (!a || S.playing) { rewind_pos(); song_begin(); }
+      if (!a || S.playing) { rewind_pos(); song_begin(); S.qticks = 0; }
       S.jump = -1;
       S.playing = 1; S.clock = 1; S.rem = 0.0;
       break;
@@ -621,6 +668,14 @@ void rp_seq_cmd(const rp_cmd *c)
     case RP_CMD_FILL:
       S.fill = a != 0;
       break;
+    case RP_CMD_SONG_SHIFT:                          /* rows moved under the engine (review A7): follow the playing row */
+      if (c->b) { if (S.s_row >= a) S.s_row++; if (S.jump >= a) S.jump++; }
+      else {
+        if (S.s_row > a) S.s_row--;
+        if (S.jump > a) S.jump--; else if (S.jump == a) S.jump = -1;
+      }
+      if (S.s_row >= RP_SONG_ROWS) S.s_row = RP_SONG_ROWS - 1;
+      break;
     case RP_CMD_PREVIEW: {
       int t = c->track;
       float vel = c->f;
@@ -630,7 +685,7 @@ void rp_seq_cmd(const rp_cmd *c)
       if (vel > 1.0f) vel = 1.0f;
       if (a > 127) a = 127;
       if (S.on_note[t] >= 0) ev(EV_OFF, t, S.on_note[t], 0.0f, 0, 0);
-      S.has[t] = (uint8_t)build_locks(cur(), t, c->b, S.locks[t]);
+      S.has[t] = (uint8_t)build_locks(&cur()->seq[t], c->b, S.locks[t]);
       ev(EV_ON, t, a, vel, 0, S.has[t]);
       S.on_note[t] = (int16_t)a; S.vel[t] = vel; S.off_in[t] = PREVIEW_LEN; S.rt_iv[t] = 0; S.pv[t] = 1;
       break;

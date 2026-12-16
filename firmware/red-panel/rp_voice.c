@@ -296,6 +296,12 @@ void rp_voice_render(float *l, float *r, float *send, int frames, float bpm)
       l[i] += x * a; r[i] += x * b; send[i] += x * c;
     }
     v->gl = gl; v->gr = gr; v->gs = gs;
+    /* one-poles toward 0 hang in the denormal range (x * k rounds back to x): land on 0 (review A5) */
+    if (v->gl < 1e-12f) v->gl = 0.0f;
+    if (v->gr < 1e-12f) v->gr = 0.0f;
+    if (v->gs < 1e-12f) v->gs = 0.0f;
+    if (v->press < 1e-12f) v->press = 0.0f;
+    if (v->preset < 1e-12f) v->preset = 0.0f;
   }
   clock_frames += (uint32_t)frames;
 }

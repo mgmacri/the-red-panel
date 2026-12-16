@@ -296,7 +296,9 @@ enum rp_cmd_type {
   RP_CMD_SONG_ROW,    /* a = row: jump the song there (at the end of the pattern; at once when stopped) -> seq */
   RP_CMD_FILL,        /* a = 1 / 0                                                     -> seq */
   RP_CMD_PREVIEW,     /* track, a = note, f = vel: play a step's note with its locks (b = step), ~1 step long -> seq */
-  RP_CMD_KEYS_RESET   /* the keyboard config changed in a way that needs the arp restarted -> keys */
+  RP_CMD_KEYS_RESET,  /* the keyboard config changed in a way that needs the arp restarted -> keys */
+  RP_CMD_SONG_SHIFT,  /* a = row, b = 1: a row was inserted there, 0: deleted (rp_edit) -> seq: its row index follows */
+  RP_CMD_PEDAL        /* a = 1 / 0: the sustain pedal (latches as HOLD does, without touching RP.keys.hold) -> keys */
 };
 typedef struct { uint8_t type, track, a, b; float f; } rp_cmd;
 /* [C] 1 = queued, 0 = dropped. NOTE_OFF / ALL_OFF / STOP are never dropped (a full ring: they wait, in order, and are
@@ -382,8 +384,9 @@ void  rp_seq_block(int frames);                                    /* [A] once a
    clock advances by the value it returns: the caller must render exactly those n frames before calling it again. */
 int   rp_seq_run(int frames);
 float rp_seq_bpm(void);                                            /* [A] the tempo in force */
-/* [A] quarter notes since the pattern (loop) began, at the sequencer's clock (the end of the frames rp_seq_run last
-   returned); right at every master / track scale. -1 when stopped. Falls back to 0 when the pattern starts over. */
+/* [A] quarter notes since PLAY from the top (under a host: its song position), at the sequencer's clock (the end of the
+   frames rp_seq_run last returned); right at every master / track scale; runs on across pattern wraps (the metronome's
+   quarters stay regular whatever the pattern's length); wraps every 4096 quarters. -1 when stopped. */
 float rp_seq_beat_phase(void);
 const char *rp_retrig_name(int r);                                 /* [*] rp_step.retrig 0..8 as text: "OFF", "1/8", "1/8T" … */
 extern const uint8_t RETRIG_DIV[8];                                /* [*] retrig r (1..8): ticks of the track between strikes (24 = a step) */
@@ -411,6 +414,9 @@ void  rp_edit_touch_global(void);                                  /* [C] a PROJ
 /* [C] for the autosave: rp_edit_dirty = how many edits since the last rp_edit_clean (0 = clean). A count, so the store
    can tell whether an edit arrived while it was writing (it cleans only when the count is still what it saved). */
 int   rp_edit_dirty(void);                     void rp_edit_clean(void);
+/* [*] the track's edit generation, a seqlock: odd while a bulk edit (paste, rotate, clear) of RP.pat[ST.pattern].seq[track]
+   / .sound[track] is being written. The sequencer copies what it reads and drops the copy if the value was odd or moved. */
+uint32_t rp_edit_gen(int track);
 
 /* ---- rp_factory.c : the factory kit, sounds and demo ------------------------------------------------------------- */
 int   rp_factory_sound_count(void);                                /* [*] */

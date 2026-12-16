@@ -104,8 +104,59 @@ static void t_metronome(void)
   }
 }
 
+/* A5: a smoother toward 0 must reach 0, not hang in the denormal range (a CPU tax on x86 hosts): MASTER at 0 while a
+   note sounds gives exactly 0.0 out after a few seconds */
+static void t_denormal(void)
+{
+  vibe_on_init(48000.0f);
+  for (int t = 0; t < RP_TRACKS; t++) for (int s = 0; s < RP_STEPS; s++) RP.pat[0].seq[t].step[s].flags = 0;
+  RP.pat[0].sound[0].p[RP_LPG_LEVEL] = 1.0f;                                 /* the gate open: it sounds while held */
+  RP.pat[0].sound[0].p[RP_LEVEL] = 1.0f;
+  note(0, 60, 1);
+  audio(20);
+  float pk = 0.0f;
+  for (int i = 0; i < 256; i++) pk = fabsf(out_l[i]) > pk ? fabsf(out_l[i]) : pk;
+  CHECK(pk > 0.01f, "the note sounds (%g)", pk);
+  RP.fx[RP_FX_MASTER] = 0.0f;
+  audio(48000 * 4 / 256);
+  int nz = 0;
+  for (int i = 0; i < 256; i++) nz += out_l[i] != 0.0f || out_r[i] != 0.0f;
+  CHECK(nz == 0, "MASTER 0: %d samples of the last block are not exactly 0 (%g)", nz, out_l[0]);
+  RP.fx[RP_FX_MASTER] = 1.0f;                                                /* the same for a voice's LEVEL at 0 */
+  RP.fx[RP_FX_SPRING_MIX] = 0.0f; RP.fx[RP_FX_COMP_ON] = 0.0f;               /* (the spring's tiny bias stays out) */
+  RP.pat[0].sound[0].p[RP_LEVEL] = 0.0f;
+  audio(48000 * 4 / 256);
+  nz = 0;
+  for (int i = 0; i < 256; i++) nz += out_l[i] != 0.0f || out_r[i] != 0.0f;
+  CHECK(nz == 0 && ST.gate[0] == 1, "LEVEL 0: %d samples of the last block are not exactly 0 (%g), gate %d", nz, out_l[0], ST.gate[0]);
+  note(0, 60, 0);
+}
+
+/* A9: the sustain pedal is not the HOLD setting: a latched HOLD survives a pedal press + release, and is not switched */
+static void t_pedal(void)
+{
+  vibe_on_init(48000.0f);
+  for (int t = 0; t < RP_TRACKS; t++) for (int s = 0; s < RP_STEPS; s++) RP.pat[0].seq[t].step[s].flags = 0;
+  RP.keys.hold = 1; RP.keys.arp_on = 0;
+  note(0, 60, 1); audio(4); note(0, 60, 0); audio(20);
+  CHECK(ST.gate[0] == 1, "HOLD latches the note");
+  cc(0, 64, 127); audio(4); cc(0, 64, 0); audio(20);
+  CHECK(RP.keys.hold == 1, "the pedal switched the saved HOLD off");
+  CHECK(ST.gate[0] == 1, "the pedal let the HOLD-latched note go");
+  RP.keys.hold = 0; audio(20);
+  CHECK(ST.gate[0] == 0, "HOLD off lets it go");
+  cc(0, 64, 127); audio(2);                                                  /* the pedal alone latches ... */
+  CHECK(RP.keys.hold == 0, "the pedal wrote HOLD");
+  note(0, 62, 1); audio(4); note(0, 62, 0); audio(20);
+  CHECK(ST.gate[0] == 1, "the pedal latches");
+  cc(0, 64, 0); audio(20);                                                   /* ... and letting go lets go */
+  CHECK(ST.gate[0] == 0, "the pedal let go: %d", ST.gate[0]);
+}
+
 int main(void)
 {
+  t_pedal();          printf("pedal done\n");
+  t_denormal();       printf("denormal done\n");
   t_metronome();      printf("metronome done\n");
   t_stalled_ring();   printf("stalled ring done\n");
   if (fails) { printf("FAIL test_main: %d checks failed\n", fails); return 1; }

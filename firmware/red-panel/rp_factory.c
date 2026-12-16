@@ -64,7 +64,7 @@ static const fsound SOUNDS[] = {
   { "WOODBLOCK",                /* hollow odd harmonics + the 2.76 bar mode, a small bright body, a fast gate */
     { HARM(1.0f, 0.0f, 0.5f, 0.0f, 0.25f, 0.0f, 0.1f, 0.0f), { RP_FOLD, 0.1f }, { RP_WOOD, 1.0f }, { RP_WOOD_TONE, 0.9f },
       { RP_MOD_RATE, 0.5775f }, { RP_LPG_DECAY, 0.46f }, { RP_LPG_RESO, 0.6f }, { RP_LPG_VEL, 0.8f }, { RP_ENV_DEC, 0.2f },
-      { RP_PAN, 0.76f }, { RP_SEND, 0.3f }, { RP_LEVEL, 0.71f }, END },
+      { RP_PAN, 0.76f }, { RP_SEND, 0.3f }, { RP_LEVEL, 0.76f }, END },
     { { ENV, RP_DST_LPG, 50 }, { ENV, RP_DST_FM, 40 }, { ENV, RP_DST_PITCH, 6 }, { RND, RP_DST_PAN, 15 } } },
   { "LOG BASS",                 /* a big hollow log: odd-leaning sliders, the darkest body, folds on the strike */
     { HARM(1.0f, 0.35f, 0.45f, 0.1f, 0.15f, 0.0f, 0.05f, 0.0f), { RP_FOLD, 0.12f }, { RP_SYM, 0.62f }, { RP_WOOD, 0.85f },
@@ -243,7 +243,6 @@ static void demo(rp_pattern *p)
   trig(s, 15, 64, 74, 2, 0, RP_C_FILL, 0);
   trig(s, 18, 57, 90, 2, 0, RP_C_NONE, 0);   trig(s, 21, 57, 60, 2, 5, RP_C_NONE, 0);   trig(s, 23, 62, 104, 2, 0, RP_C_NONE, 0);
   trig(s, 25, 60, 70, 2, 3, AB(2, 2), 0);    trig(s, 27, 57, 86, 2, 0, RP_C_NONE, 0);   trig(s, 30, 62, 104, 8, 0, RP_C_NONE, 0);
-  s->step[30].retrig = 0;
   trig(s, 31, 64, 80, 4, 0, RP_C_FILL, 0);   s->step[31].retrig = 5;                     /* 1/32 roll */
   lock(s, 0, RP_LPG_DECAY, 2, 0.45f);  lock(s, 0, RP_LPG_DECAY, 7, 0.72f);  lock(s, 0, RP_LPG_DECAY, 14, 0.76f);
   lock(s, 0, RP_LPG_DECAY, 18, 0.45f); lock(s, 0, RP_LPG_DECAY, 23, 0.72f); lock(s, 0, RP_LPG_DECAY, 30, 0.8f);

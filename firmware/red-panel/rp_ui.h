@@ -21,7 +21,7 @@
 #define RPC_CREAM     0xF3E9D2   /* silk-screen lettering */
 #define RPC_DIM       0xA8887C   /* secondary lettering */
 #define RPC_SILVER    0xC9CCD0   /* aluminium (200 series) */
-#define RPC_BLACK     0x0B0908
+#define RPC_BLACK     0x000000   /* pure black: a slot on the red panel then reads 3.16 : 1 (review R12) */
 #define RPC_BLUE      0x2F6FDB   /* Buchla blue: control voltages */
 #define RPC_ORANGE    0xF28A1C   /* pulses */
 #define RPC_YELLOW    0xF4C61A
@@ -36,10 +36,13 @@ extern const uint32_t RPC_TRACK[RP_TRACKS];   /* one cap colour per track: blue 
 #define RPL_TAB_Y     41         /* tab row: y 41..67 */
 #define RPL_TAB_H     26
 #define RPL_BODY_Y    70         /* free body: y 70..199 */
+#define RPL_LEG_Y     200        /* the key legend strip: y 200..215 – what A / B / DATA / DATA push do HERE, the SHIFT chip,
+                                    the toasts (review R06 / R04 / R09). The same place on every page. */
+#define RPL_LEG_H     16
 #define RPL_COL_X(i)  (10 + (i) * 115)   /* four value columns, 115 px each, x 10..470 */
 #define RPL_COL_W     115
-#define RPL_VAL_Y     204        /* the four values' cells: y 204..277 */
-#define RPL_VAL_H     74
+#define RPL_VAL_Y     217        /* the four values' cells: y 217..278 */
+#define RPL_VAL_H     62
 #define RPL_SOFT_Y    282        /* soft keys: y 282..319, six fields of 80 px */
 
 /* ---- pages ---- */
@@ -54,6 +57,9 @@ typedef struct {
   int  (*event)(const vibe_event *e);      /* 1 = taken. Called after the core's global handling (see rp_ui.c). */
   void (*pads)(void);                      /* set all 16 pad lights for this page (0 = the core's default: tracks + mutes) */
   const char *const *help; int nhelp;      /* HOME: name / what pairs for vg_controls */
+  /* optional (0 = none; positional initialisers may leave them out): */
+  int  (*help_tab)(const char *const **rows);   /* HOME for the open tab: rows + count (overrides help / nhelp) */
+  void (*focus)(int item);                 /* FOCUS pressed / changed one of the page's own items (rpui_focus_item) */
 } rp_page;
 extern const rp_page RP_PG_PLAY, RP_PG_SOUND, RP_PG_GATE, RP_PG_KEYS, RP_PG_FX;   /* UI-CORE: rp_ui_pages.c */
 extern const rp_page RP_PG_MATRIX, RP_PG_SEQ;                                      /* UI-SEQ:  rp_ui_matrix.c, rp_ui_seq.c */
@@ -63,7 +69,9 @@ typedef struct {
   int page;            /* enum rp_page_id */
   int tab[RPP_COUNT];  /* each page's open tab */
   int track;           /* selected track 0..7 */
-  int shift;           /* SHIFT held */
+  int shift;           /* SHIFT in force: held OR latched (a tap on SHIFT, the SHIFT chip) – pages only read this */
+  int shift_latched;   /* SHIFT latched (review R04: no function needs two controls held at once) */
+  int cue_now;         /* SEQ PATTERN's mode: 1 = DATA / pads change the pattern at once, 0 = at the pattern's end */
   int held_step;       /* SEQ: the step held on the pads / chosen for editing, -1 = none: the four values then edit its parameter LOCKS */
   int help;            /* HOME overview open */
   int seq_page;        /* SEQ: which 16 steps the pads show, 0..3 */
@@ -75,7 +83,7 @@ extern rp_ui_state UI;
 void rpui_goto(int page);                              /* open a page (calls enter) */
 void rpui_set_tab(int tab);
 void rpui_set_track(int track);
-void rpui_toast(const char *text);                     /* a short message over the header for ~1 s */
+void rpui_toast(const char *text);                     /* a short message in the legend strip for 2.2 s – never the only trace */
 /* the value of a track parameter as shown: the held step's lock if there is one, else the sound's value */
 float rpui_param_get(int param, int *locked);
 /* turn a track parameter by encoder detents: writes a LOCK when UI.held_step >= 0, else the sound (RP) + marks dirty.
@@ -100,11 +108,35 @@ void  rpui_motion_toggle(void);                        /* FULL <-> CALM, saved w
 int   rpui_steps(int slot, float turn);                /* whole detents out of fractional encoder turns; slot 0..7 keeps the remainder */
 void  rpui_trig(int down);                             /* play / release the selected track at its last note (the TRIG / STRIKE key) */
 void  rpui_fill(int on);                               /* FILL held – through the core, so it is let go when the page changes */
+void  rpui_fill_latch(void);                           /* SHIFT + FILL: FILL stays on (across pages) until SHIFT + FILL again (R04) */
+int   rpui_fill_latched(void);
 void  rpui_mute_toggle(int track);                     /* RP.mute bit + toast */
 char *rpui_app(char *d, const char *s);                /* append s at d, returns the new end (d's terminator) */
 /* the pages' bits of RP.view (rp_ui.c saves / restores them): v >= 0 sets, v < 0 only asks; both return the value */
 int   rpui_seq_follow(int v);                          /* UI-SEQ: FOLLOW 0 / 1 */
 int   rpui_matrix_window(int v);                       /* UI-SEQ: the router's pad window, row * 8 + column (0..4 each) */
+
+/* ---- the legend strip (R06): what A / B / DATA / DATA push do on this page, drawn by the core after the page in
+   the strip at RPL_LEG_Y. A page calls it from draw() when a meaning differs from the global one (0 = the global:
+   A TRACK, B SOUND, DATA PATTERN, push: none). The page knows UI.shift and passes the SHIFT meanings while it is on. ---- */
+void  rpui_legend(const char *a, const char *b, const char *data, const char *push);
+/* ---- FOCUS for the page's own things (R03): a step, a pattern cell, a jack … Registers vf_button(RPUI_FO_PAGE + item)
+   only while FOCUS is on (so a plain tap stays the page's touch handling); a press arrives at page->focus(item). ---- */
+#define RPUI_FO_PAGE 1000
+void  rpui_focus_item(int item, int x, int y, int w, int h);
+/* ---- confirm before destroy + one level of UNDO (R05, NFR-A11Y-012). The first press of a destructive key ARMS it
+   (rpui_confirm returns 0, the caption reads SURE?, the question is toasted); the same key again within 3 s returns 1:
+   do it. Anything else (another button, an encoder, a pad, a tap) disarms. Before doing it call rpui_undo_save: the key
+   then reads UNDO until anything else is done, and pressing it puts the snapshot back (rpui_undo_take returns 1). ---- */
+enum { RPUI_ACT_NONE, RPUI_ACT_TRACK_CLEAR, RPUI_ACT_TRACK_PASTE, RPUI_ACT_PAT_CLEAR, RPUI_ACT_PAT_PASTE, RPUI_ACT_STEP_PASTE,
+       RPUI_ACT_STEP_NOLOCK, RPUI_ACT_SONG_DELETE, RPUI_ACT_ROUTE_CLEAR, RPUI_ACT_ROUTES_CLEAR };
+enum { RPUI_UNDO_TRACK, RPUI_UNDO_PATTERN, RPUI_UNDO_SONG, RPUI_UNDO_ROUTES };   /* what a snapshot holds */
+int   rpui_confirm(int act, const char *question);     /* 1 = confirmed: do it now */
+int   rpui_armed(int act);                             /* 1 while armed (the key is lit and reads SURE?) */
+const char *rpui_cap(int act, const char *cap);        /* the key's caption: SURE? / UNDO / cap */
+void  rpui_undo_save(int act, int kind, int track);    /* snapshot of the open pattern's track / pattern / the song / routes */
+int   rpui_undo_take(int act);                         /* this key offers UNDO: restore + 1; else 0 */
+void  rpui_shift_latch(int on);                        /* on < 0: toggle */
 
 /* ---- widgets (rp_ui.c). All draw with vg_*; those marked (F) also register FOCUS + vibe_led_ring where it applies ---- */
 void rpw_panel(int x, int y, int w, int h, const char *title);          /* a red panel section with a cream rule + title */
@@ -114,7 +146,7 @@ void rpw_value(int col, const char *label, const char *text, float v01, int bipo
 void rpw_param(int col, int param);                                     /* rpw_value for a track parameter (uses rpui_param_get, rp_param_format) (F) */
 void rpw_fx(int col, int fx);                                           /* … for an fx parameter (F) */
 void rpw_empty(int col);                                                /* an unused column */
-/* the six soft keys: captions (<= 7 chars, "" = none) + which are lit; calls vibe_label for F1-F6 and registers vf_key */
+/* the six soft keys: captions (<= 7 chars, "" or "-" = a dead key, drawn as a dim dash) + which are lit; calls vibe_label for F1-F6 and registers vf_key */
 void rpw_softkeys(const char *const cap[6], unsigned lit_mask);
 /* a vertical Easel-style slider (cap colour), value 0..1, with an optional label under it */
 void rpw_slider(int x, int y, int w, int h, float v01, uint32_t cap, const char *label, int selected);

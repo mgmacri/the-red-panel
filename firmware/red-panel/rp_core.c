@@ -15,8 +15,9 @@ static volatile uint32_t qw, qr;   /* qw: control flow only, qr: audio flow only
    - continuous controllers (PRESSURE, BEND) only go in while the ring is at most half full; otherwise the latest value
      per track waits in a register (coalesced) and goes in later;
    - everything else but the critical commands leaves the last Q_RESERVE slots free;
-   - a critical command (NOTE_OFF, ALL_OFF, STOP) that still finds the ring full waits in a small pending list, in
-     order, retried at every push and from vibe_on_draw (rp_cmd_retry). While any waits, no other command overtakes it.
+   - a critical command (NOTE_OFF, ALL_OFF, STOP, the pedal let go) that still finds the ring full waits in a small
+     pending list, in order, retried at every push and from vibe_on_draw (rp_cmd_retry). While any waits, no other
+     command overtakes it.
    All of this is control-flow state: the ring stays single-writer / single-reader and lock-free. */
 #define Q_RESERVE 32
 #define PN        16
@@ -25,7 +26,10 @@ static int    npend;               /* [C] */
 static float  cc_val[2][RP_TRACKS];    /* [C] the latest PRESSURE / BEND per track not yet in the ring */
 static uint8_t cc_wait[2][RP_TRACKS];
 
-static int critical(int type) { return type == RP_CMD_NOTE_OFF || type == RP_CMD_ALL_OFF || type == RP_CMD_STOP; }
+static int critical(rp_cmd c)        /* (the pedal let go is a note off for every latched note) */
+{
+  return c.type == RP_CMD_NOTE_OFF || c.type == RP_CMD_ALL_OFF || c.type == RP_CMD_STOP || (c.type == RP_CMD_PEDAL && !c.a);
+}
 
 static int put(rp_cmd c, uint32_t limit)
 {
@@ -68,7 +72,7 @@ void rp_cmd_retry(void)
 int rp_cmd_push(rp_cmd c)
 {
   rp_cmd_retry();
-  if (critical(c.type)) {
+  if (critical(c)) {
     if (npend || !put(c, QN)) pend_add(c);
     return 1;                      /* queued or waiting: it will arrive, in order */
   }

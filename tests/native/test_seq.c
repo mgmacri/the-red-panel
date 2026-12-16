@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
+#include <pthread.h>
 #include "rp.h"
 enum { SQ_OFF, SQ_ON, SQ_LOCKS };
 typedef struct { long frame; int type, track, note, slide, has, nlocks; float vel, lsum; } sq_ev;
@@ -682,6 +683,105 @@ static void t_host(void)
 
 static int count_note(int track, int note) { int n = pick(SQ_ON, track), k = 0; for (int i = 0; i < n; i++) k += nt[i] == note; return k; }
 
+/* A7 (review-audio.md): a song row inserted / deleted before the playing row: the song goes on with the right rows */
+static void pump(void) { rp_cmd c; while (rp_cmd_pop(&c)) rp_seq_cmd(&c); }   /* what main.c's dispatch does */
+static void t_song_edit(void)
+{
+  for (int ins = 0; ins < 2; ins++) {
+    reset();
+    for (int p = 0; p < 6; p++) {                     /* rows 1-6 play patterns 1-6, one beat each, note 60 + pattern */
+      RP.pat[p].length = 4; trig(p, 0, 0, 60 + p);
+      rp_song_row r = { (uint8_t)p, 1, 0, 0 }; RP.song[p] = r;
+    }
+    RP.song_len = 6; RP.song_mode = 1; RP.song_loop = 0;
+    rp_seq_block(1);
+    cmd(RP_CMD_PLAY, 0, 0, 0, 0);
+    run(3 * 24000 + 5000, B_32);                      /* row 4 plays */
+    CHECK(ST.song_row == 3, "row 4 plays (%d)", ST.song_row);
+    if (ins) rp_edit_song_insert(0); else rp_edit_song_delete(1);
+    pump();
+    sq_n = 0;
+    run(3 * 24000, B_32);
+    int n = count_on(0);
+    CHECK(n == 2 && nt[0] == 64 && nt[1] == 65, "%s a row before the playing one: %d trigs, %d %d (want 64 65)",
+          ins ? "inserting" : "deleting", n, n > 0 ? nt[0] : -1, n > 1 ? nt[1] : -1);
+  }
+}
+
+/* A8 (review-audio.md): two trigs of one track nudged onto the same tick (step 1 late, step 2 early): only the later one
+   strikes (no zero-length strike), with ITS locks; a lone trig keeps its own locks */
+static void t_same_tick(void)
+{
+  reset();
+  rp_track_seq *q = &RP.pat[0].seq[0];
+  trig(0, 0, 0, 60)->micro = 12; trig(0, 0, 1, 62)->micro = -12;
+  trig(0, 0, 4, 64);
+  q->lock_param[0] = RP_FOLD; q->lock_val[0][0] = 11; q->lock_val[0][4] = 101;
+  q->lock_param[1] = RP_LEVEL; q->lock_val[1][1] = 222;
+  cmd(RP_CMD_PLAY, 0, 0, 0, 0);
+  run(6 * 6000, B_32);
+  int n = 0; sq_ev on[8];
+  for (int i = 0; i < sq_n; i++) if (sq_log[i].type == SQ_ON && sq_log[i].track == 0 && n < 8) on[n++] = sq_log[i];
+  const float lv = 221.0f / 254.0f * (RP_LEVEL + 1), lf = 100.0f / 254.0f * (RP_FOLD + 1);
+  CHECK(n == 2, "same tick: %d strikes, want 2 (step 2, step 5)", n);
+  if (n >= 1) CHECK(on[0].note == 62 && near1(on[0].frame, 3000.0) && on[0].nlocks == 1 && fabsf(on[0].lsum - lv) < 1e-3f,
+                    "same tick: note %d at %ld with %d locks (sum %.3f), want 62 at 3000 with its LEVEL lock", on[0].note, on[0].frame, on[0].nlocks, on[0].lsum);
+  if (n >= 2) CHECK(on[1].note == 64 && on[1].nlocks == 1 && fabsf(on[1].lsum - lf) < 1e-3f, "step 5 keeps its own lock");
+}
+
+/* A6 (review-audio.md): a track pasted while it plays. Another thread pastes two different tracks over track 1 again and
+   again (as the control flow would); every trig the sequencer plays must be wholly one or wholly the other – note,
+   velocity and lock together – never a half-written mix. */
+static volatile int paste_run;
+static void *paster(void *arg)
+{
+  long *n = (long *)arg;
+  while (paste_run) {
+    rp_edit_copy_track(1); rp_edit_paste_track(0);   /* a pause after each: mostly between the sequencer's reads */
+    for (volatile int i = 0; i < 3000; i++) {}
+    rp_edit_copy_track(2); rp_edit_paste_track(0);
+    for (volatile int i = 0; i < 3000; i++) {}
+    *n += 2;
+  }
+  return 0;
+}
+static void t_paste_atomic(void)
+{
+  reset();
+  RP.bpm = 400.0f;
+  for (int s = 0; s < 16; s++) {                     /* A on track 2: note 60, vel 100, FOLD; B on track 3: note 70, vel 50, LEVEL */
+    trig(0, 1, s, 60)->vel = 100; RP.pat[0].seq[1].lock_param[0] = RP_FOLD;  RP.pat[0].seq[1].lock_val[0][s] = 11;
+    trig(0, 2, s, 70)->vel = 50;  RP.pat[0].seq[2].lock_param[3] = RP_LEVEL; RP.pat[0].seq[2].lock_val[3][s] = 222;
+    stp(0, 1, s)->micro = (int8_t)(s & 1 ? -5 : 3); stp(0, 2, s)->micro = (int8_t)(s & 1 ? 4 : -7);
+    stp(0, 1, s)->len = 1; stp(0, 2, s)->len = 3;
+  }
+  RP.mute = 6;                                        /* the two sources do not play themselves */
+  rp_edit_copy_track(1); rp_edit_paste_track(0);
+  cmd(RP_CMD_PLAY, 0, 0, 0, 0);
+  long pastes = 0, ons = 0, bad = 0;
+  pthread_t th;
+  paste_run = 1;
+  pthread_create(&th, 0, paster, &pastes);
+  const float la = 10.0f / 254.0f * (RP_FOLD + 1), lb = 221.0f / 254.0f * (RP_LEVEL + 1);
+  for (int round = 0; round < 80; round++) {
+    sq_n = 0;
+    run(48000, B_32);
+    for (int i = 0; i < sq_n; i++) {
+      sq_ev *e = &sq_log[i];
+      if (e->type != SQ_ON || e->track != 0) continue;
+      ons++;
+      int a = e->note == 60 && fabsf(e->vel - 100.0f / 127.0f) < 1e-4f && e->nlocks == 1 && fabsf(e->lsum - la) < 1e-3f;
+      int b = e->note == 70 && fabsf(e->vel - 50.0f / 127.0f) < 1e-4f && e->nlocks == 1 && fabsf(e->lsum - lb) < 1e-3f;
+      if (!a && !b && bad++ < 5) CHECK(0, "a torn trig: note %d vel %.3f, %d locks (sum %.3f)", e->note, e->vel, e->nlocks, e->lsum);
+    }
+  }
+  paste_run = 0;
+  pthread_join(th, 0);
+  printf("  (paste: %ld pastes, %ld trigs, %ld torn)\n", pastes, ons, bad);
+  CHECK(bad == 0, "%ld torn trigs of %ld", bad, ons);
+  CHECK(ons > 300 && pastes > 1000, "the test did overlap: %ld trigs, %ld pastes", ons, pastes);
+}
+
 /* A3 (review-audio.md): a step 1 with a negative micro timing is never lost and never doubled – at PLAY (late, clamped to
    the start), at a cued pattern change and at a song row change (early, from the NEW pattern, in the old one's last ticks) */
 static void t_early_step1(void)
@@ -879,22 +979,25 @@ static void t_garbage(void)
   CHECK(sq_bad == 0, "bad voice arguments: %d", sq_bad);
 }
 
-/* rp_seq_beat_phase: quarters since the pattern began, right at every master scale (the metronome's clock) */
+/* rp_seq_beat_phase: quarters since PLAY, right at every master scale, running on across pattern wraps whatever the
+   pattern's length (the metronome's clock; review A4: 3 or 5 steps must not restart the quarters) */
 static void t_beat_phase(void)
 {
   static const int PERQ[7] = { 48, 24, 12, 8, 6, 4, 3 };     /* base ticks per tick, as rp_seq.c */
   for (int sc = 0; sc < 7; sc++) {
     reset();
     CHECK(rp_seq_beat_phase() < 0.0f, "stopped: -1");
-    RP.pat[0].scale = (uint8_t)sc; RP.pat[0].length = 16;
+    int len = sc & 1 ? 5 : 3 + sc * 2;                       /* odd and even lengths */
+    RP.pat[0].scale = (uint8_t)sc; RP.pat[0].length = (uint8_t)len;
     trig(0, 0, 0, 60);
-    double lq = 16.0 * 24.0 * PERQ[sc] / 576.0;              /* the pattern's length in quarters */
+    double lq = len * 24.0 * PERQ[sc] / 576.0;                /* the pattern's length in quarters */
+    CHECK(lq > 0.0, "length");
     cmd(RP_CMD_PLAY, 0, 0, 0, 0);
     long at[5] = { 1000, 23999, 24000 * 3 + 17, 24000 * 9 + 5, 24000 * 37 + 12001 };
     for (int k = 0; k < 5; k++) {
       run(at[k] - sq_frame, k & 1 ? B_RANDOM : B_32);
-      double want = fmod((double)sq_frame / 24000.0, lq), got = rp_seq_beat_phase();
-      double d = fabs(got - want); if (lq - d < d) d = lq - d;   /* circular: right at the wrap either side is fine */
+      double want = (double)sq_frame / 24000.0, got = rp_seq_beat_phase();
+      double d = fabs(got - want);
       CHECK(d < 2.5e-4, "scale %d at frame %ld: %.5f quarters, want %.5f", sc, sq_frame, got, want);
     }
     cmd(RP_CMD_STOP, 0, 0, 0, 0);
@@ -921,6 +1024,9 @@ int main(void)
   t_host();            printf("host done\n");
   t_host_loop();       printf("host loop done\n");
   t_early_step1();     printf("early step 1 done\n");
+  t_paste_atomic();    printf("paste atomic done\n");
+  t_song_edit();       printf("song edit done\n");
+  t_same_tick();       printf("same tick done\n");
   t_garbage();         printf("garbage done\n");
   if (fails) { printf("FAIL test_seq: %d checks failed\n", fails); return 1; }
   printf("PASS test_seq\n");

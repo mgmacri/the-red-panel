@@ -26,6 +26,23 @@ static struct { rp_pattern pat; uint8_t valid; } clip_pat;
 static int ok(int track, int step) { return track >= 0 && track < RP_TRACKS && step >= 0 && step < RP_STEPS; }
 static rp_track_seq *seq_of(int track) { return &rp_pat()->seq[track]; }
 
+/* Bulk edits (paste, rotate, clear) are many multi-byte writes the sequencer must never see half done (review A6):
+   a per-track generation, a seqlock – odd while the track is written; rp_seq.c copies what it reads and drops the copy
+   when the generation was odd or moved. The data is copied in whole 32-bit words, so the voice (which reads the sound
+   directly) sees each float either old or new, never mixed bytes (the SDK's memcpy is byte-wise). */
+static volatile uint32_t gen[RP_TRACKS];
+uint32_t rp_edit_gen(int track) { return track >= 0 && track < RP_TRACKS ? gen[track] : 0u; }
+static void bulk_begin(int t) { gen[t]++; VIBE_RELEASE(); }      /* odd before the first data store */
+static void bulk_end(int t) { VIBE_RELEASE(); gen[t]++; }        /* the data before the even value */
+typedef uint32_t __attribute__((may_alias)) word_t;                 /* reads floats / bytes as words: no aliasing UB */
+static void copy_words(void *dst, const void *src, size_t n)
+{
+  volatile word_t *d = (volatile word_t *)dst;
+  const word_t *s = (const word_t *)src;
+  for (size_t i = 0; i < n / 4; i++) d[i] = s[i];
+}
+_Static_assert(sizeof(rp_sound) % 4 == 0 && sizeof(rp_track_seq) % 4 == 0 && sizeof(rp_pattern) % 4 == 0, "word copies");
+
 void rp_edit_touch_global(void) { if (++edits > 0x3FFFFFFFu) edits = 1; }
 void rp_edit_touch(void) { rp_pat()->used = 1; rp_edit_touch_global(); }
 int  rp_edit_dirty(void) { return (int)edits; }
@@ -79,6 +96,7 @@ int rp_edit_lock_set(int track, int step, int param, float v)
     if (k < 0) return 0;
     memset(q->lock_val[k], 0, RP_STEPS);             /* the values first, then the parameter (the audio flow reads) */
     q->lock_val[k][step] = (uint8_t)(1 + (int)(v * 254.0f + 0.5f));
+    VIBE_RELEASE();
     q->lock_param[k] = (uint8_t)param;
   } else q->lock_val[k][step] = (uint8_t)(1 + (int)(v * 254.0f + 0.5f));
   if (!(q->step[step].flags & (RP_ST_TRIG | RP_ST_LOCK))) q->step[step].flags |= RP_ST_LOCK;
@@ -117,6 +135,7 @@ int rp_edit_step_has_locks(int track, int step) { return ok(track, step) ? step_
 static void step_wipe(rp_track_seq *q, int step)
 {
   q->step[step].flags = 0;                           /* silent first, then the rest */
+  VIBE_RELEASE();
   memset(&q->step[step], 0, sizeof(rp_step));
   locks_drop(q, step);
 }
@@ -136,6 +155,7 @@ int rp_edit_step_toggle(int track, int step)
   else {
     rp_step st = { 0, last_note[track], 100, 4, 0, RP_C_NONE, 0, 0 };
     q->step[step] = st;                              /* the note is in place before the trig is switched on */
+    VIBE_RELEASE();
     q->step[step].flags = RP_ST_TRIG;
   }
   rp_edit_touch();
@@ -153,13 +173,13 @@ static void track_wipe(rp_track_seq *q)
 void rp_edit_track_clear(int track)
 {
   if (track < 0 || track >= RP_TRACKS) return;
-  track_wipe(seq_of(track));
+  bulk_begin(track); track_wipe(seq_of(track)); bulk_end(track);
   rp_edit_touch();
 }
 
 void rp_edit_pattern_clear(void)
 {
-  for (int t = 0; t < RP_TRACKS; t++) track_wipe(seq_of(t));
+  for (int t = 0; t < RP_TRACKS; t++) { bulk_begin(t); track_wipe(seq_of(t)); bulk_end(t); }
   rp_edit_touch();
 }
 
@@ -171,6 +191,7 @@ void rp_edit_track_shift(int track, int dir)
   int n = p->per_track ? q->length : p->length;
   if (n > RP_STEPS) n = RP_STEPS;
   if (n < 2) return;
+  bulk_begin(track);
   if (dir > 0) {                                     /* right: the last step comes round to the front */
     rp_step last = q->step[n - 1];
     memmove(&q->step[1], &q->step[0], (size_t)(n - 1) * sizeof(rp_step));
@@ -190,6 +211,7 @@ void rp_edit_track_shift(int track, int dir)
       q->lock_val[k][n - 1] = fv;
     }
   }
+  bulk_end(track);
   rp_edit_touch();
 }
 
@@ -220,6 +242,7 @@ void rp_edit_paste_step(int track, int step)
       if (k < 0) continue;
       memset(q->lock_val[k], 0, RP_STEPS);
       q->lock_val[k][step] = clip_step.val[i];
+      VIBE_RELEASE();
       q->lock_param[k] = clip_step.prm[i];
     } else q->lock_val[k][step] = clip_step.val[i];
   }
@@ -227,6 +250,7 @@ void rp_edit_paste_step(int track, int step)
   uint8_t flags = st.flags;
   if (!(flags & RP_ST_TRIG) && !step_locks(q, step)) flags &= (uint8_t)~RP_ST_LOCK;
   st.flags = 0; q->step[step] = st;
+  VIBE_RELEASE();
   q->step[step].flags = flags;
   rp_edit_touch();
 }
@@ -242,8 +266,10 @@ void rp_edit_copy_track(int track)
 void rp_edit_paste_track(int track)
 {
   if (track < 0 || track >= RP_TRACKS || !clip_track.valid) return;
-  *seq_of(track) = clip_track.seq;
-  *rp_snd(track) = clip_track.snd;
+  bulk_begin(track);
+  copy_words(seq_of(track), &clip_track.seq, sizeof clip_track.seq);
+  copy_words(rp_snd(track), &clip_track.snd, sizeof clip_track.snd);
+  bulk_end(track);
   rp_edit_touch();
 }
 
@@ -252,7 +278,9 @@ void rp_edit_copy_pattern(void) { clip_pat.pat = *rp_pat(); clip_pat.valid = 1; 
 void rp_edit_paste_pattern(void)
 {
   if (!clip_pat.valid) return;
-  *rp_pat() = clip_pat.pat;
+  for (int t = 0; t < RP_TRACKS; t++) bulk_begin(t);
+  copy_words(rp_pat(), &clip_pat.pat, sizeof clip_pat.pat);
+  for (int t = 0; t < RP_TRACKS; t++) bulk_end(t);
   rp_edit_touch();
 }
 
@@ -289,6 +317,7 @@ void rp_edit_rec_note(int track, int note, float vel)
   st.flags = 0; st.note = (uint8_t)note; st.vel = (uint8_t)v; st.micro = (int8_t)micro;
   if (!was) { st.len = 4; st.cond = RP_C_NONE; st.retrig = 0; }
   q->step[step] = st;
+  VIBE_RELEASE();
   q->step[step].flags = (uint8_t)((was ? of : 0) | RP_ST_TRIG);   /* an old trig keeps its slide / accent */
   last_note[track] = (uint8_t)note;
   rp_edit_touch();
@@ -313,6 +342,7 @@ void rp_edit_song_insert(int row)
   rp_song_row r = { (uint8_t)(ST.pattern < 0 || ST.pattern >= RP_PATTERNS ? 0 : ST.pattern), 1, 0, 0 };
   RP.song[row] = r;
   RP.song_len = (uint8_t)(n + 1);
+  rp_send(RP_CMD_SONG_SHIFT, 0, row, 1, 0.0f);       /* the engine's row index moves with the rows */
   rp_edit_touch_global();
 }
 
@@ -324,5 +354,6 @@ void rp_edit_song_delete(int row)
   RP.song_len = (uint8_t)(n - 1);                    /* shorter first: the audio flow never sees a row twice */
   memmove(&RP.song[row], &RP.song[row + 1], (size_t)(n - 1 - row) * sizeof(rp_song_row));
   memset(&RP.song[n - 1], 0, sizeof(rp_song_row));
+  rp_send(RP_CMD_SONG_SHIFT, 0, row, 0, 0.0f);
   rp_edit_touch_global();
 }

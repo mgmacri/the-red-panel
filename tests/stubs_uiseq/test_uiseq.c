@@ -150,7 +150,8 @@ static void test_seq(void)
   enc(VE_DATA, 100); frame(); btn(VB_F4); CHECK(RP.song_len == n - 1);   /* on the "end of song" line DELETE does nothing */
   btn(VB_F3); CHECK(RP.song_len == n); frame();                      /* … and INSERT appends */
   while (RP.song_len) { enc(VE_DATA, -100); btn(VB_F4); }
-  frame(); btn(VB_F6); btn(VB_F5); CHECK(last_cmd(&c) == 0);         /* an empty song: nothing to go to */
+  frame(); last_cmd(&c);                                             /* (the deletes' RP_CMD_SONG_SHIFTs) */
+  btn(VB_F6); btn(VB_F5); CHECK(last_cmd(&c) == 0);                  /* an empty song: nothing to go to */
   btn(VB_F3); CHECK(RP.song_len == 1);
   for (int i = 0; i < 80; i++) btn(VB_F3);
   CHECK(RP.song_len == RP_SONG_ROWS); frame(); enc(VE_DATA, 100); frame();

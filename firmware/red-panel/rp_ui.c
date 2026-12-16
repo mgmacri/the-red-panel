@@ -68,6 +68,26 @@ static unsigned cue_ms, cue_frame;      /* when it was asked for (audio time / d
 static int      snd_idx[RP_TRACKS];     /* each track's place in the factory pool, -1 = not looked up yet */
 static float    turn_acc; static int turn_param = -1;
 static int      locks_shown;            /* this draw: a value column showed a track parameter while a step is held */
+static int      lanes_full = -1;        /* the held step whose last lock write found no free lane (R09: shown, not only toasted) */
+static int      fill_latched;           /* SHIFT + FILL (R04) */
+/* SHIFT (R04): held, or latched by a tap (SHIFT pressed and let go with nothing in between). The tap is committed at the
+   next event or 250 ms later – unless a note comes first: the host's PLAY KEYS (SHIFT + K1-K6) let SHIFT go just before
+   their note, and that must not latch. The SHIFT chip (legend strip, tap or FOCUS) latches too. */
+static int      shift_down, shift_other, shift_pending;
+static unsigned shift_ms;
+#define SHIFT_TAP_MS 250u
+/* confirm + undo (R05) */
+static int      conf_act, conf_seen, ev_depth, undo_act;
+static unsigned conf_until;
+#define CONFIRM_MS 3000u
+/* the legend (R06), set by the page while it draws */
+static const char *leg[4];
+/* FOCUS stand-ins for the header (R03): the track, its sound, the pattern – vf_values the core owns */
+#define FO_TRACK  200
+#define FO_SOUND  201
+#define FO_PAT    202
+#define FO_SHIFT  203
+static float    fo_track, fo_sound, fo_pat;
 
 /* ------------------------------------------------------------------------------------------------------------------ */
 char *rpui_app(char *d, const char *s) { while (*s) *d++ = *s++; *d = 0; return d; }
@@ -148,7 +168,7 @@ void rpui_toast(const char *text)
   int i = 0;
   for (; text && text[i] && i < (int)sizeof toast - 1; i++) toast[i] = text[i];
   toast[i] = 0;
-  toast_until = rpui_ms() + 1100u;
+  toast_until = rpui_ms() + 2200u;       /* R09: >= 2 s; a newer message replaces the older one (both are on the page) */
 }
 
 static int track_note(int t) { int n = ST.note[t]; return n > 0 && n < 128 ? n : 60; }
@@ -157,7 +177,7 @@ static void release_held(void)
 {
   for (int t = 0; t < 8; t++) if (pad_note[t]) { rp_send(RP_CMD_NOTE_OFF, t, pad_note[t] - 1, 0, 0); pad_note[t] = 0; }
   if (trig_note) { rp_send(RP_CMD_NOTE_OFF, trig_track, trig_note - 1, 0, 0); trig_note = 0; }
-  if (fill_on) { rp_send(RP_CMD_FILL, 0, 0, 0, 0); fill_on = 0; }
+  if (fill_on && !fill_latched) { rp_send(RP_CMD_FILL, 0, 0, 0, 0); fill_on = 0; }
 }
 
 void rpui_trig(int down)
@@ -168,9 +188,116 @@ void rpui_trig(int down)
 
 void rpui_fill(int on)
 {
-  on = on ? 1 : 0;
+  on = on || fill_latched ? 1 : 0;        /* latched: letting go of the key changes nothing */
   if (on != fill_on) { fill_on = on; rp_send(RP_CMD_FILL, 0, on, 0, 0); }
 }
+void rpui_fill_latch(void)
+{
+  fill_latched = !fill_latched;
+  rpui_fill(fill_latched);
+  rpui_toast(fill_latched ? "FILL STAYS ON" : "FILL OFF");
+}
+int rpui_fill_latched(void) { return fill_latched; }
+
+/* ---- SHIFT latch (R04) ------------------------------------------------------------------------------------------- */
+void rpui_shift_latch(int on)
+{
+  UI.shift_latched = on < 0 ? !UI.shift_latched : on ? 1 : 0;
+  UI.shift = shift_down || UI.shift_latched;
+  shift_pending = 0;
+}
+static void shift_commit(int force)       /* a pending tap becomes a latch toggle */
+{
+  if (shift_pending && (force || rpui_ms() - shift_ms >= SHIFT_TAP_MS)) rpui_shift_latch(-1);
+}
+
+/* ---- confirm before destroy, one level of undo (R05) -------------------------------------------------------------- */
+int rpui_armed(int act) { return act && conf_act == act && (int)(conf_until - rpui_ms()) > 0; }
+int rpui_confirm(int act, const char *question)
+{
+  conf_seen = 1;
+  if (rpui_armed(act)) { conf_act = 0; return 1; }
+  conf_act = act; conf_until = rpui_ms() + CONFIRM_MS; undo_act = 0;
+  rpui_toast(question);
+  return 0;
+}
+const char *rpui_cap(int act, const char *cap) { return rpui_armed(act) ? "SURE?" : (act && undo_act == act ? "UNDO" : cap); }
+
+/* The snapshot. Restoring writes the sequencer's data in an order that is safe without the editor's seqlock (rp_edit.c's
+   bulk_begin is private): first every trig of the track goes off and its lock values to 0, then the lanes' parameters,
+   then step contents and lock values, last the trigs. The sequencer, reading at any moment, sees either no trig, or a
+   whole step with locks that belong to its lanes – at worst the track sits one tick out, as during a paste. Floats (the
+   sound) are copied as whole words, as rp_edit.c does. */
+typedef uint32_t __attribute__((may_alias)) ui_word;
+static struct { int kind, pat, track; rp_pattern p; rp_song_row song[RP_SONG_ROWS]; uint8_t song_len; } undo;
+static void put_words(void *dst, const void *src, size_t n)
+{
+  volatile ui_word *d = (volatile ui_word *)dst; const ui_word *q = (const ui_word *)src;
+  for (size_t i = 0; i < n / 4; i++) d[i] = q[i];
+}
+static void put_track(rp_track_seq *dst, const rp_track_seq *src)
+{
+  volatile uint8_t *v;
+  for (int s = 0; s < RP_STEPS; s++) ((volatile rp_track_seq *)dst)->step[s].flags = 0;
+  VIBE_RELEASE();
+  v = &dst->lock_val[0][0]; for (int i = 0; i < RP_LOCK_LANES * RP_STEPS; i++) v[i] = 0;
+  VIBE_RELEASE();
+  v = dst->lock_param; for (int k = 0; k < RP_LOCK_LANES; k++) v[k] = src->lock_param[k];
+  VIBE_RELEASE();
+  for (int s = 0; s < RP_STEPS; s++) {
+    volatile rp_step *d = &((volatile rp_track_seq *)dst)->step[s]; const rp_step *q = &src->step[s];
+    d->note = q->note; d->vel = q->vel; d->len = q->len; d->micro = q->micro; d->cond = q->cond; d->retrig = q->retrig;
+  }
+  v = &dst->lock_val[0][0]; for (int i = 0; i < RP_LOCK_LANES * RP_STEPS; i++) v[i] = (&src->lock_val[0][0])[i];
+  ((volatile rp_track_seq *)dst)->length = src->length; ((volatile rp_track_seq *)dst)->scale = src->scale;
+  VIBE_RELEASE();
+  for (int s = 0; s < RP_STEPS; s++) ((volatile rp_track_seq *)dst)->step[s].flags = src->step[s].flags;
+}
+void rpui_undo_save(int act, int kind, int track)
+{
+  conf_seen = 1;
+  undo.kind = kind; undo.track = track & 7; undo.pat = ST.pattern < 0 || ST.pattern >= RP_PATTERNS ? 0 : ST.pattern;
+  if (kind == RPUI_UNDO_SONG) { memcpy(undo.song, RP.song, sizeof undo.song); undo.song_len = RP.song_len; }
+  else undo.p = RP.pat[undo.pat];
+  undo_act = act;
+}
+int rpui_undo_take(int act)
+{
+  rp_pattern *p;
+  conf_seen = 1;
+  if (!act || undo_act != act) return 0;
+  undo_act = 0; conf_act = 0;
+  p = &RP.pat[undo.pat];
+  switch (undo.kind) {
+    case RPUI_UNDO_SONG:
+      if (undo.song_len >= RP.song_len) { put_words(RP.song, undo.song, sizeof RP.song); VIBE_RELEASE(); RP.song_len = undo.song_len; }
+      else { RP.song_len = undo.song_len; VIBE_RELEASE(); put_words(RP.song, undo.song, sizeof RP.song); }
+      rp_edit_touch_global();
+      break;
+    case RPUI_UNDO_ROUTES:
+      put_words(p->sound[undo.track].mtx_amt, undo.p.sound[undo.track].mtx_amt, sizeof p->sound[0].mtx_amt);
+      for (int s = 0; s < RP_SRC_COUNT; s++) ((volatile uint8_t *)p->sound[undo.track].mtx_on)[s] = undo.p.sound[undo.track].mtx_on[s];
+      rp_edit_touch();
+      break;
+    case RPUI_UNDO_TRACK:
+      put_track(&p->seq[undo.track], &undo.p.seq[undo.track]);
+      put_words(&p->sound[undo.track], &undo.p.sound[undo.track], sizeof(rp_sound));
+      rp_edit_touch();
+      break;
+    default:                               /* the whole pattern: its tracks, its kit, its settings */
+      for (int t = 0; t < RP_TRACKS; t++) { put_track(&p->seq[t], &undo.p.seq[t]); put_words(&p->sound[t], &undo.p.sound[t], sizeof(rp_sound)); }
+      p->length = undo.p.length; p->per_track = undo.p.per_track; p->swing = undo.p.swing; p->scale = undo.p.scale;
+      p->bpm = undo.p.bpm; memcpy(p->name, undo.p.name, sizeof p->name);
+      rp_edit_touch();
+      break;
+  }
+  rpui_toast("UNDONE: AS BEFORE");
+  return 1;
+}
+
+/* ---- the legend (R06) and FOCUS items of the pages (R03) ---------------------------------------------------------- */
+void rpui_legend(const char *a, const char *b, const char *data, const char *push) { leg[0] = a; leg[1] = b; leg[2] = data; leg[3] = push; }
+void rpui_focus_item(int item, int x, int y, int w, int h) { if (vf_active()) vf_button(RPUI_FO_PAGE + item, x, y, w, h); }
 
 void rpui_mute_toggle(int track)
 {
@@ -237,7 +364,8 @@ void rpui_param_turn(int param, float detents)
   if (param < 0 || param >= RP_P_COUNT) return;
   float v = turned(&RP_PARAM[param], param, rpui_param_get(param, 0), detents);
   if (UI.held_step >= 0 && UI.held_step < RP_STEPS) {
-    if (!rp_edit_lock_set(UI.track, UI.held_step, param, v)) rpui_toast("NO FREE LOCK LANE");
+    if (!rp_edit_lock_set(UI.track, UI.held_step, param, v)) { rpui_toast("NO FREE LOCK LANE"); lanes_full = UI.held_step; return; }
+    lanes_full = -1;
   } else {
     if (v == rp_snd(UI.track)->p[param]) return;
     rp_snd(UI.track)->p[param] = v;

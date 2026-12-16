@@ -44,6 +44,7 @@ typedef struct {
 static ktrack kt[RP_TRACKS];
 static float sr_hz = 48000.0f;
 static int was_arp;
+static int pedal;                    /* the sustain pedal (RP_CMD_PEDAL): latches like HOLD, never written into RP.keys.hold */
 
 static const float RATE_BEATS[8] = { 1.0f, 0.5f, 1.0f / 3.0f, 0.25f, 1.0f / 6.0f, 0.125f, 1.0f / 12.0f, 0.0625f };
 
@@ -56,6 +57,7 @@ void rp_keys_init(float sr)
     kt[t].rng.s = 0xC0FFEE01u + (uint32_t)t * 7919u;
   }
   was_arp = RP.keys.arp_on != 0;
+  pedal = 0;
 }
 
 static int find(const ktrack *k, int note)
@@ -143,7 +145,7 @@ static int arp_next(ktrack *k, int mode, int octaves, float *vel)
 
 void rp_keys_cmd(const rp_cmd *c)
 {
-  int arp_on = RP.keys.arp_on != 0, hold = RP.keys.hold != 0, legato = RP.keys.legato != 0;
+  int arp_on = RP.keys.arp_on != 0, hold = RP.keys.hold != 0 || pedal, legato = RP.keys.legato != 0;
   if (c->type == RP_CMD_ALL_OFF) {
     for (int t = 0; t < RP_TRACKS; t++) {
       if (c->track < RP_TRACKS && c->track != t) continue;
@@ -153,6 +155,7 @@ void rp_keys_cmd(const rp_cmd *c)
     rp_voice_all_off(c->track < RP_TRACKS ? c->track : -1);
     return;
   }
+  if (c->type == RP_CMD_PEDAL) { pedal = c->a != 0; return; }   /* letting go unlatches in rp_keys_run */
   if (c->type == RP_CMD_KEYS_RESET) {
     for (int t = 0; t < RP_TRACKS; t++) {
       ktrack *k = &kt[t];
@@ -195,7 +198,7 @@ int rp_keys_run(int frames, float bpm)
 {
   if (frames < 1) frames = 1;
   /* each field is read once: the control flow may change it at any moment */
-  int arp_on = RP.keys.arp_on != 0, hold = RP.keys.hold != 0, legato = RP.keys.legato != 0;
+  int arp_on = RP.keys.arp_on != 0, hold = RP.keys.hold != 0 || pedal, legato = RP.keys.legato != 0;
   int mode = RP.keys.arp_mode, octaves = RP.keys.arp_octaves, gate = RP.keys.arp_gate, rate = RP.keys.arp_rate;
   if (mode < 0 || mode >= RP_ARP_MODES) mode = RP_ARP_UP;
   octaves = octaves < 1 ? 1 : (octaves > 4 ? 4 : octaves);
