@@ -77,7 +77,7 @@ static int      shift_down, shift_other, shift_pending;
 static unsigned shift_ms;
 #define SHIFT_TAP_MS 250u
 /* confirm + undo (R05) */
-static int      conf_act, conf_seen, ev_depth, undo_act;
+static int      conf_act, conf_seen, ev_depth, undo_act, conf_toast;
 static unsigned conf_until;
 #define CONFIRM_MS 3000u
 /* the legend (R06), set by the page while it draws */
@@ -168,6 +168,7 @@ void rpui_toast(const char *text)
   int i = 0;
   for (; text && text[i] && i < (int)sizeof toast - 1; i++) toast[i] = text[i];
   toast[i] = 0;
+  conf_toast = 0;
   toast_until = rpui_ms() + 2200u;       /* R09: >= 2 s; a newer message replaces the older one (both are on the page) */
 }
 
@@ -213,15 +214,27 @@ static void shift_commit(int force)       /* a pending tap becomes a latch toggl
 
 /* ---- confirm before destroy, one level of undo (R05) -------------------------------------------------------------- */
 int rpui_armed(int act) { return act && conf_act == act && (int)(conf_until - rpui_ms()) > 0; }
+/* UNDO belongs to the KEY: CLEAR and SHIFT + CLEAR P (or CLEAR / CLR ALL) are one key, whichever SHIFT state follows */
+static int act_key(int a)
+{
+  switch (a) {
+    case RPUI_ACT_PAT_CLEAR: return RPUI_ACT_TRACK_CLEAR;
+    case RPUI_ACT_PAT_PASTE: return RPUI_ACT_TRACK_PASTE;
+    case RPUI_ACT_ROUTES_CLEAR: return RPUI_ACT_ROUTE_CLEAR;
+    default: return a;
+  }
+}
+static int undo_for(int act) { return act && undo_act && act_key(undo_act) == act_key(act); }
 int rpui_confirm(int act, const char *question)
 {
   conf_seen = 1;
   if (rpui_armed(act)) { conf_act = 0; return 1; }
   conf_act = act; conf_until = rpui_ms() + CONFIRM_MS; undo_act = 0;
   rpui_toast(question);
+  conf_toast = 1;                        /* the question goes with the arming (rp_ui_event) */
   return 0;
 }
-const char *rpui_cap(int act, const char *cap) { return rpui_armed(act) ? "SURE?" : (act && undo_act == act ? "UNDO" : cap); }
+const char *rpui_cap(int act, const char *cap) { return rpui_armed(act) ? "SURE?" : (undo_for(act) ? "UNDO" : cap); }
 
 /* The snapshot. Restoring writes the sequencer's data in an order that is safe without the editor's seqlock (rp_edit.c's
    bulk_begin is private): first every trig of the track goes off and its lock values to 0, then the lanes' parameters,
@@ -265,7 +278,7 @@ int rpui_undo_take(int act)
 {
   rp_pattern *p;
   conf_seen = 1;
-  if (!act || undo_act != act) return 0;
+  if (!undo_for(act)) return 0;
   undo_act = 0; conf_act = 0;
   p = &RP.pat[undo.pat];
   switch (undo.kind) {
@@ -410,9 +423,9 @@ void rpw_tabs_hit_test(int x, int y, int *tab)
 
 static void cap_h(int cx, int y, uint32_t color)   /* a slider cap on a horizontal slot */
 {
-  vg_round(cx - 7, y - 1, 14, 22, 3, RPC_BLACK);
-  vg_round(cx - 6, y, 12, 20, 2, color);
-  vg_rect(cx - 1, y + 3, 2, 14, RPC_BLACK);
+  vg_round(cx - 7, y - 1, 14, 20, 3, RPC_BLACK);
+  vg_round(cx - 6, y, 12, 18, 2, color);
+  vg_rect(cx - 1, y + 3, 2, 12, RPC_BLACK);
 }
 
 void rpw_value(int col, const char *label, const char *text, float v01, int bipolar, uint32_t color, int locked)
@@ -423,20 +436,21 @@ void rpw_value(int col, const char *label, const char *text, float v01, int bipo
   if (!(v01 >= 0.0f)) v01 = 0.0f;
   if (v01 > 1.0f) v01 = 1.0f;
   cx = x0 + (int)((float)(x1 - x0) * v01 + 0.5f);
+  /* 62 px high since the legend strip took 12 px (R06): label y+2, slot y+22..30, cap y+17..35, value y+38..60 */
   vg_round(x, y, w, h, 5, RPC_PANEL);
-  vg_text(label ? label : "", x + w / 2, y + 4, VG_BOLD, RPC_CREAM, VG_CENTER);
-  vg_round(x + 7, y + 26, w - 14, 10, 4, RPC_BLACK);
+  vg_text(label ? label : "", x + w / 2, y + 2, VG_BOLD, RPC_CREAM, VG_CENTER);
+  vg_round(x + 7, y + 22, w - 14, 9, 4, RPC_BLACK);
   if (bipolar) {
     int m = (x0 + x1) / 2;
-    vg_rect(cx < m ? cx : m, y + 29, cx < m ? m - cx : cx - m, 4, color);
-    vg_rect(m, y + 23, 1, 16, RPC_CREAM);
-  } else vg_rect(x0, y + 29, cx - x0, 4, color);
-  cap_h(cx, y + 21, color);
-  text_fit(text ? text : "", x + w / 2, y + 46, w - 8, VG_BIG, VG_MED, locked ? RPC_LOCK : RPC_CREAM);
+    vg_rect(cx < m ? cx : m, y + 25, cx < m ? m - cx : cx - m, 3, color);
+    vg_rect(m, y + 19, 1, 15, RPC_CREAM);
+  } else vg_rect(x0, y + 25, cx - x0, 3, color);
+  cap_h(cx, y + 17, color);
+  text_fit(text ? text : "", x + w / 2, y + 38, w - 8, VG_BIG, VG_MED, locked ? RPC_LOCK : RPC_CREAM);
   if (locked) {                          /* a locked value: frame + "L" tag + colour */
     vg_frame(x, y, w, h, 2, RPC_LOCK);
-    vg_round(x + w - 20, y + 3, 17, 17, 3, RPC_LOCK);
-    vg_text("L", x + w - 11, y + 4, VG_BOLD, RPC_BLACK, VG_CENTER);
+    vg_round(x + w - 19, y + 2, 16, 16, 3, RPC_LOCK);
+    vg_text("L", x + w - 11, y + 2, VG_BOLD, RPC_BLACK, VG_CENTER);
   }
   vibe_led_ring(VE_1 + col, v01, bipolar);
   vibe_link_encoder(VE_1 + col, label ? label : "", text ? text : "");
@@ -481,8 +495,13 @@ void rpw_softkeys(const char *const cap[6], unsigned lit_mask)
   for (int i = 0; i < 6; i++) {
     int x = i * 80 + 3, y = RPL_SOFT_Y + 3, w = 74, h = 32, lit = (lit_mask >> i) & 1;
     const char *c = cap && cap[i] ? cap[i] : "";
+    if (!c[0] || !strcmp(c, "-")) {     /* a dead key: visibly dead (a dim dash), not a blank (R14) */
+      vibe_label(VB_F1 + i, "-");
+      vg_round(x, y, w, h, 5, RPC_CELL);
+      vg_rect(x + w / 2 - 8, y + h / 2 - 1, 16, 2, RPC_DIM);
+      continue;
+    }
     vibe_label(VB_F1 + i, c);
-    if (!c[0]) { vg_round(x, y, w, h, 5, RPC_CELL); continue; }
     vg_round(x, y, w, h, 5, lit ? RPC_CREAM : RPC_PANEL_DK);
     if (lit) {                           /* the dot gets a column of its own (x+6..12); the caption fits beside it (x+18..68) */
       vg_circle((float)x + 9.0f, (float)y + (float)h * 0.5f, 3.0f, RPC_BLACK);
@@ -548,6 +567,50 @@ static void pat_name(int p, char *b)
   b[0] = (char)('A' + p / 16); b[1] = (char)('0' + (p % 16 + 1) / 10); b[2] = (char)('0' + (p % 16 + 1) % 10); b[3] = 0;
 }
 
+static int pat_base(void) { return cue_want >= 0 ? cue_want : ST.cued >= 0 ? ST.cued : ST.pattern; }
+
+/* where in the factory pool is this track's sound? (by name; -1 = not there) */
+static int sound_find(int t)
+{
+  int n = rp_factory_sound_count(), i = snd_idx[t];
+  if (i < 0 || i >= n || strcmp(rp_factory_sound_name(i), rp_snd(t)->name))
+    for (i = -1; ++i < n;) if (!strcmp(rp_factory_sound_name(i), rp_snd(t)->name)) break;
+  return i < n ? i : -1;
+}
+static int sound_index(int t) { int i = sound_find(t); return i < 0 ? 0 : i; }
+static void set_sound(int t, int i)
+{
+  int n = rp_factory_sound_count();
+  if (n <= 0) return;
+  if (i < 0) i = 0;
+  if (i >= n) i = n - 1;
+  snd_idx[t] = i;
+  rp_factory_sound(i, rp_snd(t));
+  rp_edit_touch();
+  rpui_toast(rp_factory_sound_name(i));
+}
+static void turn_sound(int steps)
+{
+  int t = UI.track, n = rp_factory_sound_count(), i = sound_find(t);
+  if (n <= 0 || !steps) return;
+  if (i < 0) i = steps > 0 ? -1 : n;     /* an edited / renamed sound: start at the top (or the bottom) */
+  set_sound(t, i + steps);
+}
+
+static void turn_pattern(int steps)
+{
+  char b[20];
+  int base = pat_base(), p = base + steps;
+  if (!steps) return;
+  if (p < 0) p = 0;
+  if (p >= RP_PATTERNS) p = RP_PATTERNS - 1;
+  if (p == base) return;
+  cue_want = p; cue_ms = rpui_ms(); cue_frame = UI.frame;
+  rp_edit_select_pattern(p, UI.cue_now);  /* R17: SEQ PATTERN's AT ONCE mode is DATA's too */
+  pat_name(p, rpui_app(b, "PATTERN "));
+  rpui_toast(b);
+}
+
 #define HD_TRACK_X0 104
 #define HD_TRACK_X1 256
 
@@ -564,12 +627,22 @@ static void draw_header(const rp_page *pg)
   vg_rect(HD_TRACK_X0 + 8, 17, 8, 2, RPC_BLACK);
   p = rpui_app(b, "T"); rpui_app(p, vg_itoa(t + 1, n));
   vg_text(b, HD_TRACK_X0 + 26, 6, VG_BIG, RPC_CREAM, VG_LEFT);
-  if (UI.held_step < 0) {
-    int i = 0; const char *s = rp_snd(t)->name;
+  if (UI.held_step < 0) {                /* the sound's name; a name that has to be cut ends in "." (R24) */
+    int i = 0, cut = 0; const char *s = rp_snd(t)->name;
     for (; i < 11 && s[i]; i++) b[i] = s[i];
-    b[i] = 0;
-    while (i > 1 && vg_text_width(b, VG_MED) > HD_TRACK_X1 - HD_TRACK_X0 - 54) b[--i] = 0;
+    cut = s[i] != 0; b[i] = 0;
+    while (i > 1 && vg_text_width(b, VG_MED) > HD_TRACK_X1 - HD_TRACK_X0 - 54) { b[--i] = 0; cut = 1; }
+    if (cut && i > 1) { b[i - 1] = '.'; }
     vg_text(b, HD_TRACK_X0 + 54, 10, VG_MED, RPC_CREAM, VG_LEFT);
+  }
+  /* FOCUS (R03): the track, its sound and the pattern, each a value DATA turns while it is edited – on every page,
+     whatever A / B / DATA do there. Registered only while FOCUS is on, so a plain tap on the badge stays "next track". */
+  if (vf_active()) {
+    int n = rp_factory_sound_count();
+    fo_track = (float)t; vf_value(FO_TRACK, HD_TRACK_X0 + 4, 4, 46, 28, &fo_track, 0.0f, (float)(RP_TRACKS - 1), 1.0f);
+    fo_sound = (float)sound_index(t);
+    if (n > 0) vf_value(FO_SOUND, HD_TRACK_X0 + 52, 4, HD_TRACK_X1 - HD_TRACK_X0 - 52, 28, &fo_sound, 0.0f, (float)(n - 1), 1.0f);
+    fo_pat = (float)pat_base(); vf_value(FO_PAT, 258, 4, 52, 28, &fo_pat, 0.0f, (float)(RP_PATTERNS - 1), 1.0f);
   }
   /* the pattern; a cued one sits in a frame with an arrow and blinks gently while the sequencer holds it (ST.cued).
      The request itself is shown only for a short grace period, until the audio flow has had the time to take it. */
@@ -577,11 +650,12 @@ static void draw_header(const rp_page *pg)
                         UI.frame - cue_frame > CUE_GRACE_FRAMES)) cue_want = -1;
   cue = cue_want >= 0 ? cue_want : ST.cued;
   if (cue == ST.pattern) cue = -1;
-  if (cue >= 0) {
+  if (cue >= 0) {                        /* R11: the name stays cream; only the pointer pulses (filled / hollow), 1.25 Hz */
     pat_name(cue, b);
     vg_frame(258, 5, 50, 26, 1, RPC_CREAM);
     vg_tri(262, 12, 262, 24, 268, 18, RPC_CREAM);
-    vg_text(b, 271, 6, VG_BIG, rpui_blink() ? RPC_CREAM : RPC_PANEL_DK, VG_LEFT);
+    if (!rpui_blink()) vg_tri(263.5f, 15, 263.5f, 21, 266, 18, RPC_PANEL);
+    vg_text(b, 271, 6, VG_BIG, RPC_CREAM, VG_LEFT);
   } else { pat_name(ST.pattern, b); vg_text(b, 266, 6, VG_BIG, RPC_CREAM, VG_LEFT); }
   /* tempo */
   { int w = vg_text(vg_itoa((int)(ST.bpm + 0.5f), b), 316, 6, VG_BIG, RPC_CREAM, VG_LEFT); vg_text("BPM", 320 + w, 13, VG_SMALL, RPC_CREAM, VG_LEFT); }
@@ -624,12 +698,10 @@ static void draw_tabs(const rp_page *pg)
     tx = x + w / 2;
     if (UI.page == RPP_PLAY) {           /* a track: its cap colour */
       int cx = x + 6;
-      uint32_t ink = on ? RPC_BLACK : RPC_CREAM;
       vg_round(cx - 1, RPL_TAB_Y + 5, 12, 16, 2, RPC_BLACK);
-      if (rp_track_muted(i)) {           /* muted: the cap gives way to an X and the name is struck through */
+      if (rp_track_muted(i)) {           /* muted: the cap gives way to an X (R18: no rule through the name any more) */
         vg_line((float)cx + 1, (float)RPL_TAB_Y + 8, (float)cx + 9, (float)RPL_TAB_Y + 18, 2.0f, RPC_CREAM);
         vg_line((float)cx + 1, (float)RPL_TAB_Y + 18, (float)cx + 9, (float)RPL_TAB_Y + 8, 2.0f, RPC_CREAM);
-        vg_rect(x + 18, RPL_TAB_Y + 13, w - 22, 2, ink);
       } else vg_rect(cx + 1, RPL_TAB_Y + 7, 8, 12, RPC_TRACK[i]);
       tx = x + w / 2 + 8;
     }
@@ -638,13 +710,77 @@ static void draw_tabs(const rp_page *pg)
   }
 }
 
-static void draw_toast(void)
+/* ---- the legend strip (R06, R04, R09): y 200..215, the same on every page ----------------------------------------
+   left: what A, B, DATA and DATA push do on this page ("A STEP · B NOTE · DATA PATTERN · PUSH TRIG"); a toast covers it
+   for 2.2 s (the legend is also in the HOME overview, so the toast hides nothing that is not shown elsewhere).
+   right: chips for states that hold on every page – OCT (when not 0), FILL (latched), LOCKS FULL (the held step's last
+   lock found no free lane), and SHIFT (always there: dim = off, framed = held, filled = latched; tap it to latch). */
+#define LEG_TY (RPL_LEG_Y + 1)
+static int leg_item(int x, const char *key, const char *what, int draw)
 {
-  if (!toast[0]) return;
-  if ((int)(toast_until - rpui_ms()) <= 0) { toast[0] = 0; return; }
-  vg_round(102, 2, 280, 33, 6, RPC_BLACK);
-  vg_round(104, 4, 276, 29, 5, RPC_CREAM);
-  text_fit(toast, 242, 7, 266, VG_BIG, VG_MED, RPC_BLACK);
+  int w = vg_text_width(key, VG_BOLD);
+  if (draw) vg_text(key, x, LEG_TY, VG_BOLD, RPC_CREAM, VG_LEFT);
+  x += w + 5;
+  w = vg_text_width(what, VG_SMALL);
+  if (draw) vg_text(what, x, LEG_TY, VG_SMALL, RPC_CREAM, VG_LEFT);
+  return x + w + 16;
+}
+static int leg_chip(int xr, const char *t, uint32_t ground, uint32_t ink)   /* a chip ending at xr; returns its left edge */
+{
+  int w = vg_text_width(t, VG_BOLD) + 12, x = xr - w;
+  vg_round(x, RPL_LEG_Y, w, RPL_LEG_H, 3, ground);
+  vg_text(t, x + w / 2, LEG_TY, VG_BOLD, ink, VG_CENTER);
+  return x;
+}
+static int shift_chip_x0 = 410;
+static void draw_legend(void)
+{
+  static const char *const KEY[4] = { "A", "B", "DATA", "PUSH" }, *const DEF[4] = { "TRACK", "SOUND", "PATTERN", 0 };
+  const char *what[4];
+  int xr = 470, x, n = 4, y = RPL_LEG_Y;
+  /* SHIFT: an up arrow (shape) + the word; held = framed, latched = filled + LATCH */
+  {
+    const char *t = UI.shift_latched ? "SHIFT LATCH" : "SHIFT";
+    int w = vg_text_width(t, VG_BOLD) + 26, on = UI.shift;
+    uint32_t ink = UI.shift_latched ? RPC_BLACK : on ? RPC_CREAM : RPC_DIM;
+    x = xr - w; shift_chip_x0 = x;
+    if (UI.shift_latched) vg_round(x, y, w, RPL_LEG_H, 3, RPC_CREAM);
+    else vg_frame(x, y, w, RPL_LEG_H, on ? 2 : 1, ink);
+    vg_tri((float)x + 5, (float)y + 9, (float)x + 15, (float)y + 9, (float)x + 10, (float)y + 3, ink);
+    vg_rect(x + 8, y + 9, 4, 4, ink);
+    vg_text(t, x + 19, LEG_TY, VG_BOLD, ink, VG_LEFT);
+    vf_button(FO_SHIFT, x, y, w, RPL_LEG_H);
+    xr = x - 6;
+  }
+  if (fill_latched) xr = leg_chip(xr, "FILL ON", RPC_CREAM, RPC_BLACK) - 6;
+  if (RP.keys.octave) {
+    char b[12], nb[8], *p = rpui_app(b, "OCT ");
+    if (RP.keys.octave > 0) p = rpui_app(p, "+");
+    rpui_app(p, vg_itoa(RP.keys.octave, nb));
+    xr = leg_chip(xr, b, RPC_PANEL_DK, RPC_CREAM) - 6;
+  }
+  if (UI.held_step >= 0 && lanes_full == UI.held_step) xr = leg_chip(xr, "LOCKS FULL", RPC_LOCK, RPC_BLACK) - 6;
+  else if (UI.held_step != lanes_full) lanes_full = -1;
+  /* the toast lies over the legend, never over a value or the header */
+  if (toast[0] && (int)(toast_until - rpui_ms()) > 0) {
+    vg_round(8, y, xr - 10, RPL_LEG_H, 3, RPC_CREAM);
+    text_fit(toast, 8 + (xr - 10) / 2, LEG_TY, xr - 20, VG_BOLD, VG_SMALL, RPC_BLACK);
+    return;
+  }
+  toast[0] = 0;
+  for (int i = 0; i < 4; i++) what[i] = leg[i] ? leg[i] : DEF[i];
+  if (!what[3]) n = 3;
+  for (;;) {                              /* too long next to the chips: drop the push item, then DATA */
+    x = 10;
+    for (int i = 0; i < n; i++) x = leg_item(x, KEY[i], what[i], 0);
+    if (x - 16 <= xr || n <= 2) break;
+    n--;
+  }
+  x = 10;
+  for (int i = 0; i < n; i++) {
+    if (i) vg_text("\xC2\xB7", x - 10, LEG_TY, VG_SMALL, RPC_DIM, VG_CENTER);
+    x = leg_item(x, KEY[i], what[i], 1);
+  }
 }
 
 /* default pad lights: 1-8 the tracks (their colour, as bright as the vactrol lamp), 9-16 the mutes */
@@ -681,20 +817,26 @@ void rp_ui_draw(uint16_t *fb)
   vibe_link_page(pg->name);
   if (pg->pads) pg->pads(); else default_pads();
   UI.frame++;
-  if (UI.help) {
-    vg_controls(pg->name, pg->help, pg->nhelp);
+  if (UI.help) {                         /* HOME: the open tab's overview where the page has one (R08) */
+    const char *const *rows = pg->help; int n = pg->nhelp;
+    char title[32], *p = rpui_app(title, pg->name);
+    if (pg->help_tab) n = pg->help_tab(&rows);
+    if (pg->ntabs > 0 && UI.page != RPP_PLAY) { p = rpui_app(p, "  \xC2\xB7  "); rpui_app(p, pg->tabs[UI.tab[UI.page] % pg->ntabs]); }
+    vg_controls(title, rows, n);
     vf_begin(); vf_end(RPC_FOCUS);       /* nothing to frame in the overview */
     return;
   }
+  shift_commit(0);
   vg_clear(RPC_BG);
+  vf_begin();                            /* FOCUS walks top to bottom: header, tabs, body, values, soft keys, SHIFT */
   draw_header(pg);
-  vf_begin();
   draw_tabs(pg);
   locks_shown = 0;
+  leg[0] = leg[1] = leg[2] = leg[3] = 0;
   if (pg->draw) pg->draw();
+  draw_legend();
   vf_end(RPC_FOCUS);
   draw_hold_badge();
-  draw_toast();
 }
 
 /* ---- events ------------------------------------------------------------------------------------------------------ */
@@ -707,6 +849,7 @@ static int global_keys(const vibe_event *e)
     rpw_tabs_hit_test(x, y, &tab);
     if (tab >= 0) { rpui_set_tab(tab); return 1; }
     if (y < RPL_HEAD_H && x >= HD_TRACK_X0 && x < HD_TRACK_X1) { rpui_set_track((UI.track + 1) % RP_TRACKS); return 1; }
+    if (y >= RPL_LEG_Y - 2 && y < RPL_LEG_Y + RPL_LEG_H + 2 && x >= shift_chip_x0 - 3) { rpui_shift_latch(-1); return 1; }
     return 0;
   }
   if (e->type != VIBE_EV_BUTTON) return 0;
@@ -734,37 +877,6 @@ static int global_keys(const vibe_event *e)
       return 1;
     default: return 0;
   }
-}
-
-static void turn_sound(int steps)
-{
-  int t = UI.track, n = rp_factory_sound_count(), i = snd_idx[t];
-  if (n <= 0 || !steps) return;
-  if (i < 0) {                           /* where in the pool is this track's sound? (by name; else start at the top) */
-    for (int k = 0; k < n && i < 0; k++) if (!strcmp(rp_factory_sound_name(k), rp_snd(t)->name)) i = k;
-    if (i < 0) i = steps > 0 ? -1 : n;
-  }
-  i += steps;
-  if (i < 0) i = 0;
-  if (i >= n) i = n - 1;
-  snd_idx[t] = i;
-  rp_factory_sound(i, rp_snd(t));
-  rp_edit_touch();
-  rpui_toast(rp_factory_sound_name(i));
-}
-
-static void turn_pattern(int steps)
-{
-  char b[20];
-  int base = cue_want >= 0 ? cue_want : ST.cued >= 0 ? ST.cued : ST.pattern, p = base + steps;
-  if (!steps) return;
-  if (p < 0) p = 0;
-  if (p >= RP_PATTERNS) p = RP_PATTERNS - 1;
-  if (p == base) return;
-  cue_want = p; cue_ms = rpui_ms(); cue_frame = UI.frame;
-  rp_edit_select_pattern(p, 0);
-  pat_name(p, rpui_app(b, "PATTERN "));
-  rpui_toast(b);
 }
 
 static int global_defaults(const vibe_event *e)
@@ -798,16 +910,40 @@ static int page_first(const vibe_event *e)
   return e->type == VIBE_EV_BUTTON && (e->id <= VB_F6 || e->id == VB_DATA_PUSH);
 }
 
-int rp_ui_event(const vibe_event *e)
+/* an event that is a deliberate act of the player (it disarms a confirm, ends an UNDO offer, makes SHIFT "used") */
+static int is_action(const vibe_event *e)
+{
+  if (e->type == VIBE_EV_BUTTON) return e->down && e->id != VB_SHIFT;
+  if (e->type == VIBE_EV_PAD) return e->down;
+  if (e->type == VIBE_EV_TOUCH) return e->id == VIBE_TOUCH_DOWN;
+  return e->type == VIBE_EV_ENCODER;
+}
+
+static int ui_event(const vibe_event *e)
 {
   const rp_page *pg = PG[UI.page];
   int id = -1, r, asked = 0;
   if (e->type != VIBE_EV_BUTTON && e->type != VIBE_EV_ENCODER && e->type != VIBE_EV_PAD && e->type != VIBE_EV_TOUCH &&
       e->type != VIBE_EV_NOTE) return 0;                                                            /* 0 */
+  if (shift_pending) {                   /* a SHIFT tap: a note right behind it was the host's PLAY KEYS, not a latch */
+    if (e->type == VIBE_EV_NOTE) shift_pending = 0;
+    else if (is_action(e)) shift_commit(1);
+  }
+  if (shift_down && (is_action(e) || e->type == VIBE_EV_NOTE)) shift_other = 1;
   r = vf_event(e, &id);                                                                             /* 1 */
   if (r == VF_PRESS && id >= FO_TAB && id < FO_TAB + 16) rpui_set_tab(id - FO_TAB);
+  else if (r == VF_PRESS && id == FO_SHIFT) rpui_shift_latch(-1);
+  else if (r == VF_CHANGED && id == FO_TRACK) rpui_set_track((int)(fo_track + 0.5f));
+  else if (r == VF_CHANGED && id == FO_SOUND) set_sound(UI.track, (int)(fo_sound + 0.5f));
+  else if (r == VF_CHANGED && id == FO_PAT) turn_pattern((int)(fo_pat + 0.5f) - pat_base());
+  else if ((r == VF_PRESS || r == VF_CHANGED) && id >= RPUI_FO_PAGE && pg->focus) pg->focus(id - RPUI_FO_PAGE);
   if (r != VF_NO) return 1;
-  if (e->type == VIBE_EV_BUTTON && e->id == VB_SHIFT) { UI.shift = e->down ? 1 : 0; return 1; }     /* 2 */
+  if (e->type == VIBE_EV_BUTTON && e->id == VB_SHIFT) {                                             /* 2 */
+    if (e->down) { shift_down = 1; shift_other = 0; shift_pending = 0; }
+    else if (shift_down) { shift_down = 0; if (!shift_other) { shift_pending = 1; shift_ms = rpui_ms(); } }
+    UI.shift = shift_down || UI.shift_latched;
+    return 1;
+  }
   if (UI.help) {                                                                                    /* 3 */
     if (e->type == VIBE_EV_NOTE) return 0;
     if (e->type == VIBE_EV_BUTTON && e->down && (e->id == VB_HOME || e->id == VB_RETURN)) UI.help = 0;
@@ -823,6 +959,19 @@ int rp_ui_event(const vibe_event *e)
   return global_defaults(e);                                                                        /* 8 */
 }
 
+int rp_ui_event(const vibe_event *e)
+{
+  int outer = ev_depth++ == 0, r;
+  if (outer) conf_seen = 0;              /* (FOCUS hands its stand-in keys in from inside vf_event: one act, not two) */
+  r = ui_event(e);
+  ev_depth--;
+  if (outer && !conf_seen && is_action(e)) {                     /* anything else disarms (R05) … */
+    if (conf_toast && rpui_armed(conf_act)) toast[0] = 0;         /* … and takes its question away with it */
+    conf_act = 0; undo_act = 0; conf_toast = 0;
+  }
+  return r;
+}
+
 void rp_ui_init(void)
 {
   memset(&UI, 0, sizeof UI);
@@ -830,7 +979,8 @@ void rp_ui_init(void)
   UI.page = RPP_PLAY;
   for (int t = 0; t < RP_TRACKS; t++) { snd_idx[t] = -1; pad_note[t] = 0; }
   for (int i = 0; i < 8; i++) acc[i] = 0;
-  toast[0] = 0; trig_note = 0; fill_on = 0; cue_want = -1; turn_param = -1; turn_acc = 0;
+  toast[0] = 0; trig_note = 0; fill_on = 0; fill_latched = 0; cue_want = -1; turn_param = -1; turn_acc = 0;
+  shift_down = shift_other = shift_pending = 0; conf_act = undo_act = 0; ev_depth = 0; lanes_full = -1;
   rpui_set_track(RP.view.track & 7);    /* come back where the player was (RP.view: loaded by rp_store_init) */
   rpui_seq_follow(RP.view.seq_follow ? 1 : 0);
   rpui_matrix_window((RP.view.mtx_row > 4 ? 4 : RP.view.mtx_row) * 8 + (RP.view.mtx_col > 4 ? 4 : RP.view.mtx_col));

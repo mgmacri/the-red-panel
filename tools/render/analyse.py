@@ -6,6 +6,7 @@
 #                                                       + note 60 / vel 0.8, pressure and random responses -> a table
 #   python3 tools/render/analyse.py demo [seconds] [pattern] [fill_from]   the demo mix through spring + leveller
 #   python3 tools/render/analyse.py wav <in.f32> <out.wav> [channels]      16-bit WAV for listening
+#   python3 tools/render/analyse.py tour [out.wav]     every sound: 3 notes at velocity 0.3, then 1.0 (build/listen/sounds-tour.wav)
 # Renders with build/render/render (sh tools/render/build.sh first). Scratch files go to build/render/out/.
 import os, subprocess, sys, struct
 import numpy as np
@@ -259,7 +260,7 @@ if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "balance":
     balance()
 
 # the level targets of notes/sound-qa.md: plucks by their peak (velocity 0.8, own register), sustained sounds by RMS
-TARGET = {0: ("pk", -7.0), 1: ("pk", -7.0), 2: ("pk", -6.0), 3: ("pk", -8.5), 4: ("pk", -7.5), 5: ("pk", -7.5), 6: ("rms", -17.5),
+TARGET = {0: ("pk", -7.0), 1: ("pk", -7.0), 2: ("pk", -6.0), 3: ("pk", -9.0), 4: ("pk", -7.5), 5: ("pk", -7.5), 6: ("rms", -17.5),
           7: ("rms", -22.0), 8: ("rms", -19.5), 9: ("rms", -20.0), 10: ("pk", -7.0), 11: ("pk", -7.5), 12: ("rms", -18.5),
           13: ("pk", -10.0), 14: ("pk", -7.5), 15: ("pk", -7.5), 16: ("pk", -7.0), 17: ("pk", -7.5), 18: ("rms", -18.5)}
 
@@ -282,3 +283,27 @@ def autolevel(apply=False):
 
 if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "autolevel":
     autolevel(len(sys.argv) > 2 and sys.argv[2] == "apply")
+
+# the sounds tour for the owner's listening (build/listen/sounds-tour.wav): every factory sound, its three register notes
+# at velocity 0.3, then the same three at 1.0; dry voice (no spring, no leveller), mono (L+R)/2, 16-bit / 48 kHz
+SUSTAINED = (6, 7, 8, 12, 18)
+def tour(path):
+    nm = names(); out = []; t = 0.0; table = []
+    for i in range(len(nm)):
+        sus = i in SUSTAINED
+        step, hold, gap = (0.7, 0.4, 0.6) if sus else (0.42, 0.2, 0.6)
+        notes = REG.get(i, (48, 60, 72)); start = t
+        for k, (v, n) in enumerate([(v, n) for v in (0.3, 1.0) for n in notes]):
+            x = render_sound(i, n, v, hold, 2.0).mean(axis=1)
+            a = int((t + k * step) * SR)
+            if len(out) < a + len(x): out.extend([0.0] * (a + len(x) - len(out)))
+            seg = np.asarray(out[a: a + len(x)]) + x; out[a: a + len(x)] = seg.tolist()
+        t += 6 * step + gap
+        table.append((start, start + 3 * step, nm[i][0]))
+    y = np.asarray(out[: int(t * SR)])
+    write_wav(path, y, 1)
+    print(f"{path}: {len(y) / SR:.1f} s, peak {db(np.abs(y).max()):.1f} dBFS")
+    for s, l, n in table: print(f"  {s:5.1f} s  {n:<11s} (velocity 1.0 from {l:5.1f} s)")
+
+if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "tour":
+    tour(sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, "build/listen/sounds-tour.wav"))

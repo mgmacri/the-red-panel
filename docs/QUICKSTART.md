@@ -1,0 +1,46 @@
+# THE RED PANEL – Quick start
+
+> **In short**
+> - Load it. Play a key. Press **PLAY**. Sound in under 60 seconds.
+> - **HOME** on any page shows what every control there does.
+> - The full manual is [OPERATOR-MANUAL.md](OPERATOR-MANUAL.md).
+
+## Install
+
+| Where | Do this |
+|---|---|
+| In a DAW (VIBE FM VST: VST3, AU, CLAP) | Drop `red-panel.zip` onto the plugin window. |
+| In a browser | Drop `red-panel.wasm` onto the device at `https://play.thefirmwarehub.com/`, or run `sh tools/build.sh emu` and open `http://127.0.0.1:8766`. |
+| On the VIBE Box | Hold **HOME** 1 s (or **SHIFT + HOME**), turn **DATA** to THE RED PANEL. Play notes over MIDI. |
+
+Your work saves itself 3 s after each edit, and with the DAW project.
+
+## The eight things to press first
+
+| # | Press | You get |
+|---|---|---|
+| 1 | A key, a pad or a MIDI note | Track 1, BONGO LO: a wooden drum pluck. |
+| 2 | **PLAY** | The demo "POSSUM STRUT" on all eight tracks. **STOP** stops it. |
+| 3 | **Encoder 3** (DECAY) on PLAY | A longer or shorter vactrol ring. |
+| 4 | **A** | The next track. The keys play it. |
+| 5 | **F5 MUTE** | The track is muted. Its tab shows an X. Press again to unmute. |
+| 6 | **K3**, then a pad (or **A**, **B** and the **DATA** push) | A matrix route is plugged. **Encoder 3** sets its amount. |
+| 7 | **K6**, **F1 LOCK**, then **encoder 1** | Only the cursor step gets more FOLD. **F1** again lets go. |
+| 8 | **HOME** | The list of every control on this page. **HOME** again closes it. |
+
+## Cheat sheet: the global controls
+
+| Control | Job |
+|---|---|
+| **K1 – K6** | SOUND · GATE · MATRIX · KEYS · FX · SEQ |
+| **RETURN** | Back to PLAY (first lets go of a latched step) |
+| **A / B / DATA** | Track / sound (loads a factory sound, no UNDO) / pattern |
+| **DATA** push | As the legend strip says (`PUSH …`). Hold 0.6 s = FOCUS. |
+| **Encoders 1–4** | The four values above the soft keys. SHIFT = fine. |
+| **F1 – F6** | As captioned. `SURE?` = press again within 3 s; then `UNDO`. |
+| **SHIFT** | Hold = second jobs. Tap = latch (`SHIFT LATCH`). Tap again = off. |
+| **HOME** | Tap = this page's controls. Hold 1 s = the firmware library. |
+| **PLAY / STOP / REC** | Start / stop (twice = rewind) / arm recording. SHIFT + PLAY continues. |
+| **OCT − / +** | Keyboard octave −4 to +4 |
+| Pads 1–8 / 9–16 (VIBE FM) | Play / mute tracks 1–8 (default) |
+| **F3 MOTION** on PLAY | FULL or CALM (no moving pictures) |

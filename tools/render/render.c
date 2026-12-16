@@ -16,7 +16,7 @@
  *            <prefix>.dry.f32   stereo, the voices before any effect
  *            <prefix>.trkN.f32  stereo, track N alone (solo), dry, N = 0..7
  *            <prefix>.send.f32  mono, the spring send bus
- *          FX="4:0.45,5:0.07" overrides effect settings (enum rp_fx order) for the run
+ *          FX="4:0.45,5:0.07" overrides effect settings (enum rp_fx order) for the run; SONG=1 plays the song instead
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -131,6 +131,7 @@ static void demo_pass(float seconds, int pattern, int solo, float fill_from, FIL
     float v = strtof(e + 1, &e); if (i >= 0 && i < RP_FX_COUNT) RP.fx[i] = v;
     f = *e == ',' ? e + 1 : e; if (!*e) break;
   }
+  if (getenv("SONG")) RP.song_mode = 1;              /* SONG=1: PLAY runs the factory song from row 1 */
   if (pattern) rp_send(RP_CMD_PATTERN, 0, pattern, 1, 0.0f);
   rp_send(RP_CMD_PLAY, 0, 0, 0, 0.0f);
   long total = (long)(seconds * SR), pos = 0;

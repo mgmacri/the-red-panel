@@ -2,7 +2,8 @@
  * THE RED PANEL – native regression tests of the factory content (rp_factory.c) through the REAL voice, oscillator,
  * gate, sequencer and effects: every sound sounds, at a sane level, without DC or clipping; the tables are valid;
  * the demo is a real groove (enough tracks, valid conditions and locks, the A:B indices really are 1:2 / 2:2) and its
- * rendered mix sits in the level windows of notes/sound-qa.md.
+ * rendered mix sits in the level windows of notes/sound-qa.md; the plucks answer velocity (level and brightness); the
+ * breakdown A02 and the factory song are valid, and the rendered song plays through both patterns without a gap or a clip.
  *   sh tests/native/run.sh tests/native/test_factory.c firmware/red-panel/rp_factory.c firmware/red-panel/rp_params.c firmware/red-panel/rp_core.c firmware/red-panel/rp_voice.c firmware/red-panel/rp_mod.c firmware/red-panel/rp_keys.c firmware/red-panel/rp_osc.c firmware/red-panel/rp_lpg.c firmware/red-panel/rp_seq.c firmware/red-panel/rp_edit.c firmware/red-panel/rp_spring.c firmware/red-panel/rp_comp.c firmware/red-panel/rp_fx_params.c
  * The measurement tools behind the numbers: tools/render/ (render.c + analyse.py).
  */
@@ -92,11 +93,50 @@ static void test_sounds(void)
   }
 }
 
+/* ---- 2b. velocity: the plucks of the kit are expressive (notes/sound-qa.md: 8 .. 12 dB from 0.3 to 1.0) ---------- */
+static float pluck(int idx, int note, float vel, double *cent)
+{
+  boot();
+  rp_factory_sound(idx, &RP.pat[0].sound[0]);
+  for (int t = 1; t < RP_TRACKS; t++) RP.pat[0].sound[t].p[RP_LEVEL] = 0.0f;
+  rp_voice_note_on(0, note, vel, 0, 0);
+  float peak = 0.0f; double e = 0, ce = 0, prev = 0;
+  for (int k = 0; k < (int)(0.5f * SR / 32.0f); k++) {
+    if (k == (int)(0.2f * SR / 32.0f)) rp_voice_note_off(0, -1);
+    memset(cl, 0, sizeof cl); memset(cr, 0, sizeof cr); memset(cs, 0, sizeof cs);
+    rp_voice_render(cl, cr, cs, 32, 108.0f);
+    for (int j = 0; j < 32; j++) {
+      float a = fabsf(cl[j]) > fabsf(cr[j]) ? fabsf(cl[j]) : fabsf(cr[j]);
+      if (a > peak) peak = a;
+      /* brightness of the first 30 ms: energy of the first difference re. the signal (a slope-weighted centroid) */
+      double m = 0.5 * ((double)cl[j] + cr[j]);
+      if (k * 32 + j < (int)(0.03f * SR)) { e += m * m; ce += (m - prev) * (m - prev); }
+      prev = m;
+    }
+  }
+  *cent = e > 0 ? sqrt(ce / e) * SR / 6.283185307179586 : 0.0;
+  return peak;
+}
+
+static void test_velocity(void)
+{
+  static const int REGNOTE[6] = { 50, 62, 79, 38, 69, 79 };            /* each kit pluck in its own register */
+  for (int i = 0; i < 6; i++) {
+    double c3, c1;
+    float p3 = pluck(i, REGNOTE[i], 0.3f, &c3), p1 = pluck(i, REGNOTE[i], 1.0f, &c1);
+    double d = dB(p1) - dB(p3);
+    printf("  %-11s velocity 0.3 -> 1.0: %+5.1f dB, brightness %5.0f -> %5.0f Hz\n", rp_factory_sound_name(i), d, c3, c1);
+    CHECK(d >= 7.0 && d <= 14.0, "%s: velocity 0.3 -> 1.0 moves the peak %.1f dB (want 7 .. 14)", rp_factory_sound_name(i), d);
+    /* the log bass is nearly a sine through a dark body: only its level answers */
+    if (i != 3) CHECK(c1 > 1.05 * c3, "%s: brighter at velocity 1.0 (%.0f Hz) than at 0.3 (%.0f Hz)", rp_factory_sound_name(i), c1, c3);
+  }
+}
+
 /* ---- 3. the demo's data ----------------------------------------------------------------------------------------- */
 static void test_demo_data(void)
 {
   boot();
-  for (int pi = 0; pi < 1; pi++) {
+  for (int pi = 0; pi < 2; pi++) {
     const rp_pattern *p = &RP.pat[pi];
     int tracks = 0;
     CHECK(p->length >= 16 && p->length <= RP_STEPS, "A0%d: length %d", pi + 1, p->length);
@@ -124,8 +164,30 @@ static void test_demo_data(void)
       }
       if (trigs) tracks++;
     }
-    CHECK(tracks >= 6, "A0%d: trigs on only %d tracks", pi + 1, tracks);
+    CHECK(p->used && p->name[0], "A0%d is marked used and named", pi + 1);
+    CHECK(tracks >= (pi ? 3 : 6), "A0%d: trigs on only %d tracks", pi + 1, tracks);
   }
+  /* A02 is the sparser variation: fewer trigs than A01, same tempo, the kit of A01 */
+  int n0 = 0, n1 = 0;
+  for (int t = 0; t < RP_TRACKS; t++)
+    for (int i = 0; i < RP_STEPS; i++) {
+      n0 += !!(RP.pat[0].seq[t].step[i].flags & RP_ST_TRIG); n1 += !!(RP.pat[1].seq[t].step[i].flags & RP_ST_TRIG);
+    }
+  CHECK(n1 > 0 && n1 < n0 * 2 / 3, "A02 has %d trigs against A01's %d (want a breakdown: < 2/3)", n1, n0);
+  CHECK(RP.pat[1].bpm == RP.pat[0].bpm, "A02 keeps A01's tempo");
+  for (int t = 0; t < RP_TRACKS; t++) CHECK(!strcmp(RP.pat[1].sound[t].name, RP.pat[0].sound[t].name), "A02 track %d uses the kit", t + 1);
+  /* the song: valid rows on used patterns, both demos in it, an end; song mode itself stays OFF (PLAY loops A01) */
+  CHECK(!RP.song_mode, "song mode is off by default");
+  CHECK(RP.song_len >= 2 && RP.song_len <= RP_SONG_ROWS, "song: %d rows", RP.song_len);
+  int has[2] = { 0, 0 }, end = 0;
+  for (int r = 0; r < RP.song_len; r++) {
+    const rp_song_row *w = &RP.song[r];
+    CHECK(w->pattern < RP_PATTERNS && RP.pat[w->pattern].used, "song row %d: pattern %d is not a used pattern", r + 1, w->pattern);
+    CHECK(w->repeats >= 1 && w->repeats <= 64, "song row %d: %d repeats", r + 1, w->repeats);
+    if (w->pattern < 2) has[w->pattern] = 1;
+    end |= (w->flags & 1) || r == RP.song_len - 1;
+  }
+  CHECK(has[0] && has[1] && end, "the song plays A01 and A02 and ends");
   /* the A:B indices: what the demo means is what rp_seq.c plays */
   const rp_pattern *a = &RP.pat[0];
   CHECK(!strcmp(rp_cond_name(a->seq[6].step[0].cond), "2:2"), "lead step 1: '%s', want 2:2", rp_cond_name(a->seq[6].step[0].cond));
@@ -155,9 +217,17 @@ static float soft_clip(float x)
 
 typedef struct { double e, e_skip; float pre_peak, out_peak; double gr; long grn; int bad; } mixres;
 
+static int song_on;                                   /* play(): 1 = with song mode on */
+static int seen_pat[RP_PATTERNS];                     /* play(): the patterns heard */
+static double win_min;                                /* play(): the quietest 250 ms while the sequencer ran (dBFS) */
+static long played;                                   /* play(): frames until the sequencer stopped */
+
 static void play(int pattern, int solo, float seconds, mixres *m)
 {
   boot();
+  RP.song_mode = (uint8_t)song_on;
+  memset(seen_pat, 0, sizeof seen_pat); win_min = 0.0; played = 0;
+  double we = 0; long wn = 0;
   RP.solo = solo >= 0 ? (uint8_t)(1u << solo) : 0;
   if (pattern) rp_send(RP_CMD_PATTERN, 0, pattern, 1, 0.0f);
   rp_send(RP_CMD_PLAY, 0, 0, 0, 0.0f);
@@ -189,9 +259,14 @@ static void play(int pattern, int solo, float seconds, mixres *m)
           }
           if (pos + p + done >= skip) { m->gr += rp_comp_gr_db(); m->grn++; }
         }
+        if (ST.playing) { played = pos + p + done + n; if (ST.pattern >= 0 && ST.pattern < RP_PATTERNS) seen_pat[ST.pattern] = 1; }
         for (int k = 0; k < n; k++) {
           if (!isfinite(cl[k]) || !isfinite(cr[k])) m->bad++;
           double e = 0.5 * ((double)cl[k] * cl[k] + (double)cr[k] * cr[k]);
+          if (ST.playing) {
+            we += e;
+            if (++wn == (long)(0.25f * SR)) { double w = dB(sqrt(we / (double)wn)); if (w < win_min) win_min = w; we = 0; wn = 0; }
+          }
           if (pos + p + done + k >= skip) m->e_skip += e;
           float a = fabsf(cl[k]) > fabsf(cr[k]) ? fabsf(cl[k]) : fabsf(cr[k]);
           if (a > m->out_peak) m->out_peak = a;
@@ -215,8 +290,8 @@ static void test_demo_mix(void)
   CHECK(!m.bad, "demo: %d NaN samples", m.bad);
   CHECK(rms >= -22.0 && rms <= -16.0, "demo: RMS %.1f dBFS outside -22 .. -16", rms);
   CHECK(pk < -1.0, "demo: peak %.1f dBFS before the soft clip (want < -1)", pk);
-  /* with the FX defaults the leveller only touches the demo (~0.7 dB); notes/sound-qa.md asks for PEAK RD 0.45 (~2.5 dB) */
-  CHECK(gr >= 0.3 && gr <= 5.0, "demo: mean gain reduction %.1f dB outside 0.3 .. 5", gr);
+  /* the leveller's defaults (rp_fx_params.c) are voiced on the demo: ~2.5 dB of reduction on average */
+  CHECK(gr >= 1.5 && gr <= 4.0, "demo: mean gain reduction %.1f dB outside 1.5 .. 4", gr);
   double lo = 0.0, hi = -300.0;
   for (int k = 0; k < RP_TRACKS; k++) {
     play(0, k, secs, &t);
@@ -228,12 +303,35 @@ static void test_demo_mix(void)
   CHECK(hi - lo <= 10.0, "demo: per-track RMS spread %.1f dB (> 10: a track is buried)", hi - lo);
 }
 
+/* ---- 5. the factory song, rendered: through both patterns, no gap, no clip, and it stops at its END -------------- */
+static void test_song_mix(void)
+{
+  float pass = 4.0f * 60.0f / 108.0f * 2.0f, len = 0.0f;
+  for (int r = 0; r < RP.song_len; r++) len += pass * (float)RP.song[r].repeats;
+  mixres m;
+  song_on = 1;
+  play(0, -1, len + 3.0f, &m);
+  song_on = 0;
+  double rms = dB(sqrt(m.e)), pk = dB(m.pre_peak), secs = (double)played / SR;
+  printf("  song: %.1f s (%d rows), RMS %.1f dBFS, peak before the clipper %.1f dBFS, quietest 250 ms %.1f dBFS\n",
+         secs, RP.song_len, rms, pk, win_min);
+  CHECK(!m.bad, "song: %d NaN samples", m.bad);
+  CHECK(seen_pat[0] && seen_pat[1], "song: played A01 %d, A02 %d", seen_pat[0], seen_pat[1]);
+  CHECK(fabs(secs - len) < 0.5, "song: stopped after %.1f s, want %.1f s (its END)", secs, len);
+  CHECK(win_min > -40.0, "song: a gap (%.1f dBFS over 250 ms)", win_min);
+  CHECK(pk < -1.0, "song: peak %.1f dBFS before the soft clip (want < -1)", pk);
+  CHECK(rms >= -23.0 && rms <= -16.0, "song: RMS %.1f dBFS outside -23 .. -16", rms);
+}
+
 int main(void)
 {
   test_tables();
   test_sounds();
+  test_velocity();
   test_demo_data();
   test_demo_mix();
+  boot();                                             /* rp_factory_load() through rp_core_init(): the song table */
+  test_song_mix();
   if (fails) { printf("FAIL: %d of %d checks\n", fails, checks); return 1; }
   printf("PASS (%d checks)\n", checks);
   return 0;

@@ -1,0 +1,1554 @@
+# THE RED PANEL – Operator Manual
+
+Firmware version 0.1.0 · December 2026 · for VIBE FM VST, the browser emulator and the VIBE Box.
+
+> **In short**
+> - THE RED PANEL is an instrument with eight tracks. Each track is one West Coast voice.
+> - You play it from the keys, from MIDI, from your DAW or from its sequencer.
+> - Every control is named here exactly as the screen shows it.
+> - Press **HOME** on any page to see what every control on that page does.
+> - Each chapter starts with a box like this one. The box tells you the main points.
+
+## Contents
+
+1. [What it is](#1-what-it-is)
+2. [Getting it running](#2-getting-it-running)
+3. [The panel](#3-the-panel)
+4. [A guided first session](#4-a-guided-first-session)
+5. [Reference: pages and parameters](#5-reference-pages-and-parameters)
+6. [The voice explained](#6-the-voice-explained)
+7. [The sequencer for Digitakt users](#7-the-sequencer-for-digitakt-users)
+8. [The Easel keyboard mode (KEYS)](#8-the-easel-keyboard-mode-keys)
+9. [Effects](#9-effects)
+10. [Factory sounds, the demo and the song](#10-factory-sounds-the-demo-and-the-song)
+11. [Recipes](#11-recipes)
+12. [In a DAW](#12-in-a-daw)
+13. [Troubleshooting, limits, glossary, credits](#13-troubleshooting-limits-glossary-credits)
+
+## 1. What it is
+
+> **In short**
+> - Eight monophonic voices, one per track.
+> - One voice: harmonic oscillator, wavefolder, wood body, low pass gate.
+> - An 8 × 8 matrix patches the modulation.
+> - A 64-step sequencer plays it, with locks, conditions and a song.
+> - A spring reverb and a levelling amplifier finish the sound.
+
+**The instrument in five lines.**
+
+1. THE RED PANEL has eight tracks. Each track plays one note at a time.
+2. A track's voice is a harmonic oscillator with eight harmonics, a wavefolder, a "wood" body and a low pass gate with a slow vactrol.
+3. A matrix of 8 sources × 8 destinations patches envelopes, random voltages and pressure into the voice.
+4. A 64-step sequencer with parameter locks, trig conditions, 64 patterns and a song plays the eight tracks.
+5. Every track sends into a spring reverb. The whole mix goes through a levelling amplifier.
+
+> **30 seconds to sound**
+> 1. Load THE RED PANEL (chapter 2).
+> 2. Play a key, a pad or a MIDI note. Track 1 (BONGO LO) answers at once.
+> 3. Press **PLAY**. The demo pattern "POSSUM STRUT" plays on all eight tracks.
+> 4. Turn **encoder 3** (DECAY). The bongo's ring gets longer or shorter.
+> 5. Press **STOP**. Press **HOME** to see every control of the page.
+
+### The signal path
+
+The diagram reads left to right. The list under it says the same thing in order.
+
+```text
+ keys / MIDI / DAW / sequencer
+          |
+          v
+ HARMONIC OSC --> SCAN --> AM --> WAVEFOLDER --> WOOD --> LOW PASS GATE --> LEVEL, PAN
+ (H1 .. H8)      window    ^                     body     ^  strike from       |
+                           |                              |  the note          | SEND
+                      MOD OSC (FM, AM)                    |                    v
+                                                ENV through the matrix     SPRING
+                                                                               |
+ 8 tracks summed + spring return --> LEVELLER --> MASTER --> soft clip --> out L / R
+```
+
+1. A note arrives from the keys, MIDI, the DAW or the sequencer.
+2. The harmonic oscillator makes eight harmonics. The scan window chooses which ones sound.
+3. The mod oscillator can modulate the pitch (FM) and the level (AM).
+4. The wavefolder adds bright harmonics. The wood body adds a resonant wooden tone.
+5. The low pass gate opens on each note (the strike) and closes slowly. The envelope reaches it only through the matrix.
+6. Each track has a level, a pan and a send to the spring reverb.
+7. The eight tracks and the spring return are summed. The levelling amplifier evens the level.
+8. The master level follows. A soft clip above 90 % of full scale protects the output.
+
+## 2. Getting it running
+
+> **In short**
+> - In a DAW: drop `red-panel.zip` onto the VIBE FM VST window.
+> - In a browser: drop `red-panel.wasm` onto the device in the Playground or the emulator.
+> - On the VIBE Box: choose it in the firmware library.
+> - It saves itself 3 seconds after each edit. The DAW saves it with the project.
+
+### Build it (only if you start from the source code)
+
+```sh
+sh tools/build.sh          # makes build/red-panel.wasm and build/red-panel.zip
+sh tools/build.sh check    # the same, then the SDK's vibe-check
+sh tools/build.sh emu      # build, check, then the emulator at http://127.0.0.1:8766
+```
+
+You need the VIBE FM SDK in a folder named `sdk` and Zig 0.13.0. The project README lists the exact steps.
+
+### Where it runs
+
+| Host | How you load it | Where your work is kept |
+|---|---|---|
+| VIBE FM VST (VST3, AU, CLAP, standalone) | Drop `build/red-panel.zip` onto the plugin window. A newer zip replaces the old one. | Inside the DAW project, per plugin instance. |
+| Browser: the Playground (`https://play.thefirmwarehub.com/`) | Drop `build/red-panel.wasm` onto the device. | In the browser's storage (IndexedDB). |
+| Browser: the local emulator | Run `sh tools/build.sh emu`. Open `http://127.0.0.1:8766`. | In the browser's storage (IndexedDB). |
+| VIBE Box (hardware) | Open the firmware library: hold **HOME** 1 s, or press **SHIFT + HOME**. Turn **DATA** to THE RED PANEL. | On the microSD card. |
+
+Two plugin instances keep two separate projects. A project travels with the DAW song.
+
+### What happens at start
+
+- The **PLAY** page opens. The keys play the selected track at once. **PLAY** starts the pattern.
+- The first time, you get the factory project: 8 sounds, patterns A01 and A02, and a 3-row song.
+
+### Saving
+
+| What | When |
+|---|---|
+| Autosave | 3 seconds after your last edit. A failed write is tried again about 3 seconds later. |
+| DAW save | When the DAW saves, the plugin writes the whole project (the host's save event, `VIBE_EV_SAVE`). |
+| What is saved | All patterns with their kits, locks and settings; the song; mutes; effects; tempo; the KEYS settings; MOTION; the selected track and some view settings. |
+| What is not saved | The open page (start is always on PLAY). REC is always off after loading. |
+
+There is no "save" key. There is no "load" key. Your project is always the one you see.
+
+### MIDI set-up
+
+| MIDI message | What it does |
+|---|---|
+| Note on / off | Plays a track. MIDI notes play as sent: OCTAVE and TRANSP on KEYS do not move them. |
+| Channel | **MIDI OMNI** (default): every channel plays the selected track. **MIDI MULTI**: channels 1–8 play tracks 1–8; other channels play the selected track. Set it with **F6 MIDI** on KEYS · KEYBOARD. |
+| Pitch bend | ±2 semitones (fixed). |
+| Channel pressure, poly pressure, CC1 (mod wheel), expression pedal | The PRESS source of the matrix. |
+| CC64 (sustain) or a pedal switch | Holds the notes, like a sustain pedal. |
+| CC120, CC123 | All notes off. |
+
+- On the VIBE Box, notes come only over MIDI: the DIN socket, USB-C DATA, or a controller on USB-A HOST.
+- On the VIBE Box, **SHIFT + K1–K6** also play six notes. The VIBE does this, in its own key and scale.
+- When **REC** is armed and the sequencer plays, notes from the keys, MIDI and the DAW are recorded.
+
+## 3. The panel
+
+> **In short**
+> - The screen has six zones. They are always in the same place.
+> - **K1–K6** open the pages. **RETURN** goes back to PLAY.
+> - **A** = track, **B** = sound, **DATA** = pattern, on every page unless the legend strip says otherwise.
+> - **HOME** shows the controls of the open page.
+> - **SHIFT** gives a second job. Tap it once to latch it.
+
+### The screen
+
+![The PLAY page with the sequencer stopped. Top: the header reads PLAY, T1 BONGO LO, A01, 108 BPM, a square for stopped, and the possum. Under it the tabs T1 to T8. The body shows the harmonic oscillator bars and the low pass gate panel. Under the body: the legend strip "A TRACK · B SOUND · DATA PATTERN" with the SHIFT chip at its right end. Then four values: CENTER H 2.4, FOLD 20 %, DECAY 62 %, WOOD 75 %. At the bottom six soft keys: HARM, GATE, MOTION, STRIKE, MUTE, FILL.](img/manual/play-idle.png)
+
+The screen is 480 × 320 pixels. From top to bottom:
+
+| Zone | Where | What it shows |
+|---|---|---|
+| Header | top band | The page name, the track, its sound, the pattern, the tempo, the transport, badges. |
+| Tab row | under the header | The tabs of the page. Tap one to open it. |
+| Body | middle | The picture of the open tab: sliders, curves, the grid, meters. |
+| Legend strip | under the body | What **A**, **B**, **DATA** and the **DATA** push do here. Messages (toasts) appear here for 2.2 s. Chips at the right end. |
+| Four values | above the soft keys | The values of **encoders 1–4**, left to right. |
+| Soft keys | bottom band | The captions of **F1–F6**, left to right. |
+
+**The header, left to right**
+
+| Item | Example | Meaning |
+|---|---|---|
+| Page name | `PLAY` | The open page. |
+| Track | a colour cap and `T1` | The selected track. Tap it for the next track. |
+| Sound | `BONGO LO` | The sound of the selected track. A name cut short ends in a full stop. |
+| Pattern | `A01` | The pattern that plays. A cued pattern has a frame and a pulsing arrow until it takes over. |
+| Tempo | `108 BPM` | The tempo in use. |
+| Transport | a box | A triangle = playing. A square = stopped. A red disc = REC armed. |
+| Possum | the mascot | It moves its mouth with the sound. It rests in silence and in MOTION CALM. |
+| Badge | `LOCK S5` (filled) or `S5 HELD` (outlined) | A sequencer step is latched. Filled: the four values lock that step. Outlined: the values on this page do not lock. |
+
+**The soft keys**
+
+- A lit key is drawn inverted, with a dot. Lit means "on".
+- A key with no job shows a dash (`-`).
+- A key that waits for a second press reads `SURE?`. After the action it reads `UNDO`.
+
+**The chips** (right end of the legend strip)
+
+| Chip | Meaning |
+|---|---|
+| SHIFT chip | Off: a dim thin frame. Held: a thick cream frame. Latched: a cream fill and `SHIFT LATCH`. |
+| `OCT ±n` | The keyboard octave is not 0. |
+| `FILL ON` | FILL is latched on. |
+| `LOCKS FULL` (yellow) | The latched step's lock could not be written. All 8 lock lanes of the track are in use. |
+
+### The controls and their global jobs
+
+These jobs hold on every page. A page can take a control for its own job. The legend strip and HOME always say so.
+
+| Control | Job |
+|---|---|
+| **K1** | SOUND page |
+| **K2** | GATE page |
+| **K3** | MATRIX page |
+| **K4** | KEYS page |
+| **K5** | FX page |
+| **K6** | SEQ page |
+| **RETURN** | Back to PLAY. If a step is latched, the first press only lets it go. |
+| **HOME** | Tap: the control overview of the open page. **HOME** again or **RETURN** closes it. Hold 1 s (or **SHIFT + HOME**): the firmware library (the host's job). |
+| **A** | The track (1–8). |
+| **B** | The sound: loads the next or previous factory sound into the track. |
+| **DATA** | The pattern. It changes at the pattern's end or at once, as SEQ · PATTERN **F2** says. |
+| **DATA** push | Its job is shown in the legend strip after `PUSH`. Hold it 0.6 s for FOCUS. |
+| **Encoders 1–4** | The four values above the soft keys. **SHIFT** = fine steps (or coarse, where HOME says so). |
+| **F1–F6** | As captioned on the screen. |
+| **PLAY** | Start from the top. **SHIFT + PLAY** continues from where it stopped. |
+| **STOP** | Stop. A second **STOP** goes back to the start (in a song: to row 1). |
+| **REC** | Arms or disarms live recording. The toast says `RECORD ARMED` or `RECORD OFF`. |
+| **OCT − / OCT +** | The keyboard octave, −4 to +4. On the VIBE Box these are the **−** and **+** keys. |
+| **◀ ▶** (VIBE FM only) | The previous or next tab. |
+| Pads 1–8 (VIBE FM only) | Play tracks 1–8 (default; some pages give the pads another job). |
+| Pads 9–16 (VIBE FM only) | Mute or unmute tracks 1–8 (default). |
+| Keys (VIBE FM only) | Play the selected track. |
+
+> **Careful with B.** Turning **B** replaces the track's sound with a factory sound. Your edits to that sound are gone. There is no SURE? and no UNDO for this. Turn **A** if you only want another track.
+
+**Encoder steps.** One detent moves a continuous value by 1/100 of its range. With **SHIFT** it moves 1/400. A value with named steps (MODE, RANGE …) moves one step per detent.
+
+### HOME: the built-in help
+
+![HOME on the PLAY page: a list titled CONTROLS PLAY with eleven rows, each a control and its job, for example ENCODER 1-4: CENTER, FOLD, DECAY, WOOD (SHIFT: fine).](img/manual/home-play.png)
+
+- Tap **HOME**. A list of the open page's controls covers the body.
+- Each row names a control and says its job, in the words of the screen.
+- The VIBE Box way is listed first. Pads and **◀ ▶** come last, marked `(VIBE FM)`.
+- Each SEQ tab and each MATRIX tab has its own list.
+- Tap **HOME** again, or press **RETURN**, to close it.
+
+![HOME on SEQ GRID: a list titled CONTROLS SEQ · GRID with eleven rows, such as F1 LOCK: latch the cursor step: A walks it, 1-4 lock it.](img/manual/home-seq-grid.png)
+
+### SHIFT and the SHIFT latch
+
+- Hold **SHIFT** and use a control: you get its second job. The soft key captions change while SHIFT is down.
+- Tap **SHIFT** (press and let go with nothing in between): SHIFT latches. The chip fills and reads `SHIFT LATCH`.
+- Tap **SHIFT** again to let go. You can also tap the chip on the screen.
+- The latch is for players who find holding two controls hard.
+- On the VIBE, **SHIFT + K1–K6** play notes (the host's PLAY KEYS). This does not latch SHIFT.
+
+![SEQ GRID with SHIFT latched: the chip at the right end of the legend strip is filled and reads SHIFT LATCH. The soft keys read FOLLOW, FILL, COPY P, PASTE P, CLEAR P, TRACK-.](img/manual/seq-grid-shift-latched.png)
+
+### FOCUS: everything with DATA and one button
+
+FOCUS lets you reach every control on the screen with **DATA** alone.
+
+1. Hold the **DATA** push for 0.6 s. A light cyan frame appears.
+2. Turn **DATA**. The frame walks: header, tabs, body, the four values, the soft keys, the SHIFT chip.
+3. Press **DATA** on a key or a tab: it is pressed.
+4. Press **DATA** on a value: you edit it. Turn **DATA** to change it. Press again to finish.
+5. Hold **DATA** 0.6 s again, or press **RETURN**, to end FOCUS.
+
+The header's track, sound and pattern are FOCUS items too. With an MPK mini or another small controller, use its wheel and its wheel press the same way.
+
+![The PLAY page in FOCUS: a thin light cyan frame surrounds the T4 tab.](img/manual/play-focus.png)
+
+### Touch
+
+The VIBE Box screen is a touch screen. The plugin and the browser take mouse clicks the same way.
+
+| Tap or drag | Result |
+|---|---|
+| A tab | Opens it. |
+| The header's track badge | The next track. |
+| A value cell | Drag up or down to change it. |
+| A soft key | Presses it. |
+| The SHIFT chip | Latches SHIFT. |
+| Page items | As listed in each page's reference (steps, jacks, plates, strips, rows). |
+
+Touch is always a short way. Every job also has a control.
+
+### Without pads and keys (VIBE Box)
+
+The VIBE Box has no pads, no keys, no ENTER and no **◀ ▶**. Every job has another way:
+
+| Job on the VIBE FM | On the VIBE Box |
+|---|---|
+| Play notes on the keys | A MIDI keyboard; **SHIFT + K1–K6** (the VIBE's six notes); the 25 touch plates on KEYS. |
+| Play a track with pads 1–8 | **A** chooses the track, **F4 STRIKE** plays it. |
+| Mute with pads 9–16 | **F5 MUTE**, or SEQ · PATTERN **F3 MUTES**, or FX · MIXER. |
+| Tabs with **◀ ▶** | Tap the tab, or use FOCUS. |
+| Step on / off with a pad | **A** to the step, then the **DATA** push. |
+| Lock: hold a pad + turn encoders | **F1 LOCK** latch (7.2). |
+| Plug a route with a pad | **A** row, **B** column, **DATA** push (5.4). |
+| Choose a preset with pads 1–4 | **F6 PRESET**, or tap a preset plate. |
+| ENTER for FOCUS | Hold the **DATA** push 0.6 s. |
+
+### MOTION: FULL or CALM
+
+Press **F3 MOTION** on PLAY to switch between FULL and CALM. The toast says `MOTION: CALM` or `MOTION: FULL`.
+
+| | FULL (default) | CALM |
+|---|---|---|
+| Possum mouth | moves with the sound, under 1 flash per second (measured 0.88) | still |
+| Vactrol lamp on PLAY | glows with the gate (measured 1.25 per second) | still |
+| Scopes on MATRIX · SOURCES | run while playing (2.6 s across) | frozen |
+| Cued pattern arrow | pulses 1.25 times per second | steady |
+| Leveller needle | moves like a VU meter (300 ms) | moves like a VU meter |
+| F3 key and tag | not lit | lit, and a `CALM` tag under the gate mode on PLAY |
+
+MOTION is saved with the project.
+
+![The PLAY page in CALM: the MOTION key is lit with a dot, a cream CALM tag sits under COMBO, and the legend strip shows the toast MOTION: CALM.](img/manual/play-calm.png)
+
+### Accessibility
+
+> **In short**
+> - Nothing on the screen flashes faster than 2 times per second. CALM stops all motion.
+> - Colour is never the only cue. Every state also has a shape, a word or a mark.
+> - Actions that destroy work ask first (`SURE?`) and can be undone (`UNDO`).
+> - Two-handed moves have one-handed ways: the SHIFT latch, the LOCK latch, FOCUS.
+
+| Feature | What you get |
+|---|---|
+| Flash limit | No region of the screen flashes faster than 2 Hz. |
+| MOTION CALM | Lamps, scopes, the possum and the cue arrow stand still. |
+| Not by colour alone | Muted tracks show an X. Locks show a yellow frame **and** an `L`. Lit keys are inverted **and** have a dot. Plugged routes are filled **and** show an amount triangle. Conditional steps have a dot. |
+| Toasts | Every message appears in the legend strip for 2.2 s. Important states also have a lasting chip or tag. |
+| SURE? / UNDO | See the next table. |
+| Latches and FOCUS | The SHIFT latch, the LOCK latch (chapter 7) and FOCUS replace two-handed moves. |
+
+**SURE? and UNDO**
+
+1. Press the key once. It lights and reads `SURE?`. A toast asks, for example `CLEAR TRACK 1?`.
+2. Press it again within 3 s. The action happens. The toast says, for example, `CLEARED. AGAIN = UNDO`.
+3. The key now reads `UNDO`. Press it to bring back what was there. The toast says `UNDONE: AS BEFORE`.
+4. Any other action, or 3 s without a press, cancels `SURE?`.
+
+There is one level of UNDO. These keys use SURE? and UNDO:
+
+| Page | Keys |
+|---|---|
+| SEQ · GRID | CLEAR, CLEAR P (SHIFT), PASTE, PASTE P (SHIFT), PASTE S, NO LOCK |
+| SEQ · STEP | NO LOCK |
+| SEQ · SONG | DELETE |
+| MATRIX · ROUTER | CLEAR, CLR ALL (SHIFT) |
+
+![SEQ GRID after one press of F5: the key reads SURE? and is lit. The toast in the legend strip reads CLEAR TRACK 1?.](img/manual/seq-grid-clear-sure.png)
+
+![SEQ GRID after the second press: track 1 has no steps, F5 reads UNDO and the toast reads CLEARED. AGAIN = UNDO.](img/manual/seq-grid-cleared-undo.png)
+
+## 4. A guided first session
+
+> **In short**
+> - Eight short exercises, about 15 minutes in all.
+> - Each step says what to do and what you should see or hear.
+> - Without pads (VIBE Box)? Each exercise says the other way.
+
+### 4.1 Play a sound
+
+1. Start THE RED PANEL. **Result:** the PLAY page, `T1 BONGO LO` in the header.
+2. Play a key (or a MIDI note). **Result:** a short wooden drum. The LAMP in the LOW PASS GATE panel glows and fades.
+3. Turn **A** one detent clockwise. **Result:** the header says `T2 BONGO HI`. The keys now play track 2.
+4. Turn **A** back to track 1.
+
+### 4.2 Change the harmonics
+
+1. Press **F1 HARM**. **Result:** SOUND · HARMONICS opens. Eight sliders H1–H8. The keys `H 1-4` (lit) and `H 5-8`.
+2. Turn **encoder 2** (H2) up while you play. **Result:** the octave harmonic gets louder. The sound gets hollow and bright.
+3. Press **F2 H 5-8**. Turn **encoder 4** (H8) up. **Result:** a high, glassy overtone.
+4. Tap the **SCAN** tab. Turn **encoder 4** (S.MIX) to about 50 %. Then turn **encoder 1** (CENTER). **Result:** the window moves over the harmonics. The tone walks up and down the overtone series.
+
+> CENTER changes the sound only when S.MIX is above 0 %. On BONGO LO, S.MIX starts at 0 %.
+
+### 4.3 Pluck the gate and lengthen the vactrol tail
+
+1. Press **K2**. **Result:** GATE · LOW PASS GATE. Values MODE, GATE, DECAY, and RESO.
+2. Hold **F4 STRIKE**. **Result:** track 1 plays while you hold the key. The LAMP glows.
+3. Turn **encoder 3** (DECAY) to 90 % and strike again. **Result:** a long, ringing tail. The tone gets darker before it gets quieter.
+4. Turn **encoder 3** down to 20 %. **Result:** a dry, short knock.
+5. Set **encoder 3** back near 60 %.
+
+### 4.4 Patch a route on the MATRIX
+
+1. Press **K3**. **Result:** MATRIX · ROUTER. Rows ENV … PRESET, columns PITCH … PAN.
+2. With pads (VIBE FM): the pads show the framed 4 × 4 window. Tap the pad for a route. **Result:** the jack fills and shows a triangle.
+3. Without pads (VIBE Box): turn **A** to the row `RANDOM`. Turn **B** to the column `PAN`. Press the **DATA** push. **Result:** the route is plugged. Values: SOURCE RANDOM, DEST PAN, AMOUNT.
+4. Turn **encoder 3** (AMOUNT) up. Play some notes. **Result:** each note lands at a new place in the stereo field.
+5. Press the **DATA** push again to unplug it (or tap the pad again).
+
+### 4.5 Start the demo
+
+1. Press **RETURN**. **Result:** PLAY.
+2. Press **PLAY**. **Result:** a green triangle in the header. "POSSUM STRUT" plays on all eight tracks at 108 BPM.
+3. Press pad 13 (VIBE FM), or tap tab **T5** and press **F5 MUTE**. **Result:** the marimba stops. The tab shows an X.
+4. Unmute it the same way.
+5. Hold **F6 FILL**. **Result:** bongo rolls and pickups play while you hold it.
+
+### 4.6 Lock a parameter on one step
+
+1. Press **K6**. **Result:** SEQ · GRID. Track 1's steps are shown.
+2. With pads: hold pad 5 and turn **encoder 1** (FOLD). Let go. **Result:** step 5 gets a yellow frame. Only step 5 sounds more folded.
+3. Without pads (VIBE Box): turn **A** to step 5. Press **F1 LOCK**. **Result:** the header shows `LOCK S5`. Turn **encoder 1** (FOLD). Press **F1** again to let go.
+4. Listen. **Result:** one beat in the bar is brighter. The rest is unchanged.
+
+![SEQ GRID with step 5 latched: a yellow LOCK S5 badge in the header, step 5 framed in yellow with corner blocks, the toast LOCK S5: TURN 1-4, and the FOLD value 34 % with a yellow frame and an L.](img/manual/seq-grid-lock-s5.png)
+
+### 4.7 Switch pattern
+
+1. Turn **DATA** one detent clockwise. **Result:** the header shows `A02` with a frame and an arrow. It is cued.
+2. Wait for the end of the pattern. **Result:** A02 "BACKBONE" plays: the breakdown.
+3. Turn **DATA** back to A01.
+
+### 4.8 Play the song
+
+1. On SEQ, tap the **SONG** tab. **Result:** three rows: A01 ×2, A02 ×1, A01 ×2 with END.
+2. Press **STOP** twice. Press **F1 SONG**. **Result:** F1 is lit. The panel says SONG PLAYS.
+3. Press **PLAY**. **Result:** the song runs and stops after row 3.
+4. Press **F1 SONG** again to go back to looping one pattern.
+
+## 5. Reference: pages and parameters
+
+> **In short**
+> - One section per page and tab, in the order K1–K6, after PLAY.
+> - Each has a picture, a table of encoders and knobs, a table of soft keys, the pads, and the VIBE Box way.
+> - Parameter tables follow at the end: sound, matrix, effects.
+> - Every page also has: **F4 STRIKE** (play the track while held) and **F5 MUTE**, unless the table says otherwise.
+
+### 5.1 PLAY (RETURN)
+
+![The PLAY page while the demo plays: a green triangle in the header, lit harmonic bars, and the same values and keys as when stopped.](img/manual/play-playing.png)
+
+**What it is for:** playing and performing. It shows the selected track's harmonics and its gate.
+
+**Tabs:** T1–T8, the eight tracks. Tap one, or turn **A**. A muted track shows an X on its tab.
+
+| Control | Job |
+|---|---|
+| Encoder 1 | CENTER (scan window) |
+| Encoder 2 | FOLD |
+| Encoder 3 | DECAY (the low pass gate) |
+| Encoder 4 | WOOD |
+| A / B / DATA | track / sound / pattern |
+
+| Key | Plain | With SHIFT |
+|---|---|---|
+| F1 | HARM: to SOUND · HARMONICS | – |
+| F2 | GATE: to the GATE page | – |
+| F3 | MOTION: FULL or CALM | – |
+| F4 | STRIKE: plays the track while held | – |
+| F5 | MUTE the track | – |
+| F6 | FILL while held | FILL stays on (`FILL ON` chip); again to stop |
+
+**Pads (VIBE FM):** 1–8 play the tracks, 9–16 mute them.
+**Without pads (VIBE Box):** **A** chooses the track, **F4** plays it, **F5** mutes it.
+
+### 5.2 SOUND (K1)
+
+**What it is for:** the oscillator side of the voice. **Tabs:** HARMONICS · SCAN · TIMBRE · MOD OSC · PITCH/MIX.
+
+Soft keys on every SOUND tab: F3 `-`, **F4 STRIKE**, **F5 MUTE**, F6 `-`. **F1 / F2** choose which values the encoders show.
+
+| Tab | Encoder 1 | Encoder 2 | Encoder 3 | Encoder 4 | F1 / F2 |
+|---|---|---|---|---|---|
+| HARMONICS | H1 (H5) | H2 (H6) | H3 (H7) | H4 (H8) | `H 1-4` / `H 5-8` |
+| SCAN | CENTER | WIDTH | TILT | S.MIX | – |
+| TIMBRE | FOLD | SYM | WOOD | W.TONE | – |
+| MOD OSC | M.RANGE | M.RATE | M.SHAPE | FM or AM | FM / AM |
+| PITCH/MIX | TUNE (LEVEL) | FINE (PAN) | PORTA (SEND) | – | PITCH / MIX |
+
+**Pads (VIBE FM):** 1–8 play the tracks, 9–16 mute them. **Without pads:** nothing is missing.
+
+![SOUND HARMONICS: eight Easel-style sliders H1 to H8 with live bars. Values H1 100 %, H2 50 %, H3 35 %, H4 25 %. Keys: H 1-4 (lit), H 5-8, -, STRIKE, MUTE, -.](img/manual/sound-harmonics.png)
+
+![SOUND SCAN: bars for harmonics 1 to 8 with a cream window outline that peaks at harmonic 2. Values CENTER H 2.4, WIDTH 40 %, TILT 0, S.MIX 0 %.](img/manual/sound-scan.png)
+
+![SOUND TIMBRE: a wavefolder curve (in against out) and a wood block picture. Values FOLD 20 %, SYM +20, WOOD 75 %, W.TONE 45 %.](img/manual/sound-timbre.png)
+
+![SOUND MOD OSC: a sine wave picture, RANGE HIGH with the words audio rate: ratio, and FM and AM meters. Values M.RANGE HIGH, M.RATE 1:1.59, M.SHAPE 0 %, FM 20 %. Keys FM (lit) and AM.](img/manual/sound-modosc.png)
+
+![SOUND PITCH/MIX: a PITCH panel reading 0 st, FINE 0 ct, PORTAMENTO OFF, and a MIX panel with bars for LEVEL, PAN and SEND. Values TUNE 0 st, FINE 0 ct, PORTA OFF; the fourth cell is empty. Keys PITCH (lit) and MIX.](img/manual/sound-pitch-mix.png)
+
+### 5.3 GATE (K2)
+
+**What it is for:** the low pass gate and the envelope. **Tabs:** LOW PASS GATE · ENVELOPE.
+
+| Tab | Encoder 1 | Encoder 2 | Encoder 3 | Encoder 4 | F1 / F2 |
+|---|---|---|---|---|---|
+| LOW PASS GATE | MODE | GATE | DECAY | RESO or VEL | RESO / VEL |
+| ENVELOPE | ATTACK | SUSTAIN | E.DECAY | E.MODE or E.TRIG | MODE / TRIG |
+
+Soft keys: F3 `-`, **F4 STRIKE** (watch the lamp), **F5 MUTE**, F6 `-`.
+**Pads (VIBE FM):** 1–8 play the tracks, 9–16 mute them. **Without pads:** nothing is missing.
+
+![GATE LOW PASS GATE while F4 is held: a curve titled VACTROL RESPONSE labelled COMBO, and a LAMP panel. Values MODE COMBO, GATE 0 %, DECAY 62 %, RESO 40 %. RESO and STRIKE are lit.](img/manual/gate-lpg-strike.png)
+
+![GATE ENVELOPE: an attack-decay shape labelled TRANSIENT, a NOW lamp and the word KEY. Values ATTACK 6.7 ms, SUSTAIN 0 ms, E.DECAY 72 ms, E.MODE TRANSIENT. Keys MODE (lit) and TRIG.](img/manual/gate-envelope.png)
+
+### 5.4 MATRIX (K3)
+
+**What it is for:** patching modulation. **Tabs:** ROUTER · SOURCES · SVS.
+
+#### ROUTER
+
+![MATRIX ROUTER: source rows ENV to PRESET and destination columns PITCH to PAN. In the ENV row PITCH, FOLD, FM and LPG are plugged; PRESS to FOLD is plugged. Up triangles show the amounts. A frame marks the 4 by 4 pad window. Legend: A SOURCE · B DEST · DATA PATTERN · PUSH PLUG. Values SOURCE ENV, DEST PITCH, AMOUNT +4, WIN ROW R1 C1. Keys TOP L (lit), TOP R, BOT L, BOT R, CLEAR, INVERT.](img/manual/matrix-router.png)
+
+A plugged route is a filled jack with a triangle. A triangle pointing up is a positive amount; down is negative. Its height grows with the amount.
+
+| Control | Plain | With SHIFT |
+|---|---|---|
+| A | source (row) | track |
+| B | destination (column) | sound |
+| DATA / push | pattern / plug or unplug the cursor route | – |
+| Encoder 1 / 2 | as A / B | – |
+| Encoder 3 | AMOUNT, −100 to +100, 2 per detent; 0 = off | 1 per detent |
+| Encoder 4 | the pad window up / down (WIN ROW) | left / right (WIN COL) |
+
+| Key | Plain | With SHIFT |
+|---|---|---|
+| F1–F4 | the pad window to a quarter: TOP L, TOP R, BOT L, BOT R | – |
+| F5 | CLEAR the cursor route (SURE?/UNDO) | CLR ALL: every route of the track (SURE?/UNDO) |
+| F6 | INVERT the amount's sign | STRIKE the track while held |
+
+**Touch:** tap a jack to move the cursor there. Tap it again to plug or unplug it.
+**Pads (VIBE FM):** the framed 4 × 4 part of the matrix. Tap a pad = route on or off. Hold a pad and turn **encoder 3** = its amount.
+**Without pads (VIBE Box):** **A** and **B** move the cursor, the **DATA** push plugs, **encoder 3** sets the amount.
+
+A new route starts at +50. A route that was patched before and switched off keeps its last amount. Factory sounds keep +40 (PITCH +8) on their unplugged routes, so a plugged route is heard at once.
+
+#### SOURCES
+
+![MATRIX SOURCES: a PULSER scope reading OFF 2.00 Hz, a RANDOM scope reading STEPPED 1.58 Hz, an ENV TRIG switch on KEY, and an ENVELOPE lamp. Values P.RATE 2.00 Hz, P.MODE OFF, R.RATE 1.58 Hz, SMOOTH 0 %. Keys KEY (lit), PULSER, BOTH, STRIKE, MUTE, TRACK+.](img/manual/matrix-sources.png)
+
+| Control | Job |
+|---|---|
+| Encoders 1–4 | P.RATE, P.MODE, R.RATE, SMOOTH |
+| F1 / F2 / F3 | The envelope is fired by KEY / PULSER / BOTH (this is E.TRIG) |
+| F4 / F5 | STRIKE / MUTE |
+| F6 | TRACK+ (SHIFT: TRACK-) |
+
+**Touch:** tap KEY, PULSER or BOTH. **Pads (VIBE FM):** pads 1–8 select the track. **Without pads:** **A** or **F6** select the track.
+
+#### SVS (sequential voltage source)
+
+![MATRIX SVS: five stage sliders with the lamp of stage 1 lit, STAGES 3 4 5 with 5 selected, STEPS ON EACH KEY / TRIG, and an OUT meter at 0 %. Values SVS 1 0 %, SVS 2 25 %, SVS 3 50 %, SVS 4 75 %. Keys ROW 1>2, STAGES, CLOCK, STRIKE, MUTE, TRACK+.](img/manual/matrix-svs.png)
+
+| Control | Row 1 | Row 2 (after F1) |
+|---|---|---|
+| Encoders 1–4 | SVS 1, SVS 2, SVS 3, SVS 4 | SVS 5, STAGES, S.CLOCK, – |
+
+| Key | Job |
+|---|---|
+| F1 | `ROW 1>2` / `ROW 2>1`: flips the encoder row |
+| F2 | STAGES: 3, 4 or 5 |
+| F3 | CLOCK: steps on EACH KEY / TRIG, or on THE PULSER |
+| F4 / F5 | STRIKE / MUTE |
+| F6 | TRACK+ (SHIFT: TRACK-) |
+
+**Touch:** a slider (selects its row), a stage disc, the clock. A locked stage has a yellow corner flag.
+
+### 5.5 KEYS (K4)
+
+**What it is for:** the Easel-style keyboard: arpeggiator, hold, legato, octave, preset voltages. Chapter 8 explains it. **Tabs:** ARP · KEYBOARD · PRESETS.
+
+| Tab | Encoder 1 | Encoder 2 | Encoder 3 | Encoder 4 | F6 |
+|---|---|---|---|---|---|
+| ARP | MODE | RATE | OCTAVES | GATE | PRESET (next) |
+| KEYBOARD | OCTAVE | TRANSP | PORTA | PRESET | MIDI (OMNI / MULTI) |
+| PRESETS | PRESET 1 | PRESET 2 | PRESET 3 | PRESET 4 | PRESET (next) |
+
+| Key | Job (lit = on) |
+|---|---|
+| F1 | ARP |
+| F2 | HOLD |
+| F3 | LEGATO |
+| F4 / F5 | STRIKE / MUTE |
+
+**Touch:** 25 plates play notes; the four preset plates; the ARP, HOLD and LEGATO chips.
+
+| Pads (VIBE FM) | Job |
+|---|---|
+| 1–4 | preset 1–4 |
+| 5 / 6 / 7 | ARP / HOLD / LEGATO |
+| 8 | the next arp mode |
+| 9 / 10 | octave − / + |
+| 11 / 12 | arp rate − / + |
+| 13–16 | plates C E G C (notes 60, 64, 67, 72) |
+
+**Without pads (VIBE Box):** the encoders and F1–F3, F6 do every pad job. The touch plates play notes.
+
+![KEYS ARP: a touch keyboard of 25 plates, OCT 0 TRANSPOSE 0, preset plates 1 to 4 with 1 selected, UP · 1/16 · 1 OCT, and chips ARP HOLD LEGATO. Values MODE UP, RATE 1/16, OCTAVES 1, GATE 50 %. Keys ARP, HOLD, LEGATO, STRIKE, MUTE, PRESET.](img/manual/keys-arp.png)
+
+![KEYS KEYBOARD: the same keyboard with the line MIDI OMNI. Values OCTAVE 0, TRANSP 0 st, PORTA OFF, PRESET 1. F6 reads MIDI.](img/manual/keys-keyboard.png)
+
+![KEYS PRESETS: values PRESET 1 0.0 V, PRESET 2 3.3 V, PRESET 3 6.7 V, PRESET 4 10.0 V.](img/manual/keys-presets.png)
+
+### 5.6 FX (K5)
+
+**What it is for:** the spring reverb, the levelling amplifier and the mixer. Chapter 9 explains the effects. **Tabs:** SPRING · LEVELER · MIXER. **F4 STRIKE** and **F5 MUTE** on every tab.
+
+| Tab | Encoder 1 | Encoder 2 | Encoder 3 | Encoder 4 | Keys |
+|---|---|---|---|---|---|
+| SPRING | SPRING (the return level) | DECAY | TONE | DRIP | F1–F3 `-` |
+| LEVELER | PEAK RD | GAIN | MODE | ON | F1 ON, F2 LIMIT |
+| MIXER | LEVEL | PAN | SEND | MASTER | F6 SOLO |
+
+On MIXER, encoders 1–3 work on the selected strip. **A**, or a tap on a strip, selects the track.
+**Pads (VIBE FM):** 1–8 play the tracks, 9–16 mute them.
+
+![FX SPRING: a tank with three springs. Values SPRING 50 %, DECAY 2.0 s, TONE 0, DRIP 40 %.](img/manual/fx-spring.png)
+
+![FX LEVELER while the demo plays: a cream VU face marked 20 10 7 5 3 1 0 with the needle near 2, labelled GAIN RED. dB; a LEVELLING AMP panel reading IN CIRCUIT with a green LED and -2.2 dB; L and R meters. Values PEAK RD 44, GAIN 0.0 dB, MODE COMPRESS, ON ON. Keys ON (lit), LIMIT.](img/manual/fx-leveler-playing.png)
+
+![FX MIXER: eight channel strips with M and S buttons, faders and pan, strip T1 framed. Values LEVEL -0.9 dB, PAN L 32, SEND 20 %, MASTER -2.2 dB. F6 reads SOLO.](img/manual/fx-mixer.png)
+
+### 5.7 SEQ (K6)
+
+**What it is for:** the step sequencer, patterns and the song. **Tabs:** GRID · STEP · PATTERN · SONG. Chapter 7 explains the concepts.
+
+#### GRID
+
+![SEQ GRID while playing: four rows of 16 steps (steps 1, 17, 33, 49 begin the rows), blue note trigs, dots on conditional steps, and an overview of the eight tracks on the right. The status line reads STEP 01 D3 V112 and LEN 32 1x. Legend A STEP · B NOTE · DATA PATTERN · PUSH TRIG. Values FOLD 20 %, CENTER H 2.4, FM 20 %, DECAY 62 %. Keys LOCK, FILL, COPY, PASTE, CLEAR, TRACK+.](img/manual/seq-grid-playing.png)
+
+| Control | Plain | With SHIFT |
+|---|---|---|
+| A | the cursor step | rotate the track's steps |
+| B | the cursor step's note | its octave |
+| DATA | pattern | – |
+| DATA push | cursor step on / off | – |
+| Encoders 1–4 | FOLD, CENTER, FM, DECAY of the sound. With a step latched: lock that step. | fine |
+
+| Key | Plain | With SHIFT | A step latched |
+|---|---|---|---|
+| F1 | LOCK: latch the cursor step | FOLLOW: the view follows the playhead | LOCK (lets go) |
+| F2 | FILL while held | FILL stays on | FILL |
+| F3 | COPY the track | COPY P: the pattern | COPY S: the step |
+| F4 | PASTE the track * | PASTE P * | PASTE S * |
+| F5 | CLEAR the track * | CLEAR P: all tracks * | NO LOCK: the step's locks * |
+| F6 | TRACK+ | TRACK- | RELEASE |
+
+\* = SURE? / UNDO. COPY and PASTE of a track take its steps and its sound. CLEAR removes the steps and keeps the sound.
+
+**Touch:** tap a step to switch it. Tap a row number to show that row. Tap an overview row to select that track.
+**Pads (VIBE FM):** the 16 steps of the shown row. Tap = on / off. Hold a pad and turn encoders 1–4 = lock. Hold a pad and play a key = the step's note.
+**Without pads (VIBE Box):** **A** + **DATA** push for steps; **F1 LOCK** for locks (chapter 7).
+
+#### STEP
+
+![SEQ STEP: a strip of 16 steps with step 5 framed. Text: STEP 05 LOCK TRIG; 1 LEN - MICRO 0; 2 COND - RTG OFF; a LOCKS panel listing FOLD 34 % and H2 38 %. Values NOTE -, VEL -, LEN -, MICRO 0/24. Keys LOCK, PREVIEW, NO LOCK, TYPE, ROW 1>2, STEP+.](img/manual/seq-step.png)
+
+| Control | Row 1 | Row 2 (after F5) |
+|---|---|---|
+| Encoder 1 | NOTE | COND |
+| Encoder 2 | VEL (SHIFT: ×10) | RETRIG |
+| Encoder 3 | LEN (SHIFT: ×4 quarter steps) | SLIDE |
+| Encoder 4 | MICRO, −23 to +23 /24 | ACCENT |
+| A / B | the step / its note (SHIFT: octave) | |
+
+| Key | Job |
+|---|---|
+| F1 | LOCK: latch the step (lock it on GRID or a sound page) |
+| F2 | PREVIEW: hear the step with its locks |
+| F3 | NO LOCK: clear the step's locks * |
+| F4 | TYPE: note trig > lock trig > off |
+| F5 | `ROW 1>2` / `ROW 2>1`: flips the encoder rows |
+| F6 | STEP+: the next step |
+
+**Touch:** tap the strip to choose a step. The header shows `Sn HELD` (outlined) here: STEP's encoders edit the step, they do not lock.
+
+![SEQ STEP with the second encoder row: values COND -, RETRIG OFF, SLIDE OFF, ACCENT OFF; ROW 2>1 lit.](img/manual/seq-step-row2.png)
+
+#### PATTERN
+
+![SEQ PATTERN: cells A01 (playing, with an arrow) and A02 (used, a dot) up to A16. Text: PADS: PATTERNS; A01 POSSUM STRUT STOPPED; CHANGE: AT THE PATTERN'S END; TEMPO: THE PROJECT'S; LENGTH + SCALE: ALL TRACKS; mute dots 1 to 8. Values LENGTH 32, SCALE 1x, SWING 54 %, TEMPO 108.0. Keys BANK A, AT END, MUTES, CLICK, BPM/PAT, TRK LEN.](img/manual/seq-pattern.png)
+
+| Control | Job |
+|---|---|
+| Encoder 1 | LENGTH, 1–64 steps (SHIFT: by 16). With TRK LEN: `Tn LEN` of the selected track (SHIFT: M.LEN, the master). |
+| Encoder 2 | SCALE: 1/8x 1/4x 1/2x 3/4x 1x 3/2x 2x. With TRK LEN: `Tn SCL` (SHIFT: M.SCALE). |
+| Encoder 3 | SWING, 50–80 % |
+| Encoder 4 | TEMPO, 30–300 BPM (SHIFT: 0.1 steps) |
+| DATA | the pattern, AT END or AT ONCE as F2 says |
+| A / B | track / sound. In MUTES mode the push mutes the track (SHIFT: solo). |
+
+| Key | Plain | With SHIFT |
+|---|---|---|
+| F1 | BANK: next bank A–D | previous bank |
+| F2 | AT END / AT ONCE: when a new pattern takes over | – |
+| F3 | MUTES: the cells become mutes (1–8) and tracks (9–16) | – |
+| F4 | CLICK: the metronome | – |
+| F5 | BPM/PAT: each pattern keeps its own tempo | – |
+| F6 | TRK LEN: each track has its own length and scale | – |
+
+**Touch and pads (VIBE FM):** a cell selects that pattern. In MUTES mode: a cell 1–8 mutes (SHIFT: solo), 9–16 selects the track.
+**Without pads:** **DATA** selects the pattern; **A** + the **DATA** push in MUTES mode mute.
+
+![SEQ PATTERN in MUTES mode: cells 1 to 8 with track colour bands, TRK 1 to 8 below, the text PADS: MUTES (SHIFT = SOLO), the legend ending PUSH MUTE, and MUTES lit.](img/manual/seq-pattern-mutes.png)
+
+#### SONG
+
+![SEQ SONG: columns ROW, PAT, REP and 1 to 8. Row 01 A01 x2; row 02 A02 x1 with rings on tracks 3 and 6; row 03 A01 x2 END; then + end of the song (INSERT adds a row). The SONG panel: PATTERN PLAYS, STOPS AT END, ROW 1 OF 3, MUTES OF T1, PADS 1-8: MUTES. Legend DATA ROW · PUSH GO. Values PATTERN A01, REPEATS x2, MUTES T1 PLAYS, ROW 1/3. Keys SONG, LOOP, INSERT, DELETE, END, GO.](img/manual/seq-song.png)
+
+| Control | Job |
+|---|---|
+| DATA, Encoder 4 | the row |
+| DATA push | GO: the song goes to this row (switches song mode on) |
+| Encoder 1 | PATTERN of the row (SHIFT: by bank) |
+| Encoder 2 | REPEATS, 1–64 |
+| Encoder 3 | MUTES: the track in bold plays or is muted in this row |
+| A / B | the track for MUTES / sound |
+
+| Key | Job |
+|---|---|
+| F1 | SONG: lit = PLAY runs the song; not lit = PLAY loops the pattern |
+| F2 | LOOP: the song starts over at its end |
+| F3 | INSERT: a new row after the cursor (the current pattern, ×1) |
+| F4 | DELETE the row * |
+| F5 | END: the song ends after this row (one END at most) |
+| F6 | GO: the song goes to this row |
+
+**Touch:** tap a row; tap a dot to mute. **Pads (VIBE FM):** 1–8 = the row's mutes; 9–13 = the five visible rows.
+**Without pads:** **A** chooses the track, **encoder 3** mutes it.
+
+![SEQ SONG while playing: an orange arrow on row 01 with 1/2, the SONG PLAYS lamp lit, NOW ROW 1 REP 1, the toast SONG GOES TO THIS ROW, and SONG lit.](img/manual/seq-song-playing.png)
+
+### 5.8 Sound parameters
+
+Every track has these 48 parameters. "Abbr." is the name on the screen. Values in % run 0–100 %.
+
+**Oscillator and scan (SOUND)**
+
+| Name | Abbr. | Range | Default | What it does |
+|---|---|---|---|---|
+| Tune | TUNE | −24 to +24 st | 0 st | Coarse pitch in semitones. |
+| Fine | FINE | −100 to +100 ct | 0 ct | Fine pitch in cents. |
+| Harmonic 1–8 | H1–H8 | 0–100 % | 100, 50, 30, 20, 10, 5, 0, 0 % | The level of each harmonic. H1 is the fundamental. |
+| Scan Center | CENTER | H 1.0 to H 8.0 | H 2.4 | Where the scan window sits. Heard only when S.MIX is above 0. |
+| Scan Width | WIDTH | 0–100 % | 40 % | How many harmonics the window lets through: one at 0 %, all at 100 %. |
+| Scan Tilt | TILT | −100 to +100 | 0 | Leans the spectrum: dark below 0, bright above 0. Up to 6 dB per harmonic. |
+| Scan Mix | S.MIX | 0–100 % | 0 % | 0 % = the sliders alone; 50 % = sliders × window; 100 % = the window alone. |
+
+**Timbre (SOUND · TIMBRE)**
+
+| Name | Abbr. | Range | Default | What it does |
+|---|---|---|---|---|
+| Fold | FOLD | 0–100 % | 15 % | How hard the wavefolder folds. Brighter and buzzier as it rises, in steps. |
+| Symmetry | SYM | −100 to +100 | 0 | Off-centre folding. Adds even harmonics: a reedier, hollower buzz. |
+| Wood | WOOD | 0–100 % | 30 % | The wooden body: a resonant block and soft saturation. |
+| Wood Tone | W.TONE | 0–100 % | 50 % | The size of the body: 0 % = a big log (90 Hz), 100 % = a small block (700 Hz). |
+
+**Mod oscillator (SOUND · MOD OSC)**
+
+| Name | Abbr. | Range | Default | What it does |
+|---|---|---|---|---|
+| Mod Range | M.RANGE | LOW / HIGH | HIGH | LOW = an LFO. HIGH = audio rate, a ratio to the note. |
+| Mod Rate | M.RATE | LOW: 0.05–50 Hz. HIGH: ratio 1:0.25 to 1:16 | 50 % (HIGH: about 1:2) | The speed. In HIGH it snaps to 0.25 0.5 0.75 1 1.5 2 3 4 5 6 7 8 9 10 12 16 near those values; between them it is inharmonic. |
+| Mod Shape | M.SHAPE | 0–100 % | 0 % | Sine, then triangle, saw, square. |
+| FM | FM | 0–100 % | 0 % | Frequency modulation depth. Index = 8 × FM². Clangs and bells. |
+| AM | AM | 0–100 % | 0 % | Amplitude modulation depth. Tremolo (LOW) or ring-mod tones (HIGH). |
+
+**Low pass gate and envelope (GATE)**
+
+| Name | Abbr. | Range | Default | What it does |
+|---|---|---|---|---|
+| Gate Mode | MODE | LOWPASS / COMBO / GATE | COMBO | LOWPASS: tone only. COMBO: tone and level. GATE: level only. |
+| Gate Level | GATE | 0–100 % | 0 % | How far the gate stands open without a strike. 0 % = a pure pluck. |
+| Gate Decay | DECAY | 0–100 % | 50 % | The vactrol's memory: how long the tail rings. |
+| Gate Reso | RESO | 0–100 % | 20 % | Resonance of the filter. Up to +22.6 dB peak. It never self-oscillates. |
+| Gate Velocity | VEL | 0–100 % | 60 % | How much the velocity scales the strike. 0 % = every note full. |
+| Env Attack | ATTACK | 1 ms – 2 s | 1 ms | Rise time. |
+| Env Sustain | SUSTAIN | 0 – 4 s | 0 ms | A time at full level, not a level. |
+| Env Decay | E.DECAY | 5 ms – 10 s | about 105 ms | Fall time. |
+| Env Mode | E.MODE | TRANSIENT / SUSTAINED / CYCLE | TRANSIENT | See chapter 6. |
+| Env Trigger | E.TRIG | KEY / PULSER / BOTH | KEY | What fires the envelope. |
+
+**Sources (MATRIX · SOURCES and SVS)**
+
+| Name | Abbr. | Range | Default | What it does |
+|---|---|---|---|---|
+| Pulser Rate | P.RATE | FREE: 0.1–40 Hz. SYNC: 1/1 1/2 1/2T 1/4 1/4T 1/8 1/8T 1/16 1/16T 1/32 | 50 % (2.00 Hz) | The pulser's speed. |
+| Pulser Mode | P.MODE | OFF / FREE / SYNC | OFF | SYNC follows the tempo. |
+| Random Rate | R.RATE | 0.05–50 Hz | 50 % (1.58 Hz) | How often the random source takes a new value. |
+| Random Smooth | SMOOTH | 0–100 % | 0 % | 0 % = steps. 100 % = glides all the way between values. |
+| Stage 1–5 | SVS 1–SVS 5 | 0–100 % | 0, 25, 50, 75, 100 % | The five stage voltages. |
+| Stages | STAGES | 3 / 4 / 5 | 5 | How many stages run. |
+| Stage Clock | S.CLOCK | KEY / PULSER | KEY | What steps the SVS: each note or trig, or the pulser. |
+
+**Pitch and mix (SOUND · PITCH/MIX)**
+
+| Name | Abbr. | Range | Default | What it does |
+|---|---|---|---|---|
+| Portamento | PORTA | OFF, up to 2 s | OFF | Glide time between notes. |
+| Level | LEVEL | OFF to 0 dB | 80 % (−3.9 dB) | Track level (square law: 50 % = −12 dB). |
+| Pan | PAN | L 100 to R 100 | C | Stereo position. |
+| Spring Send | SEND | 0–100 % | 20 % | How much goes to the spring reverb. |
+
+Each factory sound changes some of these defaults (chapter 10).
+
+### 5.9 Matrix sources and destinations
+
+**Sources** (rows, top to bottom)
+
+| Source | Range | What it is |
+|---|---|---|
+| ENV | 0 to +1 | The envelope (GATE · ENVELOPE). |
+| MOD | −1 to +1 | The mod oscillator's wave. |
+| RANDOM | −1 to +1 | The random source (R.RATE, SMOOTH). |
+| PULSER | 0 to +1 | The pulser's pulses. |
+| PRESS | 0 to +1 | Pressure: aftertouch, CC1, the expression pedal. |
+| KEY | −1 to +1 | The note: (note − 60) / 48. Higher notes give more. |
+| SVS | 0 to +1 | The sequential voltage source's current stage. |
+| PRESET | 0 to +1 | The preset voltage chosen on KEYS (0–10 V shown). |
+
+**Destinations** (columns, left to right). Full scale = the change at amount +100 with the source at 1.
+
+| Destination | Full scale at +100 |
+|---|---|
+| PITCH | ±24 semitones |
+| SCAN | ±100 % of CENTER |
+| WIDTH | ±100 % of WIDTH |
+| FOLD | ±100 % of FOLD |
+| FM | ±100 % of FM |
+| LPG | ±100 % of the gate's opening |
+| M.RATE | ±4 octaves of the mod rate |
+| PAN | ±100 % of the pan range |
+
+Amounts run −100 to +100. An amount of 0 is off.
+
+### 5.10 Effect parameters
+
+These are global, not per track. They sit on FX.
+
+| Name | Abbr. | Range | Default | What it does |
+|---|---|---|---|---|
+| Spring Mix | SPRING | 0–100 % | 50 % | The spring's return level (square law). |
+| Spring Decay | DECAY | 0.5–6 s | 2.0 s | The reverb time (RT60). |
+| Spring Tone | TONE | −50 to +50 | 0 | Dark to bright: how fast the highs die, and the output filter. |
+| Spring Drip | DRIP | 0–100 % | 40 % | How hard the tank is driven: the wet "splash". |
+| Peak Reduction | PEAK RD | 0–100 | 44 | How much levelling. Threshold = +12 − 52 × (PEAK RD / 100) dBFS. 0 = none. |
+| Gain | GAIN | 0 to +24 dB | 0 dB | Make-up gain after the leveller. |
+| Mode | MODE | COMPRESS / LIMIT | COMPRESS | 3:1 or 12:1. |
+| Leveller | ON | OFF / ON | ON | Leveller in or out (a 15 ms crossfade). |
+| Master | MASTER | OFF to 0 dB | 88 % (−2.2 dB) | The output level (square law). |
+
+## 6. The voice explained
+
+> **In short**
+> - Eight harmonics make the raw tone. The scan window picks which ones sound.
+> - FOLD adds bright harmonics. WOOD adds a resonant wooden body.
+> - The low pass gate is struck by each note and closes slowly, like a vactrol.
+> - The envelope reaches the gate only through the matrix route ENV → LPG.
+> - The sources (envelope, pulser, random, SVS, pressure, key, presets) move everything else through the matrix.
+
+### 6.1 The harmonic oscillator
+
+The oscillator adds eight sine waves. Harmonic 1 is the note. Harmonic 2 is one octave up. Harmonic 3 is an octave and a fifth up, and so on. The sliders H1–H8 set their levels.
+
+| Slider shape | Sound |
+|---|---|
+| H1 only | A pure, flute-like sine. |
+| H1, H3, H5, H7 (odd only) | Hollow, like a clarinet or a woodblock. |
+| All falling: 100, 50, 33, 25 … | Bright and buzzy, like a saw wave. |
+| H1 and one high harmonic | Organ-like, or bell-like with FM. |
+
+Each track drifts by up to ±1.5 cents, and each harmonic sags a little. This keeps the tone alive.
+
+### 6.2 The scan: CENTER, WIDTH, TILT, S.MIX
+
+The scan window is a soft bump that sits over the harmonics.
+
+- **CENTER** says where the bump sits: from H 1.0 to H 8.0.
+- **WIDTH** says how wide it is. At 0 % only the harmonic under CENTER sounds (two, if CENTER lies between them). At 100 % every harmonic passes.
+- **TILT** leans the whole spectrum. Below 0 the low harmonics win. Above 0 the high harmonics win. At the ends the step is 6 dB per harmonic.
+- **S.MIX** says how much the window counts:
+
+| S.MIX | You hear |
+|---|---|
+| 0 % | The sliders only. CENTER and WIDTH do nothing. |
+| 50 % | The sliders, shaped by the window. |
+| 100 % | The window only. The sliders do nothing. |
+
+**Sweep the series:** set S.MIX to 100 %, WIDTH to 10–15 %, and patch ENV → SCAN or RANDOM → SCAN. The tone walks up the overtone series.
+
+### 6.3 The wavefolder (FOLD, SYM)
+
+- The folder bends the wave back on itself when it gets too big. Each fold adds bright harmonics.
+- **FOLD** sets the drive. The brightness rises in steps, not smoothly. This is how a folder sounds.
+- **SYM** moves the folding off centre. It adds even harmonics: a reedier, nasal sound. At FOLD 0 % SYM does nothing.
+- Folding makes the tone a little louder.
+- Patch **ENV → FOLD** for a brassy "opening" note. Patch **PRESS → FOLD** to open it with your finger.
+
+### 6.4 WOOD: rich woody harmonics
+
+The wood body is four resonances at 1 : 1.58 : 2.76 : 5.40 times a base pitch. These are a plate mode and the partials of a wooden bar. A little soft saturation follows.
+
+- **WOOD** blends the body in. At 0 % it is off.
+- **W.TONE** sets the body's size: 0 % = 90 Hz (a big, dark log), 100 % = 700 Hz (a small, bright block).
+
+| Recipe | H1–H8 | FOLD | WOOD | W.TONE | Also |
+|---|---|---|---|---|---|
+| Log drum | 100, 35, 60, 10, 15, 0, 5, 0 | 15 % | 85 % | 5 % | ENV → FOLD +55 |
+| Woodblock | 100, 0, 50, 0, 25, 0, 10, 0 | 10 % | 100 % | 90 % | DECAY 46 %, RESO 60 % |
+| Marimba bar | 100, 0, 6, 50, 0, 12, 0, 15 | 6 % | 80 % | 60 % | ENV → SCAN +55 |
+
+WOOD sounds best on short, struck notes. On a long held note it acts like a fixed formant.
+
+### 6.5 The mod oscillator
+
+| M.RANGE | M.RATE | Use |
+|---|---|---|
+| LOW | 0.05–50 Hz | An LFO: vibrato (MOD → PITCH), tremolo (AM), auto-pan (MOD → PAN). |
+| HIGH | ratio 1:0.25 to 1:16 | Audio-rate FM and AM. The rate follows the note. |
+
+In HIGH, the ratio snaps to 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12 and 16 when you are close to them. Between them, the ratio is free and the result is inharmonic.
+
+| Ratio | Sound with FM |
+|---|---|
+| 1:1, 1:2 | Harmonic: brighter, brassier. |
+| 1:1.59 | A drum head. |
+| 1:2.76 | A wooden or metal bar. |
+| 1:5.4 | A tine, like a kalimba. |
+
+- **FM** is squared: the index is 8 × FM². Small values are subtle. ENV → FM needs about +50 or more to be heard.
+- **AM** goes from tremolo to ring modulation.
+- **M.SHAPE** morphs sine → triangle → saw → square.
+
+### 6.6 The low pass gate and its slow vactrol
+
+The low pass gate (LPG) is a filter and a level control in one. A light cell (a vactrol) drives it. The cell lights fast and fades slowly.
+
+**The strike.** Every note strikes the vactrol. It lights for a moment and then fades. That fade is the pluck. The strike's size is:
+
+strike = 1 − VEL × (1 − velocity)
+
+- At VEL 0 % every note strikes fully.
+- At VEL 100 % a soft note strikes softly.
+- A strike above full is not louder. It stays lit longer, like a natural accent.
+
+**The three modes**
+
+| MODE | What closes | Sound |
+|---|---|---|
+| LOWPASS | The tone only. | The note stays loud and gets darker. Rings about 1.4 × longer than COMBO. |
+| COMBO | Tone and level. | The classic West Coast pluck. Brightness goes first, loudness follows. |
+| GATE | The level only. | A clean, plucked level. Little change of tone. |
+
+**The other controls**
+
+| Control | What it does |
+|---|---|
+| GATE | How far the gate stands open with no strike. 0 % = closed between notes (a pure pluck). Higher = a drone that the strike accents. |
+| DECAY | How long the cell takes to fade. |
+| RESO | Resonance. From −6 dB (0 %) to a +22.6 dB peak (100 %). It never whistles on its own. Best in LOWPASS and COMBO. |
+| VEL | How much velocity matters (see above). |
+
+**Measured ring times (T60, COMBO, a 220 Hz note, full strike)**
+
+| DECAY | 0 % | 25 % | 50 % | 75 % | 100 % |
+|---|---|---|---|---|---|
+| COMBO | 39 ms | 98 ms | 275 ms | 770 ms | 2.16 s |
+| LOWPASS | 52 ms | – | 393 ms | – | 3.15 s |
+| GATE | 48 ms | – | 325 ms | – | 2.45 s |
+
+High notes die sooner, as on the analogue original. At DECAY 50 % in COMBO: 55 Hz rings 373 ms, 440 Hz 221 ms, 1760 Hz 137 ms.
+
+**Why it sounds like a vactrol**
+
+- The fade is not a plain exponential. Half the light is gone after a time T. But 10 % is still there after 9 T. So you hear a fast drop and a long, soft tail.
+- The cell has a memory. A long or hard strike fills it. A full memory makes the release up to 2.5 × slower.
+- Brightness falls before loudness. At DECAY 80 %, the brightness halves in 70 ms, while the level is −6 dB only after 84 ms.
+
+**The bongo pluck**
+
+1. MODE COMBO, GATE 0 %.
+2. DECAY 55–65 %, RESO 40 %, VEL 100 %.
+3. M.RATE 1:1.59, FM 20 %, and the route ENV → FM +90 for the "skin" on the attack.
+4. E.DECAY short (about 50–70 ms), so the envelope does not hide the vactrol.
+5. WOOD 70–75 %, W.TONE 45–60 %.
+
+The factory sounds BONGO LO and BONGO HI are built this way.
+
+### 6.7 The Easel-style sources
+
+**The envelope (GATE · ENVELOPE)**
+
+The envelope has three stages: ATTACK (1 ms – 2 s), SUSTAIN (a time, 0 – 4 s, at full level) and E.DECAY (5 ms – 10 s).
+
+| E.MODE | Behaviour |
+|---|---|
+| TRANSIENT | Plays attack, sustain time and decay, whatever the key does. |
+| SUSTAINED | Holds at full while the key is down, then decays. A short trig still completes the attack. |
+| CYCLE | Self-cycling: starts again when it ends. Runs only while the note is held. |
+
+**E.TRIG** says what fires the envelope: KEY (each note), PULSER (each pulse), or BOTH.
+
+**The pulser** gives short pulses. P.MODE OFF stops it. FREE runs at 0.1–40 Hz. SYNC runs at a division of the tempo. In SYNC it starts over when you press PLAY. It fires the envelope only while a note is held.
+
+**The random source** takes a new value at R.RATE. It also takes a new value on every note and every envelope firing. SMOOTH sets how much of each period it glides: 0 % = steps, 100 % = a smooth wander.
+
+**The sequential voltage source (SVS)** steps through 3, 4 or 5 stage values.
+
+- With S.CLOCK KEY it moves on with each note or trig. With S.CLOCK PULSER it moves on with each pulse.
+- Before the first note it sits on stage 1. The first note plays stage 1, the next stage 2, and so on.
+- A slide (legato) note does not step it.
+- Patch SVS → PITCH for a short melody, or SVS → SCAN for a timbre sequence.
+
+**Pressure (PRESS)** comes from aftertouch, the mod wheel (CC1) or an expression pedal. All factory sounds have a PRESS route.
+
+**KEY** gives the note as a voltage: higher notes give more, lower notes give less, with C4 (note 60) at 0. Use KEY → FOLD to make high notes brighter, or KEY → SCAN to follow the keyboard with the window.
+
+**PRESET** is one of four voltages chosen on KEYS (chapter 8). Use it to switch a sound between four states with one press.
+
+### 6.8 Why the envelope reaches the gate only through the matrix
+
+- On THE RED PANEL, a note strikes the vactrol by itself. That alone makes a pluck.
+- The envelope does **not** open the gate on its own. You patch it: **ENV → LPG**.
+- This keeps the two West Coast ideas apart: the pluck (the strike) and the shaped note (the envelope).
+- Every factory sound has ENV → LPG patched. Unplug it to hear the bare vactrol.
+- Sustained sounds (DRONE, FOLD LEAD, BRASS 259) use ENV → LPG at +70 to +100.
+- Velocity scales the ENV → LPG route the same way it scales the strike.
+- With ENV → LPG plugged and an ATTACK above 5 ms, the strike is made smaller. A slow attack then swells instead of starting with a click.
+
+## 7. The sequencer for Digitakt users
+
+> **In short**
+> - It works like a Digitakt: trigs, lock trigs, parameter locks, conditions, FILL, patterns with their own kit.
+> - 8 tracks, 64 steps, 64 patterns in banks A–D, a song of up to 64 rows.
+> - Without pads, use **F1 LOCK** to latch a step and lock it with encoders 1–4.
+> - Destructive keys ask `SURE?` and offer `UNDO`.
+
+### 7.1 Mapping table
+
+| Digitakt concept | THE RED PANEL |
+|---|---|
+| Trig (note trig) | A step that plays. **DATA** push on the cursor step, a tap, or a pad on SEQ · GRID. Blue on the grid. |
+| Lock trig (trigless lock) | **F4 TYPE** on SEQ · STEP: note trig > lock trig > off. A hollow yellow frame on the grid. Also made by locking an empty step. |
+| Parameter lock, with pads | Hold the step's pad, turn encoders 1–4. |
+| Parameter lock, without pads | **F1 LOCK** latches the cursor step. Turn encoders 1–4 (see 7.2). |
+| Lock any parameter | With a step latched, open SOUND, GATE, MATRIX · SOURCES / SVS or FX · MIXER. Their values lock the step. |
+| Clear locks | **F3 NO LOCK** on STEP, or **F5 NO LOCK** on GRID with a step latched. SURE? / UNDO. |
+| Note, velocity, length | STEP row 1: NOTE, VEL, LEN. **B** sets the note on GRID. |
+| Micro timing | STEP row 1: MICRO, −23 to +23 /24 of a step. |
+| Trig conditions | STEP row 2: COND (see 7.3). |
+| Retrig | STEP row 2: RETRIG. |
+| Slide | STEP row 2: SLIDE. |
+| Accent | STEP row 2: ACCENT (velocity + 25 %). |
+| Pattern length / scale | SEQ · PATTERN: LENGTH, SCALE. |
+| Per-track length / scale | SEQ · PATTERN **F6 TRK LEN**, then `Tn LEN`, `Tn SCL`; SHIFT = M.LEN, M.SCALE. |
+| Swing | SEQ · PATTERN: SWING 50–80 %. |
+| FILL | **F6** on PLAY or **F2** on GRID while held. SHIFT + the key latches it (`FILL ON`). |
+| Mute / solo | **F5 MUTE**; pads 9–16; SEQ · PATTERN **F3 MUTES** (SHIFT solo); FX · MIXER M / S and **F6 SOLO**. |
+| Copy / paste / clear | GRID **F3 / F4 / F5**: the track. SHIFT: the pattern. Step latched: the step. |
+| Pattern select | **DATA** on every page; a cell or pad on SEQ · PATTERN. |
+| Change at end / at once | SEQ · PATTERN **F2**: AT END or AT ONCE. |
+| Banks | SEQ · PATTERN **F1 BANK**: A–D, 16 patterns each. |
+| Kit per pattern | Yes. Each pattern keeps its own 8 sounds and routes. |
+| Live recording | **REC**, then **PLAY**. Play keys, MIDI or the DAW. |
+| Metronome | SEQ · PATTERN **F4 CLICK**. |
+| Tempo per pattern | SEQ · PATTERN **F5 BPM/PAT**. |
+| Song mode / chain | SEQ · SONG (see 7.6). |
+
+### 7.2 Parameter locks without pads (the LOCK latch)
+
+This is the VIBE Box way. It also works on the VIBE FM and in the plugin.
+
+1. Press **K6** (SEQ). The GRID tab opens.
+2. Turn **A** to the step you want. The cream bar under the step moves. The status line says, for example, `STEP 05`.
+3. Press **F1 LOCK**. The key lights. The step gets a thick yellow frame with corner blocks. The header shows `LOCK S5`.
+4. Turn **encoders 1–4**. Each writes a lock on that step (FOLD, CENTER, FM, DECAY on GRID). The value cell gets a yellow frame and an `L`. An empty step becomes a lock trig (a hollow yellow frame).
+5. To lock any other parameter, open its page: **K1** SOUND, **K2** GATE, **K3** MATRIX · SOURCES or SVS, **K5** FX · MIXER. The header still says `LOCK S5`. The four values lock the step.
+6. Turn **A** to move the latch to the next step. The **DATA** push still switches the latched step on and off. Switching it off removes its locks too.
+7. Let go with **F1** again, with **RETURN** (the first press only lets go), or with **F6 RELEASE** on GRID. The locks stay.
+
+Where the values do not lock (SEQ · STEP / PATTERN / SONG, MATRIX · ROUTER, FX · SPRING / LEVELER, KEYS), the header shows an outlined `S5 HELD`.
+
+![SOUND HARMONICS with step 5 latched: the header shows LOCK S5 and the H2 value 38 % has a yellow frame and an L.](img/manual/sound-locked-step.png)
+
+**Limits.** A track has 8 lock lanes: 8 different parameters can be locked across its steps. When all 8 are used, a new parameter cannot be locked. The yellow `LOCKS FULL` chip shows this.
+
+### 7.3 Trig conditions
+
+Set COND on SEQ · STEP, row 2. A step with a condition shows a dot on the grid.
+
+| COND | The step plays … |
+|---|---|
+| `-` | always. |
+| FILL | only while FILL is on. |
+| !FILL | only while FILL is off. |
+| PRE | if the last condition on this track was true. |
+| !PRE | if the last condition on this track was false. |
+| NEI | if the last condition on the track above (the neighbour) was true. Always false on track 1. |
+| !NEI | if the last condition on the track above was false. |
+| 1ST | only on the first pass of the pattern. |
+| !1ST | on every pass except the first. |
+| 1% … 99% | with this probability. Steps: 1 2 4 6 9 13 19 25 33 41 50 59 67 75 81 87 91 94 96 98 99 %. |
+| A:B | on pass A of every B passes, for B = 2 to 8. 1:2 = every odd pass; 2:2 = every even pass; 1:4 = the first of every four. |
+
+- PRE and NEI look at the last step that had a condition. Steps without a condition, and PRE or NEI steps themselves, do not count.
+- Conditions are checked even on a muted track. So PRE and NEI stay correct when you mute.
+- The pass count starts again on PLAY from the top, and at each pattern or song row change.
+
+### 7.4 Step settings
+
+| Setting | Range | Notes |
+|---|---|---|
+| NOTE | MIDI note 0–127 | C4 = 60. The grid status shows note names (D3, A3 …). |
+| VEL | 1–127 | SHIFT: steps of 10. |
+| LEN | ¼ step up to 63.5 steps, or INF | In quarter steps. SHIFT: whole steps. INF holds until the next trig. |
+| MICRO | −23 to +23 /24 | Early or late, in 24ths of a step. |
+| RETRIG | OFF, 1/8, 1/8T, 1/16, 1/16T, 1/32, 1/32T, 1/64, 1/64T | Repeats the strike for the note's length. All repeats have the same velocity. |
+| SLIDE | OFF / ON | Glides from the last note without a new strike. With PORTA OFF the glide takes 60 ms. A slide onto a silent voice strikes. |
+| ACCENT | OFF / ON | Velocity + 25 %. |
+
+### 7.5 Patterns, banks, tempo
+
+- 64 patterns: banks A, B, C, D with 16 each. A01 is the demo, A02 the breakdown.
+- An unused pattern takes the kit of the pattern you came from when you first select it.
+- **AT END** (default): a new pattern waits for the end of the playing one. The header shows it framed with an arrow.
+- **AT ONCE**: it changes at once and keeps the position, so you stay in time.
+- While stopped, a new pattern is selected at once.
+- Tempo order: a playing host's tempo wins; then the pattern's own tempo (if BPM/PAT is on); then the project tempo.
+- Swing delays every second step by (SWING − 50) % of two steps.
+- **STOP** pauses. **SHIFT + PLAY** continues. A second **STOP** rewinds.
+
+**Polymeter.** Press **F6 TRK LEN** on SEQ · PATTERN. Each track now has its own length (`Tn LEN`) and scale (`Tn SCL`). SHIFT shows the master length and scale (M.LEN, M.SCALE). The master length decides when the pattern ends and when a cued pattern takes over.
+
+### 7.6 Song mode
+
+The keys are listed in 5.7 · SONG. How it behaves:
+
+- A song has up to 64 rows. Each row has a pattern, REPEATS (1–64) and mutes for tracks 1–8.
+- With **F1 SONG** lit, **PLAY** starts at the cursor row (row 1 after a rewind).
+- Rows change at the end of the master length, after their repeats. END or the last row stops the song, or starts it over when LOOP is lit.
+- **GO** while playing jumps at the end of the pattern. GO switches song mode on.
+- Choosing a pattern by hand while the song plays leaves the song until the next **PLAY**.
+
+### 7.7 Live recording
+
+1. Press **REC**. The red disc shows in the header.
+2. Press **PLAY**.
+3. Play keys, pads, MIDI or DAW notes. They are recorded into the selected track.
+
+- Each note goes to the nearest step, with its micro timing. It is not quantised.
+- A new trig is one step long. A note recorded on an existing trig keeps that trig's length and condition.
+- Press **REC** again to stop recording.
+
+### 7.8 Host and DAW sync
+
+- While the DAW plays, its tempo and position lead. THE RED PANEL follows them, also inside a song.
+- DAW stop = **STOP**. **PLAY** while the DAW plays joins it at its position.
+- DAW loops are followed sample-exactly. The step on the loop start plays on time.
+
+### 7.9 What differs from a Digitakt
+
+| Topic | THE RED PANEL |
+|---|---|
+| Voices | One monophonic synth voice per track. No samples. |
+| Steps | 64 per track, shown as 4 rows of 16. |
+| Lock lanes | 8 different parameters per track. |
+| Retrig | No velocity ramp (fade) on retrigs. |
+| Conditions | PRE and NEI look at the last condition on the track. NEI means the track above. |
+| Recording | Recorded trigs are one step long. There is no note-length recording. |
+| Arp and pulser | Follow the tempo, but are not locked to the step position. |
+| Copy / paste | One clipboard each for step, track and pattern. Copying a track copies its sound too. |
+| UNDO | One level, only for the keys marked SURE?. |
+| Song | Rows with repeats, mutes, END and LOOP. No per-row tempo. |
+| Sound select | **B** loads a factory sound into the track. There is no sound library of your own. |
+
+## 8. The Easel keyboard mode (KEYS)
+
+> **In short**
+> - KEYS sets how your keys play the selected track: arpeggio, hold, legato, octave, transpose, glide.
+> - Four preset voltages give the matrix a PRESET source you change by hand.
+> - The screen has 25 touch plates.
+> - **F6 MIDI** on KEYBOARD chooses OMNI or MULTI.
+
+### 8.1 Arpeggiator (ARP tab)
+
+- **F1 ARP** switches it on (lit). Held keys then play one after the other.
+- MODE: UP, DOWN, UP-DOWN, RANDOM, PLAYED (the order you pressed them).
+- RATE: 1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32, 1/32T, 1/64.
+- OCTAVES: 1–4.
+- GATE: 5–100 % of the step (steps of 5 %; SHIFT: 1 %).
+- Defaults: UP, 1/16, 1 octave, 50 %.
+- UP-DOWN does not repeat the top and bottom notes. RANDOM never plays the same note twice in a row.
+- The arp starts the moment you press the first key. It follows the tempo but not the step grid.
+- When you let go of all keys, the last arp note finishes its gate.
+
+### 8.2 Hold and legato
+
+- **F2 HOLD**: keys stay down after you let go. The first key after all keys were up starts a new chord. HOLD off drops the held notes.
+- A sustain pedal (CC64) or a pedal switch holds notes too. It works apart from HOLD.
+- **F3 LEGATO**: overlapping notes glide without a new strike. Off by default.
+
+> With LEGATO on and a plucked sound (GATE 0 %), overlapping notes make no new strike. They can be silent. Turn LEGATO on for sustained sounds.
+
+### 8.3 Octave, transpose, portamento (KEYBOARD tab)
+
+| Value | Range | Note |
+|---|---|---|
+| OCTAVE | −4 to +4 | The same as **OCT − / +**. The `OCT ±n` chip shows it on every page. |
+| TRANSP | −12 to +12 st | Moves the device keys and touch plates. |
+| PORTA | OFF to 2 s | The selected track's glide time (the PORTA parameter). |
+| PRESET | 1–4 | Which preset voltage is active. |
+
+OCTAVE and TRANSP move the VIBE's own keys, the pads and the touch plates. They do not move MIDI or DAW notes.
+
+### 8.4 The four preset voltages (PRESETS tab)
+
+- PRESET 1–4 are four voltages, shown 0–10 V. The factory values are 0.0, 3.3, 6.7 and 10.0 V.
+- Choose the active one with **F6 PRESET** (next), pads 1–4, a tap on a preset plate, or encoder 4 on KEYBOARD.
+- The matrix source PRESET gives the active voltage (0–10 V = 0 to +1).
+- Example: PRESET → SCAN +50 on FOLD LEAD. Each preset moves the window to a new place.
+- The preset voltages are saved with each sound.
+
+### 8.5 Pressure
+
+- Pressure comes from MIDI aftertouch (channel or poly), the mod wheel (CC1) or an expression pedal.
+- Poly aftertouch is folded into one pressure value per track.
+- Patch **PRESS → FOLD**, **PRESS → FM** or **PRESS → PITCH** to play the sound with your fingers.
+
+### 8.6 The touch plates
+
+- KEYS shows 25 plates. A tap plays note 48 + the plate number (plus OCTAVE and TRANSP) on the selected track.
+- A tapped note lasts at least 300 ms, so a quick tap is heard.
+- The ARP, HOLD and LEGATO chips and the preset plates answer a tap too.
+- On the VIBE Box the plates are a way to play without a MIDI keyboard.
+
+### 8.7 MIDI mode
+
+On KEYS · KEYBOARD, **F6 MIDI** toggles OMNI (not lit, toast `MIDI OMNI: ALL CH`) and MULTI (lit, toast `MIDI MULTI: CH 1-8`). Chapter 2 explains the channels.
+
+## 9. Effects
+
+> **In short**
+> - Each track sends into one spring reverb (SEND).
+> - The whole mix then passes a levelling amplifier.
+> - Start with the defaults: SPRING 50 %, DECAY 2.0 s; PEAK RD 44, COMPRESS.
+> - The VU needle shows gain reduction in dB. Around 2–3 dB is gentle.
+
+### 9.1 The spring reverb (FX · SPRING)
+
+A tank with three springs. Each echo chirps more than the last, as in a real spring.
+
+| Control | What it does | Start here |
+|---|---|---|
+| SPRING | The return level. Square law: 50 % = a quarter of full level. 0 % adds nothing at all. | 50 % |
+| DECAY | The reverb time, 0.5–6 s. Measured within ±2 % at mid TONE. | 2.0 s |
+| TONE | −50 = dark, highs die fast. +50 = bright, with a quiet high "sizzle". | 0 |
+| DRIP | Drive into the tank. More = the wet splash of a struck spring. | 40 % |
+
+- The amount per track is SEND (SOUND · PITCH/MIX, or FX · MIXER).
+- A longer DECAY makes the reverb louder, but only by half as many dB as it would by itself.
+
+| Starting point | SPRING | DECAY | TONE | DRIP | SEND |
+|---|---|---|---|---|---|
+| A little room on drums | 35 % | 1.2 s | −10 | 30 % | 15–25 % |
+| Surf splash on a pluck | 60 % | 2.5 s | +10 | 80 % | 50 % |
+| Long dub tail | 60 % | 5 s | −25 | 50 % | 40 % on one track |
+
+### 9.2 The levelling amplifier (FX · LEVELER)
+
+An optical levelling amplifier on the whole mix, in the tradition of the LA-2A. Left and right are linked.
+
+| Control | What it does | Start here |
+|---|---|---|
+| PEAK RD | How much it levels. 0 = none. 44 puts the threshold at about −11 dBFS. | 44 |
+| GAIN | Make-up gain, 0 to +24 dB, after the levelling. | 0 dB |
+| MODE | COMPRESS (3:1, soft) or LIMIT (12:1). | COMPRESS |
+| ON | In or out (a 15 ms crossfade, no click). | ON |
+
+**F1 ON** and **F2 LIMIT** are the same switches as keys.
+
+**How it moves.** It acts in about 9–11 ms. It lets go in two parts: 50 % in 80 ms, 90 % in 3.7 s (after 1 s at 15 dB). The longer and harder it worked, the slower it lets go. After a short burst (100 ms) it recovers 90 % in 0.22 s; after 3 s, in 4.5 s.
+
+**The valve.** A soft valve curve follows the levelling. It adds a little warmth at high levels (1.9 % distortion just under full scale).
+
+### 9.3 Reading the VU meter
+
+- The cream VU face shows **gain reduction** in dB: 0, 1, 3, 5, 7, 10, 20.
+- The needle at 0 = no levelling. The needle at 3 = the mix is 3 dB quieter at its peaks.
+- The `IN CIRCUIT` panel shows the same number in dB, and a green LED when the leveller is in.
+- The L and R meters show the output level.
+- The needle moves like a VU meter (300 ms). It never flashes, in FULL or CALM.
+
+| Needle | Meaning | What to do |
+|---|---|---|
+| 0–1 dB | Barely touching. | Raise PEAK RD for more glue. |
+| 2–4 dB | Gentle levelling. Good for most mixes. | Keep it. |
+| 6–10 dB | Strong pumping. | Use it on purpose (recipe 11.8), or lower PEAK RD. |
+| above 10 dB | Squashed. | Lower PEAK RD or the track levels. |
+
+### 9.4 The mixer and the output
+
+The FX · MIXER tab is described in 5.6. MASTER is a square law: 88 % = −2.2 dB, the default. After MASTER, a soft clip catches anything above 90 % of full scale.
+
+## 10. Factory sounds, the demo and the song
+
+> **In short**
+> - 19 factory sounds. The first 8 are the default kit on tracks 1–8.
+> - **B** steps through all 19 on the selected track (it replaces the track's sound).
+> - Pattern A01 "POSSUM STRUT" is the demo. A02 "BACKBONE" is its breakdown.
+> - The factory song plays A01 ×2, A02 ×1, A01 ×2 and stops. Song mode is off at first.
+> - The sounds were voiced by measurement. Nobody has tuned them by ear yet.
+
+### 10.1 The sounds
+
+Every sound patches ENV → LPG. "Register" is where the sound was levelled and works best. Amounts are as the ROUTER shows them.
+
+| # | Name | Character | Register | Routes patched |
+|---|---|---|---|---|
+| 1 | BONGO LO | Low skin slap: FM at the drum-head ratio 1:1.59, then a soft vactrol tail. | A2–A3 | ENV→LPG +50, ENV→FM +90, ENV→FOLD +45, ENV→PITCH +4, PRESS→FOLD +40 |
+| 2 | BONGO HI | Higher, tighter bongo (ratio 1:2.14), a touch of random colour. | A3–E4 | ENV→LPG +50, ENV→FM +85, ENV→FOLD +45, ENV→PITCH +5, RANDOM→SCAN +15, PRESS→FOLD +40 |
+| 3 | WOODBLOCK | Hollow odd harmonics, a small bright body, a resonant gate. | D5–A5 | ENV→LPG +50, ENV→FM +60, ENV→PITCH +6, RANDOM→PAN +15 |
+| 4 | LOG BASS | A big hollow log. The strike folds it. | C2–A2 | ENV→LPG +50, ENV→FOLD +55, ENV→FM +55, PRESS→FOLD +40, ENV→PITCH +2 |
+| 5 | MARIMBA | A tuned bar. The mallet opens the scan window. | D4–E5 | ENV→LPG +50, ENV→SCAN +55, ENV→FM +35, ENV→FOLD +20, RANDOM→PAN +20, PRESS→FM +30 |
+| 6 | KALIMBA | A tine: a short clang (ratio 1:5.4) over a long, pure ring. | D5–C6 | ENV→LPG +50, ENV→FM +60, RANDOM→SCAN +10, PRESS→FOLD +30 |
+| 7 | FOLD LEAD | A saw-like lead into the folder. Sustained, with glide and slow vibrato. | G3–A4 | ENV→LPG +100, ENV→FOLD +35, PRESS→FOLD +50, MOD→PITCH +1, PRESET→SCAN +50 |
+| 8 | DRONE | Slow swells, a wandering random scan, slow auto-pan. LOWPASS gate. | D2–D4 | ENV→LPG +70, RANDOM→SCAN +50, MOD→WIDTH +20, MOD→PAN +40, PRESS→FOLD +50 |
+| 9 | HARM SWEEP | A narrow window walks up the harmonic series and back. | C3–C5 | ENV→LPG +100, ENV→SCAN +100, MOD→WIDTH +20, PRESS→WIDTH +60, KEY→SCAN −20 |
+| 10 | BELL 148 | An inharmonic bell (ratio 1:2.76), long vactrol. | C4–C6 | ENV→LPG +60, ENV→FM +40, PRESS→FM +40, RANDOM→PAN +25 |
+| 11 | CLAVE | A hard little stick, an octave up. | D4–D6 | ENV→LPG +50, ENV→FM +45, ENV→PITCH +3 |
+| 12 | ZAP | A pitch-drop laser with fold. | C3–C5 | ENV→LPG +50, ENV→PITCH +100, ENV→FOLD +50, PRESS→M.RATE +50 |
+| 13 | BRASS 259 | A slow envelope opens the folder after the note. | C3–C5 | ENV→LPG +100, ENV→FOLD +50, PRESS→FOLD +40, MOD→PITCH +1 |
+| 14 | SUB PLUCK | Nearly a sine, an octave down. The loudest by RMS. | C2–C4 | ENV→LPG +50, ENV→FOLD +30, PRESS→FOLD +50 |
+| 15 | KRELL BLIP | The envelope cycles; each cycle draws a new random pitch, scan and pan. Hold the key. | C3–C5 | ENV→LPG +50, RANDOM→PITCH +40, RANDOM→PAN +60, RANDOM→SCAN +50, ENV→FOLD +25 |
+| 16 | UNCERTAIN | The pulser (SYNC) fires the envelope; random moves the rest. Hold the key. | C3–C5 | ENV→LPG +50, RANDOM→SCAN +80, RANDOM→FOLD +40, RANDOM→M.RATE +30, RANDOM→PAN +50 |
+| 17 | TABLA | The pitch rises as the head relaxes. Pressure bends it. | C3–C5 | ENV→LPG +50, ENV→PITCH −5, PRESS→PITCH +12, ENV→FM +45 |
+| 18 | STEP HARM | The SVS steps the scan window: each note a new harmonic. | C3–C5 | ENV→LPG +50, SVS→SCAN +100, PRESET→FOLD +40, RANDOM→PAN +20 |
+| 19 | POSSUM | A low, folded growl with AM. | C2–C4 | ENV→LPG +100, ENV→FOLD +30, PRESS→FOLD +40, ENV→PITCH −4, RANDOM→M.RATE +20 |
+
+Routes that are not patched still carry an amount (+40, PITCH +8). Plug one and you hear it at once.
+
+### 10.2 The demo: A01 "POSSUM STRUT"
+
+32 steps (two bars), 108 BPM, swing 54 %, in D dorian. All eight tracks play. FILL adds a bongo roll and pickups.
+
+| Track | Sound | Pan | What it plays |
+|---|---|---|---|
+| 1 | BONGO LO | L 32 | A tresillo on D3 and A2; late ghost notes; a C3 in bar 2; an A2 pickup on FILL. |
+| 2 | BONGO HI | R 32 | The off-beats. Accents ring on a slower vactrol (DECAY locks). A 1/32 retrig roll on step 32 on FILL. |
+| 3 | WOODBLOCK | R 52 | A 2-3 son clave on D5, with a high A5 ghost now and then (25 %, 2:2). |
+| 4 | LOG BASS | C | D2 – A2 – F2, a slide into G2, a 75 % low C2; bar 2 walks down with slides. |
+| 5 | MARIMBA | L 40 | A pentatonic figure. SCAN CENTER locks open the window through each bar. Two notes ring long (DECAY locks). |
+| 6 | KALIMBA | R 44 | Sparse high answers, many with conditions. One folded note (a FOLD lock). |
+| 7 | FOLD LEAD | C | Only on every second pass (2:2): a gliding D4 – F4 – A4 phrase. FOLD locks open and close it. |
+| 8 | DRONE | C | One D3 held all through (length INF). A trigless lock on step 17 moves its window in bar 2. |
+
+The demo has 85 trigs, one lock trig, 37 parameter locks, 27 conditional trigs and 26 micro-timed trigs. Explore it on SEQ · GRID and SEQ · STEP.
+
+### 10.3 A02 "BACKBONE" and the song
+
+A02 is the breakdown: same tempo, key and kit, half the notes.
+
+| Track | What it plays in A02 |
+|---|---|
+| 1 BONGO LO | Only the downbeats of the tresillo, one late ghost (1:2). |
+| 2 BONGO HI | Four ringing accents (long DECAY locks), a rare ghost. |
+| 3 WOODBLOCK | Only the 3-side of the clave. |
+| 4 LOG BASS | Long notes, slides up and down, a low C. |
+| 5 MARIMBA | A slow arpeggio. The window closes through each bar. A darker W.TONE in bar 2. |
+| 6 KALIMBA | Two high notes, the second rings long. |
+| 7 FOLD LEAD | Silent. |
+| 8 DRONE | The same D. Its folder opens in bar 2 (a trigless FOLD lock). |
+
+**The factory song** (SEQ · SONG):
+
+| Row | Pattern | Repeats | Mutes | Notes |
+|---|---|---|---|---|
+| 01 | A01 | ×2 | none | The lead speaks on the second pass. |
+| 02 | A02 | ×1 | tracks 3 and 6 | Bongos, bass, marimba and drone only. |
+| 03 | A01 | ×2 | none | END: the song stops after this row. |
+
+LOOP is off. Song mode is off, so **PLAY** loops A01 until you press **F1 SONG**.
+
+## 11. Recipes
+
+> **In short**
+> - Eight short patches. Each starts from a factory sound.
+> - Numbers are starting points. Change them by ear.
+
+**11.1 Bongo kit**
+1. Track 1: BONGO LO. Track 2: BONGO HI. Track 3: CLAVE (turn **B** on track 3 to sound 11).
+2. On GRID, put BONGO LO on steps 1, 4, 7, 11; BONGO HI on 3, 6, 8, 12, 15.
+3. Give some BONGO HI steps a DECAY lock of 75 %: those notes ring.
+4. Give ghost notes VEL 60 and MICRO +3: they sit back and sound darker.
+
+**11.2 Log bass**
+1. Track 4: LOG BASS. Play C2–A2.
+2. GATE: DECAY 66 %, RESO 30 %. TIMBRE: WOOD 85 %, W.TONE 5 %.
+3. For more knock: ROUTER ENV → FOLD +70.
+4. In the sequencer, set SLIDE on a few steps for walking glides.
+
+**11.3 Krell-style self-playing patch**
+1. Load KRELL BLIP (sound 15). It has E.MODE CYCLE.
+2. On KEYS press **F2 HOLD**. Play one key. The voice now plays by itself, with a random pitch, scan and pan on each cycle.
+3. Lengthen E.DECAY to slow it down. Raise SEND to 60 % for space.
+4. Patch RANDOM → M.RATE +30 for changing colours. Press **F2 HOLD** again to stop.
+
+**11.4 Harmonic scan drone**
+1. Load DRONE or HARM SWEEP.
+2. SCAN: S.MIX 100 %, WIDTH 10 %, TILT +20.
+3. Patch MOD → SCAN +40 with M.RANGE LOW and M.RATE about 0.1 Hz. The window walks slowly up and down.
+4. Hold a note with **F2 HOLD**, or set a step's LEN to INF.
+
+**11.5 Wood block with FILL rolls**
+1. Track 3: WOODBLOCK. Put trigs on steps 5, 9, 13.
+2. On step 16 add a trig with COND FILL, RETRIG 1/32, LEN 1 step.
+3. On step 15 add a trig with COND FILL, RETRIG 1/16.
+4. Hold **F6 FILL** on PLAY: the roll plays. Let go: the plain pattern plays.
+
+**11.6 A polymetric pattern**
+1. On SEQ · PATTERN press **F6 TRK LEN**.
+2. Track 1: `T1 LEN` 16. Track 2: 12. Track 3: 10. Track 5: 7.
+3. Keep M.LEN 16 (SHIFT on encoder 1).
+4. The tracks drift against each other and meet again after many bars.
+
+**11.7 Random-voltage melodies with the SVS**
+1. Load STEP HARM, or any pluck. On ROUTER patch SVS → PITCH +50 (then stage 100 % = +12 st).
+2. On SVS set the stages for a D minor shape: 0 %, 25 % (3 st), 42 % (5 st), 58 % (7 st), 83 % (10 st).
+3. Set STAGES 5 and CLOCK EACH KEY / TRIG. Each trig plays the next stage.
+4. Patch RANDOM → SCAN +40 for colour. For a melody that changes, lock SVS stages on some steps (with LOCK latched, open MATRIX · SVS).
+5. The SVS is not quantised. Small changes give notes between the semitones.
+
+**11.8 A compressor-pumped spring**
+1. Give track 4 (LOG BASS) SEND 0 %. Give tracks 5 and 6 SEND 70 %.
+2. SPRING: SPRING 70 %, DECAY 4 s, DRIP 60 %.
+3. LEVELER: MODE LIMIT, PEAK RD 80, GAIN +6 dB.
+4. Each bass note ducks the whole mix. The spring tail swells back between the notes. Watch the needle swing 6–10 dB.
+
+## 12. In a DAW
+
+> **In short**
+> - 139 parameters can be automated: 12 per track, the mixer, the effects and the tempo.
+> - The DAW's tempo, transport and loops lead.
+> - The project is saved inside the DAW project.
+
+### 12.1 Automation parameters
+
+| Group | DAW names (track 1 shown) | Count |
+|---|---|---|
+| Per track (×8) | T1 Scan Center, T1 Scan Width, T1 Scan Tilt, T1 Fold, T1 Wood, T1 Mod Rate, T1 FM, T1 Gate Level, T1 Gate Decay, T1 Gate Reso, T1 Env Decay, T1 Spring Send | 96 |
+| Mixer (×8) | T1 Level, T1 Pan, T1 Mute, T1 Solo | 32 |
+| Selected track | Track (1–8) | 1 |
+| Effects | Spring Mix, Spring Decay, Spring Tone, Spring Drip, Peak Reduction, Gain, Mode, Leveller, Master | 9 |
+| Tempo | Tempo (30–300 BPM) | 1 |
+
+- The parameter ids are permanent: `t1_scan_center` … `t8_send`, `mix_1_level` … `mix_8_solo`, `mix_select`, `fx_spring_mix` … `fx_master`, `tempo`.
+- Turning a knob on the panel moves the DAW's parameter too.
+- The plugin's Editor view has tabs T1–T8 and MASTER (cards SPRING, LEVELLER, OUTPUT).
+
+> **Known limit.** Track parameters act on the kit of the pattern that is open. When the pattern or song row changes, automation writes into the new pattern's sound, and that is saved. Automate effects and mixer freely. For track sounds, use parameter locks or one pattern.
+
+### 12.2 Mixer mapping
+
+The plugin reports a mixer with eight channels. A mixer controller or the DAW's control surface sees: level, pan, mute and solo of each track, and the selected track. Recording is not per track, so no "arm" button is reported.
+
+### 12.3 MIDI channels
+
+- **MIDI OMNI**: put one MIDI track on any channel. It plays the selected track.
+- **MIDI MULTI**: use eight DAW MIDI tracks on channels 1–8 for tracks 1–8.
+- DAW notes play as written. OCTAVE and TRANSP do not move them.
+- With **REC** armed and the sequencer playing, DAW notes are recorded too.
+
+### 12.4 Transport and loops
+
+- DAW play starts the sequencer at the DAW's position. DAW stop stops it.
+- The DAW's tempo wins while it plays. The `Tempo` parameter sets the project tempo when it does not.
+- DAW loops are followed exactly, also inside a song.
+- **PLAY** on the panel while the DAW plays joins the DAW's position.
+
+## 13. Troubleshooting, limits, glossary, credits
+
+> **In short**
+> - Most "no sound" cases are a mute, a closed gate or a source that needs a held note.
+> - The known limits are listed honestly. Some are design choices, some are not done yet.
+
+### 13.1 Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| No sound from the keys. | The track is muted (X on its tab), or its LEVEL is OFF. | Press **F5 MUTE** or pad 9–16. Check LEVEL on FX · MIXER. |
+| Turning CENTER changes nothing. | S.MIX is 0 %: the window is not used. | Raise S.MIX on SOUND · SCAN. |
+| Overlapping notes are silent. | LEGATO is on with a plucked sound. | Press **F3 LEGATO** on KEYS to turn it off. |
+| CYCLE or the pulser does nothing. | They run only while a note is held. | Hold the key, press **F2 HOLD**, or set the step's LEN to INF. |
+| A sustained sound ends at once. | ENV → LPG is unplugged; only the strike opens the gate. | Plug ENV → LPG on the ROUTER, or raise GATE. |
+| My sound edits are gone. | **B** was turned: it loads a factory sound. | Copy a track before experimenting (GRID **F3 COPY**); paste back with **F4**. |
+| Encoders do not lock the step. | The page shows `Sn HELD`: its values cannot lock. | Go to GRID, SOUND, GATE, MATRIX · SOURCES / SVS or FX · MIXER. |
+| A lock is not written. | All 8 lock lanes of the track are used (`LOCKS FULL`). | Clear locks you do not need (**NO LOCK**). |
+| The pattern does not change. | AT END: it waits for the pattern's end. | Wait, or set **F2 AT ONCE** on SEQ · PATTERN. |
+| PLAY loops one pattern, not the song. | Song mode is off. | Press **F1 SONG** on SEQ · SONG. |
+| The tempo knob does nothing. | The DAW plays and leads the tempo; or BPM/PAT is on. | Change it in the DAW, or on SEQ · PATTERN. |
+| A MIDI channel plays the wrong track. | MULTI is on: channels 1–8 = tracks 1–8. | Choose OMNI on KEYS · KEYBOARD **F6**. |
+| The mix pumps hard. | PEAK RD is high or MODE is LIMIT. | Lower PEAK RD; use COMPRESS. |
+
+### 13.2 Known limitations
+
+| Area | Limit |
+|---|---|
+| Listening | Sounds, effects and the demo were tuned by measurement. Nobody has tuned them by ear yet. |
+| B (sound) | Loads a factory sound and replaces your edits, without SURE? or UNDO. There is no user sound library. |
+| DAW | Track parameter automation writes into the open pattern's kit (see 12.1). |
+| Arp and pulser | Tempo-locked but not phase-locked to the sequencer's steps. |
+| Retrig | No velocity ramp. |
+| Recording | Recorded trigs are one step long. A just-recorded note with negative micro timing can sound twice once. |
+| STOP | A note due in the last 0–31 samples before STOP can sound very briefly. |
+| Pitch bend | Fixed at ±2 semitones. |
+| Pressure | Poly aftertouch is folded into one value per track. |
+| Mixer | No per-track record arm. |
+| Leveller | No high-frequency sidechain switch. LIMIT is a ratio change, not a circuit model. |
+| Spring | At 48 kHz the chirp is about 10 % shorter. Small aliases around 3.7 kHz at −42 dB. |
+| LPG | One vactrol model, not two mismatched cells. GATE mode with high RESO rings above 10 kHz. |
+| Folder | Folding makes the tone louder; brightness rises only roughly evenly. |
+| Song | Pads 9–16 select rows, but only 5 rows are shown (use pads 9–13). |
+| Safety net | After four broken audio blocks in a row the effects are reset; that block can take long. |
+
+### 13.3 Glossary
+
+| Term | Meaning |
+|---|---|
+| Track | One of eight voices, each with its own sound and steps. |
+| Sound | The 48 parameters, the routes and the preset voltages of one track. |
+| Kit | The eight sounds of a pattern. |
+| Pattern | Up to 64 steps for 8 tracks, with its kit, length, scale, swing and tempo. |
+| Bank | A group of 16 patterns: A, B, C or D. |
+| Step | One place in a track's sequence. |
+| Trig | A step that plays a note. |
+| Lock trig | A step that plays no note but changes locked parameters. |
+| Lock | A parameter value stored on one step. |
+| Latch | To hold a state without holding a key: the SHIFT latch, the LOCK latch. |
+| Condition | A rule that decides whether a trig plays. |
+| Cue | A pattern waiting to take over. |
+| Strike | The flash of light a note gives the vactrol. |
+| Vactrol | A lamp and a light-dependent resistor. It makes the gate's slow, soft fade. |
+| LPG | The low pass gate: a filter and a level control in one. |
+| Route | A connection from a source to a destination in the matrix, with an amount. |
+| Source | A modulation signal: ENV, MOD, RANDOM, PULSER, PRESS, KEY, SVS, PRESET. |
+| Destination | What a route changes: PITCH, SCAN, WIDTH, FOLD, FM, LPG, M.RATE, PAN. |
+| Amount | How strong a route is, −100 to +100. |
+| SVS | The sequential voltage source: 3–5 stages that step on each note or pulse. |
+| Toast | A short message in the legend strip (2.2 s). |
+| Chip | A lasting small label at the right end of the legend strip. |
+| Badge | A label in the header: `LOCK Sn` or `Sn HELD`. |
+| FOCUS | The mode where **DATA** walks over every control. |
+
+### 13.4 Credits and inspirations
+
+THE RED PANEL is an original design, written for the VIBE Box Challenge, December 2026. It is built with the VIBE FM SDK. It names these as inspirations only. No code, schematics or artwork were copied. None of these companies is affiliated with it or endorses it.
+
+- Don Buchla's instruments: the Music Easel, the complex oscillator and its wavefolder, the low pass gate, the source of uncertainty, the sequential voltage source, and the red panels that gave it its name.
+- Verbos Electronics (the harmonic oscillator idea) and Make Noise.
+- The Teletronix LA-2A (optical levelling) and spring reverb tanks.
+- Elektron's Digitakt (how a step sequencer with locks, conditions and a kit per pattern feels).
+- OberVave 3 in the SDK, read for how a firmware talks to a DAW.
+
+"VIBE FM" is a trademark of its owner. THE RED PANEL is a firmware built with the VIBE FM SDK.
+
+### 13.5 Licence
+
+- The firmware is free software under the **GPL-3.0-or-later** licence.
+- The VIBE FM SDK is Apache-2.0. It belongs to its authors and is not part of this project.
+- This manual is part of the project and shares its licence.

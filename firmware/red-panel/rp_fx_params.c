@@ -4,6 +4,10 @@
  *
  * The mappings printed here are the ones rp_spring.c and rp_comp.c use: keep the three files in step.
  * MASTER is applied in main.c with a square law (gain = knob * knob); it reads in dB of that law here.
+ * The leveller's PEAK RD default (0.44) is voiced on the factory demo (notes/sound-qa.md): ~2.5 dB of gain reduction on
+ * average. Its make-up is in MASTER (0.80 -> 0.88, +1.66 dB), not in GAIN: GAIN's default is unity (tests/native/test_comp.c
+ * pins it), and MASTER sits right after the leveller. Result: the loudness of the old setting (mix ~-18.5 dBFS RMS),
+ * peaks under -1 dBFS before the soft clip.
  */
 #include "rp.h"
 
@@ -16,11 +20,11 @@ const rp_param_desc RP_FX_PARAM[RP_FX_COUNT] = {
   [RP_FX_SPRING_DECAY] = { "spring_decay", "Spring Decay",    "DECAY",   0.55f, 0, 0, 0, 1, 0 },   /* ~2.0 s */
   [RP_FX_SPRING_TONE]  = { "spring_tone",  "Spring Tone",     "TONE",    0.50f, 0, 1, 0, 1, 0 },
   [RP_FX_SPRING_DRIP]  = { "spring_drip",  "Spring Drip",     "DRIP",    0.40f, 0, 0, 0, 1, 0 },
-  [RP_FX_COMP_PEAK]    = { "comp_peak",    "Peak Reduction",  "PEAK RD", 0.35f, 0, 0, 0, 1, 0 },
+  [RP_FX_COMP_PEAK]    = { "comp_peak",    "Peak Reduction",  "PEAK RD", 0.44f, 0, 0, 0, 1, 0 },   /* demo: ~2.5 dB */
   [RP_FX_COMP_GAIN]    = { "comp_gain",    "Gain",            "GAIN",    0.00f, 0, 0, 0, 1, 0 },   /* unity */
   [RP_FX_COMP_MODE]    = { "comp_mode",    "Mode",            "MODE",    0.00f, 2, 0, 0, 1, CH_MODE },
   [RP_FX_COMP_ON]      = { "comp_on",      "Leveller",        "ON",      1.00f, 2, 0, 0, 1, CH_ON },
-  [RP_FX_MASTER]       = { "master",       "Master",          "MASTER",  0.80f, 0, 0, 0, 1, 0 },
+  [RP_FX_MASTER]       = { "master",       "Master",          "MASTER",  0.88f, 0, 0, 0, 1, 0 },   /* -1.1 dB */
 };
 
 /* ---- small text helpers (no libc): everything stays within 11 characters + the zero ---------------------------- */

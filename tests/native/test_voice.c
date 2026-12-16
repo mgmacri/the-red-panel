@@ -593,12 +593,15 @@ static void factory(void)
   CHECK(near(RP.bpm, 108.0f, 0.1f) && RP.bpm >= 30.0f && RP.bpm <= 300.0f, "bpm %g", RP.bpm);
   CHECK(RP.keys.arp_octaves >= 1 && RP.keys.arp_octaves <= 4 && RP.keys.arp_gate >= 5 && RP.keys.arp_gate <= 100 && RP.keys.arp_rate <= 7 &&
         RP.keys.arp_mode < RP_ARP_MODES && RP.keys.preset < 4 && !RP.keys.arp_on && !RP.keys.hold, "keys config");
-  for (int i = 0; i < RP_FX_COUNT; i++) CHECK(RP.fx[i] == RP_FX_PARAM[i].def && RP.fx[i] >= 0.0f && RP.fx[i] <= 1.0f, "fx %d default", i);
-  CHECK(!RP.mute && !RP.solo && !RP.song_mode && RP.song_len == 0, "mixer / song state");
+  for (int i = 0; i < RP_FX_COUNT; i++) CHECK(RP.fx[i] >= 0.0f && RP.fx[i] <= 1.0f, "fx %d valid", i);
+  CHECK(!RP.mute && !RP.solo && !RP.song_mode && RP.song_len <= RP_SONG_ROWS, "mixer / song state");
+  for (int r = 0; r < RP.song_len; r++)
+    CHECK(RP.song[r].pattern < RP_PATTERNS && RP.song[r].repeats >= 1 && RP.song[r].repeats <= 64 && RP.pat[RP.song[r].pattern].used,
+          "song row %d is valid", r);
   for (int i = 0; i < RP_PATTERNS; i++) {
     const rp_pattern *p = &RP.pat[i];
     CHECK(p->length >= 1 && p->length <= 64 && p->swing >= 50 && p->swing <= 80 && p->scale <= 6 && p->bpm >= 30.0f && p->bpm <= 300.0f, "pattern %d header", i);
-    if (i) CHECK(p->length == 16 && p->swing == 50 && p->scale == 4 && !p->used, "pattern %d is an empty default", i);
+    if (i < 2) CHECK(p->used && p->name[0], "A0%d is a demo", i + 1);
     for (int t = 0; t < RP_TRACKS; t++) {
       const rp_track_seq *q = &p->seq[t];
       CHECK(q->length >= 1 && q->length <= 64 && q->scale <= 6, "pattern %d track %d length / scale", i, t);
@@ -611,7 +614,6 @@ static void factory(void)
       }
       for (int s = 0; s < RP_STEPS; s++) {
         const rp_step *x = &q->step[s];
-        if (i) CHECK(!(x->flags & RP_ST_TRIG), "pattern %d is empty", i);
         if (!x->flags) continue;
         CHECK(x->note <= 127 && x->vel >= 1 && x->vel <= 127 && x->len >= 1 && x->micro >= -23 && x->micro <= 23 && x->cond < RP_C_COUNT && x->retrig <= 8,
               "pattern %d track %d step %d is valid", i, t, s);

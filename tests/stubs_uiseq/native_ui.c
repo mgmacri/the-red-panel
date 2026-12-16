@@ -19,7 +19,7 @@ void rpui_set_tab(int tab) { UI.tab[UI.page] = tab; }
 void rpui_set_track(int t) { UI.track = t < 0 ? 0 : t >= RP_TRACKS ? RP_TRACKS - 1 : t; }
 void rpui_toast(const char *t) { strncpy(NAT.toast, t, sizeof NAT.toast - 1); if (strlen(t) > 26) bad("toast too long", t); }
 int  rpui_blink(void) { return (int)(UI.frame & 1u); }
-void rpui_fill(int on) { NAT.fill = on; }
+void rpui_fill(int on) { NAT.fill = on; }  /* (the latch: see rpui_fill_latch below) */
 float rpui_param_get(int param, int *locked)
 {
   float v = UI.held_step >= 0 ? rp_edit_lock_get(UI.track, UI.held_step, param) : -1.0f;
@@ -43,8 +43,66 @@ float rpui_calm(rpui_level *s, float l) { (void)s; return l >= 0.0f ? (l > 1.0f 
 float rpui_lamp(rpui_level *s, float l, float on) { float y = rpui_calm(s, l); return rpui_motion_calm() ? (y > 0.1f ? on : 0.0f) : y; }
 float rpui_glow(int t) { static rpui_level lv[RP_TRACKS]; NAT.glow_calls++; return rpui_lamp(&lv[t & 7], ST.glow[t & 7], 0.7f); }
 
+/* the legend, FOCUS items, confirm / undo (R03, R05, R06): rp_ui.c's semantics, the snapshot a plain copy */
+static int conf_seen;
+static struct { int kind, pat, track; rp_pattern p; rp_song_row song[RP_SONG_ROWS]; uint8_t song_len; } undo;
+static void leg_put(int i, const char *s)
+{
+  if (s && strlen(s) > 12) bad("legend meaning > 12", s);
+  strncpy(NAT.legend[i], s ? s : "", sizeof NAT.legend[0] - 1); NAT.legend[i][sizeof NAT.legend[0] - 1] = 0;
+}
+void rpui_legend(const char *a, const char *b, const char *data, const char *push) { leg_put(0, a); leg_put(1, b); leg_put(2, data); leg_put(3, push); NAT.legend_calls++; }
+void rpui_focus_item(int item, int x, int y, int w, int h)
+{
+  if (item < 0 || item >= 1000 || w <= 0 || h <= 0 || x < 0 || x + w > 480 || y < RPL_BODY_Y || y + h > RPL_LEG_Y + 1) { printf("FAIL focus item %d at %d %d %d %d\n", item, x, y, w, h); NAT.violations++; }
+  NAT.focus_items++;
+}
+void nat_frame(void) { memset(NAT.legend, 0, sizeof NAT.legend); NAT.legend_calls = 0; NAT.focus_items = 0; }
+void nat_action(void) { if (!conf_seen) { NAT.conf_act = 0; NAT.undo_act = 0; } conf_seen = 0; }
+int rpui_armed(int act) { return act && NAT.conf_act == act && (int)(NAT.conf_until - NAT.ms) > 0; }
+int rpui_confirm(int act, const char *q)
+{
+  conf_seen = 1;
+  if (rpui_armed(act)) { NAT.conf_act = 0; return 1; }
+  NAT.conf_act = act; NAT.conf_until = NAT.ms + 3000; NAT.undo_act = 0;
+  rpui_toast(q);
+  return 0;
+}
+static int act_key(int a) { return a == RPUI_ACT_PAT_CLEAR ? RPUI_ACT_TRACK_CLEAR : a == RPUI_ACT_PAT_PASTE ? RPUI_ACT_TRACK_PASTE : a == RPUI_ACT_ROUTES_CLEAR ? RPUI_ACT_ROUTE_CLEAR : a; }
+static int undo_for(int act) { return act && NAT.undo_act && act_key(NAT.undo_act) == act_key(act); }
+const char *rpui_cap(int act, const char *cap) { return rpui_armed(act) ? "SURE?" : (undo_for(act) ? "UNDO" : cap); }
+void rpui_undo_save(int act, int kind, int track)
+{
+  conf_seen = 1;
+  undo.kind = kind; undo.track = track & 7; undo.pat = ST.pattern < 0 || ST.pattern >= RP_PATTERNS ? 0 : ST.pattern;
+  if (kind == RPUI_UNDO_SONG) { memcpy(undo.song, RP.song, sizeof undo.song); undo.song_len = RP.song_len; }
+  else undo.p = RP.pat[undo.pat];
+  NAT.undo_act = act;
+}
+int rpui_undo_take(int act)
+{
+  conf_seen = 1;
+  if (!undo_for(act)) return 0;
+  NAT.undo_act = 0; NAT.conf_act = 0;
+  rp_pattern *p = &RP.pat[undo.pat];
+  if (undo.kind == RPUI_UNDO_SONG) { memcpy(RP.song, undo.song, sizeof RP.song); RP.song_len = undo.song_len; }
+  else if (undo.kind == RPUI_UNDO_ROUTES) {
+    memcpy(p->sound[undo.track].mtx_amt, undo.p.sound[undo.track].mtx_amt, sizeof p->sound[0].mtx_amt);
+    memcpy(p->sound[undo.track].mtx_on, undo.p.sound[undo.track].mtx_on, sizeof p->sound[0].mtx_on);
+  } else if (undo.kind == RPUI_UNDO_TRACK) { p->seq[undo.track] = undo.p.seq[undo.track]; p->sound[undo.track] = undo.p.sound[undo.track]; }
+  else *p = undo.p;
+  rpui_toast("UNDONE: AS BEFORE");
+  return 1;
+}
+void rpui_shift_latch(int on) { UI.shift_latched = on < 0 ? !UI.shift_latched : on ? 1 : 0; UI.shift = UI.shift_latched; }
+static int fill_latched;
+void rpui_fill_latch(void) { fill_latched = !fill_latched; NAT.fill = fill_latched; rpui_toast(fill_latched ? "FILL STAYS ON" : "FILL OFF"); }
+int  rpui_fill_latched(void) { return fill_latched; }
+void rpui_trig(int down) { NAT.trig = down; }
+void rpui_mute_toggle(int t) { RP.mute ^= (uint8_t)(1u << (t & 7)); NAT.mutes_toggled++; }
+
 /* ---- widgets ---- */
-void rpw_panel(int x, int y, int w, int h, const char *title) { if (x < 0 || y < RPL_BODY_Y || x + w > 480 || y + h > RPL_VAL_Y) bad("panel outside the body", title); }
+void rpw_panel(int x, int y, int w, int h, const char *title) { if (x < 0 || y < RPL_BODY_Y || x + w > 480 || y + h > RPL_LEG_Y) bad("panel outside the body", title); }
 void rpw_tabs_hit_test(int x, int y, int *tab) { (void)x; (void)y; *tab = -1; }
 void rpw_value(int col, const char *label, const char *text, float v01, int bipolar, uint32_t color, int locked)
 {
@@ -71,7 +129,7 @@ void rpw_meter(int x, int y, int w, int h, float v, uint32_t c) { (void)x; (void
 void rpw_possum(int x, int y, int h, float mood) { (void)x; (void)y; (void)h; (void)mood; }
 
 /* ---- the SDK: drawing into nothing, lights into NAT ---- */
-static void box(int x, int y, int w, int h) { if (w < 0 || h < 0 || x < -2 || y < RPL_BODY_Y - 2 || x + w > 482 || y + h > RPL_VAL_Y + 1) { NAT.violations++; printf("FAIL draw outside the body: %d %d %d %d\n", x, y, w, h); } }
+static void box(int x, int y, int w, int h) { if (w < 0 || h < 0 || x < -2 || y < RPL_BODY_Y - 2 || x + w > 482 || y + h > RPL_LEG_Y + 1) { NAT.violations++; printf("FAIL draw outside the body: %d %d %d %d\n", x, y, w, h); } }
 void vg_rect(int x, int y, int w, int h, uint32_t c) { (void)c; box(x, y, w, h); }
 void vg_rect_a(int x, int y, int w, int h, uint32_t c, float a) { (void)c; (void)a; box(x, y, w, h); }
 void vg_round(int x, int y, int w, int h, int r, uint32_t c) { (void)r; (void)c; box(x, y, w, h); }
@@ -85,7 +143,7 @@ int  vg_text(const char *s, int x, int y, int font, uint32_t c, int align)
 {
   (void)c;
   int w = vg_text_width(s, font), x0 = align == VG_CENTER ? x - w / 2 : align == VG_RIGHT ? x - w : x;
-  if (x0 < 0 || x0 + w > 480 || y < RPL_BODY_Y - 1 || y + 14 > RPL_VAL_Y) { NAT.violations++; printf("FAIL text outside the body: \"%s\" at %d,%d\n", s, x, y); }
+  if (x0 < 0 || x0 + w > 480 || y < RPL_BODY_Y - 1 || y + 14 > RPL_LEG_Y) { NAT.violations++; printf("FAIL text outside the body: \"%s\" at %d,%d\n", s, x, y); }
   NAT.texts++;
   return w;
 }

@@ -35,6 +35,15 @@ static int      mute_mode;         /* PATTERN: the pads are mutes */
 static int      song_cur, song_top;
 static float    acc[8];            /* encoder detent accumulators: 0-3 = encoders 1-4, 4 = A, 5 = B, 6 = DATA */
 
+/* FOCUS items of this page (rpui_focus_item, R03): what DATA walks besides the tabs, values and soft keys */
+enum { F_STEP = 0,       /* + step 0..63: GRID's shown page / STEP's strip */
+       F_ROW = 100,      /* + 0..3: GRID's row numbers (which 16 steps) */
+       F_TRACK = 120,    /* + track: GRID's overview rows */
+       F_PAT = 200,      /* + 0..15: PATTERN's cells */
+       F_MUTE = 230,     /* + track: PATTERN's mute dots */
+       F_SONG = 260,     /* + visible row: SONG's rows */
+       F_SDOT = 280 };   /* + track: the selected song row's dots */
+
 /* the four sound parameters GRID offers for locking straight from the grid (all others: any other page, step latched) */
 static const uint8_t GRID_PARAM[4] = { RP_FOLD, RP_SCAN_CENTER, RP_FM, RP_LPG_DECAY };
 
@@ -147,6 +156,8 @@ static void seq_enter(void)
  * drawing
  * ==============================================================================================================*/
 
+#define STEP_RIM 0x7D6158        /* vg_mix(RPC_DIM, RPC_BG, 0.3): 3.46 : 1 on the ground (an empty cell alone is 1.09) */
+
 /* one step as a glyph. The states differ in shape:
    off = recessed cell · note trig = solid block · lock trig = hollow frame · + locks = corner flag ·
    conditional = centre hole · accent = full height with a cap · slide = a tail to the next step */
@@ -157,6 +168,7 @@ static void draw_step(int x, int y, int w, int h, int t, int s, int in_len)
   uint32_t col = in_len ? RPC_TRACK[t] : vg_mix(RPC_TRACK[t], RPC_BG, 0.65f);
   int big = h >= 16;
   vg_round(x, y, w, h, big ? 2 : 1, in_len ? ((s & 3) == 0 ? 0x4A1D19 : RPC_CELL) : 0x200B0A);
+  if (big && in_len) vg_frame(x, y, w, h, 1, STEP_RIM);   /* R12: a step inside the length has a rim of >= 3 : 1 */
   if (st->flags & RP_ST_TRIG) {
     int top = (big && !(st->flags & RP_ST_ACCENT)) ? 5 : 1;
     vg_round(x + 1, y + top, w - 2, h - top - 1, big ? 2 : 1, col);
@@ -210,8 +222,12 @@ static void draw_status_line(void)
   const rp_pattern *p = rp_pat();
   char *d = cati(cat(b, "LEN "), track_len(UI.track));
   d = cat(cat(d, "  "), SCALE_NAME[clampi(p->per_track ? p->seq[UI.track].scale : p->scale, 0, 6)]);
-  if (follow) d = cat(d, "  FOLLOW");
-  vg_text(b, 470, 183, VG_SMALL, RPC_DIM, VG_RIGHT);
+  (void)d;
+  {                                              /* FOLLOW lasts: a cream chip, not a dim word (R17) */
+    int xr = 470;
+    if (follow) { vg_round(408, 182, 62, 16, 3, RPC_CREAM); vg_text("FOLLOW", 439, 183, VG_BOLD, RPC_BLACK, VG_CENTER); xr = 402; }
+    vg_text(b, xr, 183, VG_SMALL, RPC_DIM, VG_RIGHT);
+  }
 }
 
 static void draw_grid(void)
@@ -224,12 +240,14 @@ static void draw_grid(void)
       vg_frame(GX(0) - 4, y - 5, GX(15) + GW + 8 - GX(0), GH + 9, 1, RPC_CREAM);
       vg_round(8, y + 2, 17, 16, 3, RPC_CREAM);
     }
-    uint32_t ink = act ? RPC_BLACK : (r * 16 < len ? RPC_CREAM : vg_mix(RPC_DIM, RPC_BG, 0.45f));
+    uint32_t ink = act ? RPC_BLACK : (r * 16 < len ? RPC_CREAM : RPC_DIM);   /* (R11: DIM = 6 : 1, was 2.5) */
     vg_text(vg_itoa(r * 16 + 1, b), 16, y + 3, VG_SMALL, ink, VG_CENTER);
+    rpui_focus_item(F_ROW + r, 6, y + 1, 21, 18);          /* FOCUS (R03): the row = which 16 steps */
     for (int i = 0; i < 16; i++) {
       int s = r * 16 + i, x = GX(i);
       draw_step(x, y, GW, GH, t, s, s < len);
       if (s == cur) vg_rect(x, y + GH + 1, GW, 2, RPC_CREAM);                 /* the cursor: a bar under the step */
+      if (act && s < len) rpui_focus_item(F_STEP + s, x, y, GW, GH);           /* FOCUS: the 16 steps of the page */
       if (s == ph) {                                                          /* the playhead: a pointer above + a thin frame */
         float cx = (float)x + GW * 0.5f;
         vg_tri(cx - 4, (float)y - 4, cx + 4, (float)y - 4, cx, (float)y + 1, RPC_CREAM);
@@ -248,9 +266,12 @@ static void draw_grid(void)
   /* all eight tracks, the 16 steps the pads show */
   for (int k = 0; k < RP_TRACKS; k++) {
     int y = OY(k), muted = rp_track_muted(k), l = track_len(k);
+    /* R11: the number is cream (DIM when muted) and the track's colour a chip beside it – text never in a track colour */
+    vg_rect(335, y, 3, 10, RPC_TRACK[k]);
     if (k == t) vg_round(340, y - 1, 13, 12, 2, RPC_CREAM);
-    vg_text(vg_itoa(k + 1, b), 346, y - 3, VG_SMALL, k == t ? RPC_BLACK : (muted ? RPC_DIM : RPC_TRACK[k]), VG_CENTER);
+    vg_text(vg_itoa(k + 1, b), 346, y - 3, VG_SMALL, k == t ? RPC_BLACK : (muted ? RPC_DIM : RPC_CREAM), VG_CENTER);
     if (muted) vg_rect(340, y + 5, 13, 1, k == t ? RPC_BLACK : RPC_CREAM);                 /* struck through = muted */
+    rpui_focus_item(F_TRACK + k, 334, y - 1, 136, 12);
     for (int i = 0; i < 16; i++) {
       int s = UI.seq_page * 16 + i;
       draw_step(OX(i), y, 5, 10, k, s, s < l && !muted);
@@ -270,6 +291,7 @@ static void draw_step_tab(void)
     int k = pg * 16 + i, x = 12 + i * 28 + (i / 4) * 4;
     draw_step(x, 74, 24, 18, t, k, k < len);
     if (k == s) vg_frame(x - 2, 72, 28, 22, 2, UI.held_step >= 0 ? RPC_LOCK : RPC_CREAM);
+    if (k < len) rpui_focus_item(F_STEP + k, x, 74, 24, 18);
     if (k == ST.step[t]) vg_rect(x, 94, 24, 2, RPC_CREAM);
   }
   /* identity */
@@ -309,7 +331,7 @@ static void draw_step_tab(void)
     rp_param_format(p, (float)(q->lock_val[l][s] - 1) / 254.0f, n);
     vg_rect(x, y + 4, 3, 9, RPC_LOCK);
     vg_text(RP_PARAM[p].abbr, x + 7, y, VG_SMALL, RPC_CREAM, VG_LEFT);
-    vg_text(n, x + 104, y, VG_BOLD, RPC_LOCK, VG_RIGHT);
+    vg_text(n, x + 104, y, VG_BOLD, RPC_CREAM, VG_RIGHT);   /* R11: cream (yellow 14 px on red was 4.09); the bar marks it */
     nl++;
   }
   if (!nl) {
@@ -343,7 +365,7 @@ static void draw_pattern_tab(void)
         vg_tri((float)x + 5, (float)y + 8, (float)x + 5, (float)y + 20, (float)x + 13, (float)y + 14, RPC_BLACK);
         vg_text(n, x + 30, y + 6, VG_BOLD, RPC_BLACK, VG_CENTER);
       } else {
-        if (used) vg_round(x, y, PW, PH, 4, RPC_PANEL);
+        if (used) { vg_round(x, y, PW, PH, 4, RPC_PANEL); vg_circle((float)(x + PW - 7), (float)(y + PH - 7), 2.5f, RPC_CREAM); }  /* R12: a dot = used */
         else { vg_round(x, y, PW, PH, 4, RPC_CELL); vg_frame(x, y, PW, PH, 1, RPC_PANEL_DK); }
         vg_text(n, x + (cued ? 30 : PW / 2), y + 6, VG_BOLD, used || cued ? RPC_CREAM : RPC_DIM, VG_CENTER);
         if (cued) {                                 /* queued: a frame + a pointer; only the pointer's fill pulses, gently */
@@ -353,7 +375,8 @@ static void draw_pattern_tab(void)
             vg_tri((float)x + 7, (float)y + 11, (float)x + 7, (float)y + 17, (float)x + 10, (float)y + 14, used ? RPC_PANEL : RPC_CELL);
         }
       }
-    } else if (i < 8) {                             /* mutes: plays = solid, muted = hollow + M, solo = cream + S */
+    } else if (i < 8) {   /* mutes: plays = cream frame + the track's colour band, muted = dim frame + M, solo = cream + S.
+                             R11: the number is cream on the dark cell (black on blue / red / violet was under 4.5 : 1) */
       int solo = (RP.solo >> i) & 1, muted = rp_track_muted(i);
       vg_itoa(i + 1, n);
       cat(cat(b, n), solo ? " S" : " M");
@@ -362,7 +385,11 @@ static void draw_pattern_tab(void)
         vg_round(x, y, PW, PH, 4, RPC_CELL); vg_frame(x, y, PW, PH, 2, RPC_DIM);
         vg_text(b, x + PW / 2, y + 6, VG_BOLD, RPC_DIM, VG_CENTER);
       }
-      else { vg_round(x, y, PW, PH, 4, RPC_TRACK[i]); vg_text(n, x + PW / 2, y + 6, VG_BOLD, RPC_BLACK, VG_CENTER); }
+      else {
+        vg_round(x, y, PW, PH, 4, RPC_CELL); vg_frame(x, y, PW, PH, 1, RPC_CREAM);
+        vg_rect(x + 4, y + 4, 7, PH - 8, RPC_TRACK[i]);
+        vg_text(n, x + PW / 2 + 4, y + 6, VG_BOLD, RPC_CREAM, VG_CENTER);
+      }
     } else {                                        /* the lower eight pads choose the track */
       int t = i - 8;
       vg_round(x, y, PW, PH, 4, RPC_CELL);
@@ -370,6 +397,7 @@ static void draw_pattern_tab(void)
       cati(cat(b, "TRK "), t + 1);
       vg_text(b, x + PW / 2, y + 6, VG_SMALL, t == UI.track ? RPC_CREAM : RPC_DIM, VG_CENTER);
     }
+    rpui_focus_item(F_PAT + i, x, y, PW, PH);
   }
   /* what is going on */
   rpw_panel(226, 72, 244, 126, mute_mode ? "PADS: MUTES  (SHIFT = SOLO)" : "PADS: PATTERNS");
@@ -378,7 +406,7 @@ static void draw_pattern_tab(void)
   vg_text(p->name[0] ? p->name : "(no name)", 290, 99, VG_MED, RPC_CREAM, VG_LEFT);
   vg_text(ST.playing ? "PLAYING" : "STOPPED", 460, 99, VG_SMALL, RPC_CREAM, VG_RIGHT);
   if (ST.cued >= 0) { pat_name(ST.cued, n); cat(cat(b, "NEXT  "), n); }
-  else cat(b, now_mode ? "CHANGE: AT ONCE" : "CHANGE: AT THE PATTERN'S END");
+  else cat(b, now_mode ? "CHANGE: AT ONCE (DATA TOO)" : "CHANGE: AT THE PATTERN'S END");
   vg_text(b, 238, 120, ST.cued >= 0 ? VG_BOLD : VG_SMALL, RPC_CREAM, VG_LEFT);
   cat(cat(b, "TEMPO: "), RP.tempo_per_pattern ? "THIS PATTERN'S OWN" : "THE PROJECT'S");
   vg_text(b, 238, 134, VG_SMALL, RPC_CREAM, VG_LEFT);
@@ -387,8 +415,11 @@ static void draw_pattern_tab(void)
   /* the mutes, always visible (tap to toggle): solid = plays, ring = muted, S = solo */
   for (int t = 0; t < RP_TRACKS; t++) {
     float cx = (float)MUTE_X(t), cy = (float)MUTE_Y;
-    if (rp_track_muted(t)) { vg_circle(cx, cy, 7, RPC_DIM); vg_circle(cx, cy, 5, RPC_PANEL_DK); }
-    else vg_circle(cx, cy, 7, RPC_TRACK[t]);
+    /* R12: a cream rim on both (a track colour alone on the red panel was 1.35 - 2.7 : 1): solid = plays, ring = muted */
+    vg_circle(cx, cy, 8, RPC_CREAM);
+    if (rp_track_muted(t)) vg_circle(cx, cy, 6, RPC_PANEL_DK);
+    else vg_circle(cx, cy, 6.5f, RPC_TRACK[t]);
+    rpui_focus_item(F_MUTE + t, MUTE_X(t) - 10, MUTE_Y - 10, 20, 20);
     vg_text(((RP.solo >> t) & 1) ? "S" : vg_itoa(t + 1, n), MUTE_X(t), MUTE_Y - 24, t == UI.track ? VG_BOLD : VG_SMALL, RPC_CREAM,
             VG_CENTER);
     if (t == UI.track) vg_rect(MUTE_X(t) - 7, MUTE_Y + 9, 14, 2, RPC_CREAM);
@@ -396,8 +427,8 @@ static void draw_pattern_tab(void)
 }
 
 /* SONG: the row list; shared with touch */
-#define SONG_VIS   6
-#define SONG_Y(i)  (72 + (i) * 21)
+#define SONG_VIS   5                 /* (R21: one row's room went to the column heads, 1-8 over the dots) */
+#define SONG_Y(i)  (93 + (i) * 21)
 #define SONG_MX(t) (158 + (t) * 16)
 
 static int song_rows(void) { return clampi(RP.song_len, 0, RP_SONG_ROWS); }
@@ -410,18 +441,27 @@ static void draw_song_tab(void)
   if (song_cur < song_top) song_top = song_cur;
   if (song_cur >= song_top + SONG_VIS) song_top = song_cur - SONG_VIS + 1;
   for (int i = 0; i < song_top && i < n; i++) if (RP.song[i].flags & 1) past_end = 1;
+  /* the column heads: the track numbers over the dots (R21: a dot is a track by number + position, not colour) */
+  vg_text("ROW", 26, 73, VG_SMALL, RPC_DIM, VG_LEFT); vg_text("PAT", 58, 73, VG_SMALL, RPC_DIM, VG_LEFT);
+  vg_text("REP", 100, 73, VG_SMALL, RPC_DIM, VG_LEFT);
+  for (int t = 0; t < RP_TRACKS; t++) {
+    char nb[4];
+    vg_text(vg_itoa(t + 1, nb), SONG_MX(t), 73, t == UI.track ? VG_BOLD : VG_SMALL, t == UI.track ? RPC_CREAM : RPC_DIM, VG_CENTER);
+  }
   for (int i = 0; i < SONG_VIS; i++) {
     int r = song_top + i, y = SONG_Y(i);
     if (r > n || r >= RP_SONG_ROWS) break;
     int sel = r == song_cur, play = r == ST.song_row && RP.song_mode;
-    vg_round(10, y, 322, 19, 3, sel ? RPC_PANEL_DK : RPC_CELL);
-    if (sel) vg_frame(10, y, 322, 19, 1, RPC_CREAM);
+    /* R12: every row on the dark cell (the dots on the selected row's dark red were 2.4 : 1); selected = a 2 px frame */
+    vg_round(10, y, 322, 19, 3, RPC_CELL);
+    if (sel) vg_frame(10, y, 322, 19, 2, RPC_CREAM);
+    rpui_focus_item(F_SONG + i, 10, y, 140, 19);
     if (r == n) { vg_text("+  end of the song  (INSERT adds a row)", 36, y + 2, VG_SMALL, RPC_DIM, VG_LEFT); break; }
     const rp_song_row *w = &RP.song[r];
     uint32_t ink = past_end ? RPC_DIM : RPC_CREAM;
     if (play) vg_tri(15, (float)y + 4, 15, (float)y + 15, 24, (float)y + 9.5f, RPC_ORANGE);
     cat2(b, r + 1);
-    vg_text(b, 30, y + 2, VG_SMALL, RPC_DIM, VG_LEFT);
+    vg_text(b, 30, y + 2, VG_SMALL, sel ? RPC_CREAM : RPC_DIM, VG_LEFT);
     pat_name(w->pattern, s);
     vg_text(s, 58, y + 2, VG_BOLD, ink, VG_LEFT);
     if (play) { char *d = cati(b, ST.song_rep + 1); cati(cat(d, "/"), w->repeats); }
@@ -429,9 +469,10 @@ static void draw_song_tab(void)
     vg_text(b, 100, y + 2, VG_SMALL, ink, VG_LEFT);
     for (int t = 0; t < RP_TRACKS; t++) {           /* solid = plays, ring = muted in this row */
       float cx = (float)SONG_MX(t), cy = (float)y + 9.5f;
-      if ((w->mutes >> t) & 1) { vg_circle(cx, cy, 5, RPC_DIM); vg_circle(cx, cy, 3.2f, sel ? RPC_PANEL_DK : RPC_CELL); }
-      else vg_circle(cx, cy, 5, past_end ? vg_mix(RPC_TRACK[t], RPC_BG, 0.6f) : RPC_TRACK[t]);
-      if (sel && t == UI.track) vg_rect(SONG_MX(t) - 5, y + 16, 10, 2, RPC_CREAM);
+      if ((w->mutes >> t) & 1) { vg_circle(cx, cy, 5, RPC_DIM); vg_circle(cx, cy, 3.2f, RPC_CELL); }
+      else vg_circle(cx, cy, 5, RPC_TRACK[t]);   /* (rows after END: their text is dim; the dots keep >= 3 : 1) */
+      if (sel && t == UI.track) vg_rect(SONG_MX(t) - 5, y + 15, 10, 2, RPC_CREAM);
+      if (sel) rpui_focus_item(F_SDOT + t, SONG_MX(t) - 7, y + 2, 14, 15);
     }
     if (w->flags & 1) {
       vg_round(290, y + 2, 36, 15, 3, RPC_CREAM); vg_text("END", 308, y + 2, VG_BOLD, RPC_BLACK, VG_CENTER);
@@ -448,7 +489,7 @@ static void draw_song_tab(void)
   if (ST.song_row >= 0 && RP.song_mode) {
     cati(cat(cati(cat(b, "NOW ROW "), ST.song_row + 1), " REP "), ST.song_rep + 1);
     vg_text(b, 350, 153, VG_BOLD, RPC_CREAM, VG_LEFT);
-  }
+  } else { cati(cat(b, "MUTES OF T"), UI.track + 1); vg_text(b, 350, 153, VG_SMALL, RPC_CREAM, VG_LEFT); }
   vg_text("PADS 1-8: MUTES", 350, 174, VG_SMALL, RPC_CREAM, VG_LEFT);
 }
 
@@ -522,34 +563,49 @@ static void seq_draw(void)
   if (follow && ST.playing && ST.step[UI.track] >= 0 && !pad_held && !latched) UI.seq_page = clampi(ST.step[UI.track] / 16, 0, 3);
   if (cur >= track_len(UI.track)) cur = track_len(UI.track) - 1;
 
+  UI.cue_now = now_mode;                                                   /* R17: DATA follows the PATTERN tab's mode */
+  if (tab == T_GRID || tab == T_STEP)                                      /* R06: A / B / push mean the step here */
+    rpui_legend(UI.shift ? "ROTATE" : "STEP", UI.shift ? "OCTAVE" : "NOTE", 0, "TRIG");
+  else if (tab == T_PAT) rpui_legend(0, 0, 0, mute_mode ? (UI.shift ? "SOLO" : "MUTE") : 0);
+  else rpui_legend(0, 0, "ROW", "GO");
   if (tab == T_GRID) {
     draw_grid();
     for (int i = 0; i < 4; i++) rpw_param(i, GRID_PARAM[i]);
-    /* F1 = LOCK (R01): latch the cursor step for locks – lit while a step is held. It replaced PAGE n (A walks the
-       pages too); SHIFT + F1 is still FOLLOW */
+    /* F1 = LOCK (R01): latch the cursor step for locks – lit while a step is held. SHIFT + F1 = FOLLOW (lit when on;
+       FOLLOW also has its chip on the status line) */
     cap[0] = UI.shift ? "FOLLOW" : "LOCK"; cap[1] = "FILL";
-    if (UI.held_step >= 0) { cap[2] = "CPY STP"; cap[3] = "PST STP"; cap[4] = "NO LOCK"; cap[5] = "RELEASE"; }
-    else if (UI.shift) { cap[2] = "CPY PAT"; cap[3] = "PST PAT"; cap[4] = "CLR PAT"; cap[5] = "TRACK-"; }
-    else { cap[2] = "COPY"; cap[3] = "PASTE"; cap[4] = "CLEAR"; cap[5] = "TRACK+"; }
-    lit = (UI.shift ? (follow ? 1u : 0u) : (UI.held_step >= 0 ? 1u : 0u)) | (ST.fill ? 2u : 0u);
+    /* R05: PASTE / CLEAR ask first (SURE?) and offer UNDO after; R14: the captions say what they act on */
+    if (UI.held_step >= 0) {
+      cap[2] = "COPY S"; cap[3] = rpui_cap(RPUI_ACT_STEP_PASTE, "PASTE S"); cap[4] = rpui_cap(RPUI_ACT_STEP_NOLOCK, "NO LOCK"); cap[5] = "RELEASE";
+      lit = (rpui_armed(RPUI_ACT_STEP_PASTE) ? 8u : 0u) | (rpui_armed(RPUI_ACT_STEP_NOLOCK) ? 16u : 0u);
+    } else if (UI.shift) {
+      cap[2] = "COPY P"; cap[3] = rpui_cap(RPUI_ACT_PAT_PASTE, "PASTE P"); cap[4] = rpui_cap(RPUI_ACT_PAT_CLEAR, "CLEAR P"); cap[5] = "TRACK-";
+      lit = (rpui_armed(RPUI_ACT_PAT_PASTE) ? 8u : 0u) | (rpui_armed(RPUI_ACT_PAT_CLEAR) ? 16u : 0u);
+    } else {
+      cap[2] = "COPY"; cap[3] = rpui_cap(RPUI_ACT_TRACK_PASTE, "PASTE"); cap[4] = rpui_cap(RPUI_ACT_TRACK_CLEAR, "CLEAR"); cap[5] = "TRACK+";
+      lit = (rpui_armed(RPUI_ACT_TRACK_PASTE) ? 8u : 0u) | (rpui_armed(RPUI_ACT_TRACK_CLEAR) ? 16u : 0u);
+    }
+    lit |= (UI.shift ? (follow ? 1u : 0u) : (UI.held_step >= 0 ? 1u : 0u)) | (ST.fill || rpui_fill_latched() ? 2u : 0u);
   } else if (tab == T_STEP) {
     draw_step_tab();
     values_step();
-    /* the same F1 LOCK as on GRID (the hands learn one place); ROW moved to F5 (STEP- went: A does it) */
-    cap[0] = "LOCK"; cap[1] = "PREVIEW"; cap[2] = "NO LOCK"; cap[3] = "TRIG"; cap[4] = step_row ? "ROW 2" : "ROW 1"; cap[5] = "STEP+";
-    lit = (UI.held_step >= 0 ? 1u : 0u) | (step_row ? 16u : 0u);
+    /* the same F1 LOCK as on GRID (the hands learn one place); F5 flips the encoder rows (STEP- went: A does it) */
+    cap[0] = "LOCK"; cap[1] = "PREVIEW"; cap[2] = rpui_cap(RPUI_ACT_STEP_NOLOCK, "NO LOCK"); cap[3] = "TYPE";
+    cap[4] = step_row ? "ROW 2>1" : "ROW 1>2"; cap[5] = "STEP+";
+    lit = (UI.held_step >= 0 ? 1u : 0u) | (rpui_armed(RPUI_ACT_STEP_NOLOCK) ? 4u : 0u) | (step_row ? 16u : 0u);
   } else if (tab == T_PAT) {
     draw_pattern_tab();
     values_pattern();
     cat(cat(c1, "BANK "), bank == 0 ? "A" : bank == 1 ? "B" : bank == 2 ? "C" : "D");
-    cap[0] = c1; cap[1] = now_mode ? "NOW" : "CUE"; cap[2] = "MUTES"; cap[3] = "METRO"; cap[4] = "PAT BPM"; cap[5] = "PER TRK";
+    cap[0] = c1; cap[1] = now_mode ? "AT ONCE" : "AT END"; cap[2] = "MUTES"; cap[3] = "CLICK"; cap[4] = "BPM/PAT"; cap[5] = "TRK LEN";
     lit = (now_mode ? 2u : 0u) | (mute_mode ? 4u : 0u) | (RP.metronome ? 8u : 0u) | (RP.tempo_per_pattern ? 16u : 0u) |
           (rp_pat()->per_track ? 32u : 0u);
   } else {
     draw_song_tab();
     values_song();
-    cap[0] = "SONG"; cap[1] = "LOOP"; cap[2] = "INSERT"; cap[3] = "DELETE"; cap[4] = "END"; cap[5] = "GO";
-    lit = (RP.song_mode ? 1u : 0u) | (RP.song_loop ? 2u : 0u) | ((song_cur < song_rows() && (RP.song[song_cur].flags & 1)) ? 16u : 0u);
+    cap[0] = "SONG"; cap[1] = "LOOP"; cap[2] = "INSERT"; cap[3] = rpui_cap(RPUI_ACT_SONG_DELETE, "DELETE"); cap[4] = "END"; cap[5] = "GO";
+    lit = (RP.song_mode ? 1u : 0u) | (RP.song_loop ? 2u : 0u) | (rpui_armed(RPUI_ACT_SONG_DELETE) ? 8u : 0u) |
+          ((song_cur < song_rows() && (RP.song[song_cur].flags & 1)) ? 16u : 0u);
   }
   rpw_softkeys(cap, lit);
 }
@@ -606,7 +662,17 @@ static void cycle_trig(int s)
   rp_edit_touch(); mark_edited();
 }
 
-static void clear_locks(int s) { rp_edit_lock_clear(UI.track, s, -1); rp_edit_touch(); mark_edited(); rpui_toast("LOCKS CLEARED"); }
+/* NO LOCK: the step's locks go (R05: asks first, UNDO after – a step's locks can be a lot of work) */
+static void clear_locks(int s)
+{
+  char b[28];
+  if (rpui_undo_take(RPUI_ACT_STEP_NOLOCK)) { mark_edited(); return; }
+  if (!rp_edit_step_has_locks(UI.track, s)) { rpui_toast("NO LOCKS ON THIS STEP"); return; }
+  cat(cat2(cat(b, "CLEAR LOCKS OF STEP "), s + 1), "?");
+  if (!rpui_confirm(RPUI_ACT_STEP_NOLOCK, b)) return;
+  rpui_undo_save(RPUI_ACT_STEP_NOLOCK, RPUI_UNDO_TRACK, UI.track);
+  rp_edit_lock_clear(UI.track, s, -1); rp_edit_touch(); mark_edited(); rpui_toast("LOCKS GONE. AGAIN = UNDO");
+}
 
 static int ev_grid_step(const vibe_event *e, int tab)
 {
@@ -655,9 +721,13 @@ static int ev_grid_step(const vibe_event *e, int tab)
     return 0;
   }
   if (e->type != VIBE_EV_BUTTON) return 0;
-  if (e->id == VB_F2 && tab == T_GRID) { rpui_fill(e->down); return 1; }
+  if (e->id == VB_F2 && tab == T_GRID) {                       /* FILL while held; SHIFT + F2 latches it (R04) */
+    if (UI.shift) { if (e->down) rpui_fill_latch(); } else rpui_fill(e->down);
+    return 1;
+  }
   if (!e->down) return e->id <= VB_F6;
   int s = edit_step(), t = UI.track;
+  char b[32];
   switch (e->id) {
   case VB_DATA_PUSH: toggle_step(s); mark_edited(); return 1;
   case VB_ENTER: latch_toggle(); return 1;                     /* (a VIBE FM / controller ENTER: the same as F1 LOCK) */
@@ -669,22 +739,35 @@ static int ev_grid_step(const vibe_event *e, int tab)
     else latch_toggle();
     return 1;
   case VB_F3:
-    if (UI.held_step >= 0) { rp_edit_copy_step(t, s); mark_edited(); rpui_toast("STEP COPIED"); }
-    else if (UI.shift) { rp_edit_copy_pattern(); rpui_toast("PATTERN COPIED"); }
-    else { rp_edit_copy_track(t); rpui_toast("TRACK COPIED"); }
+    if (UI.held_step >= 0) { rp_edit_copy_step(t, s); mark_edited(); cat2(cat(b, "COPIED: STEP "), s + 1); rpui_toast(b); }
+    else if (UI.shift) { rp_edit_copy_pattern(); rpui_toast("COPIED: THE PATTERN"); }
+    else { rp_edit_copy_track(t); cati(cat(b, "COPIED: TRACK "), t + 1); rpui_toast(b); }
     return 1;
-  case VB_F4:
-    if (UI.held_step >= 0) { rp_edit_paste_step(t, s); mark_edited(); rpui_toast("STEP PASTED"); }
-    else if (UI.shift) { rp_edit_paste_pattern(); rpui_toast("PATTERN PASTED"); }
-    else { rp_edit_paste_track(t); rpui_toast("TRACK PASTED"); }
+  /* R05: the first press asks (SURE?), the second does it and offers UNDO on the same key */
+  case VB_F4: {
+    int act = UI.held_step >= 0 ? RPUI_ACT_STEP_PASTE : UI.shift ? RPUI_ACT_PAT_PASTE : RPUI_ACT_TRACK_PASTE;
+    if (rpui_undo_take(act)) { mark_edited(); return 1; }
+    if (act == RPUI_ACT_STEP_PASTE) cat(cat2(cat(b, "PASTE ON STEP "), s + 1), "?");
+    else if (act == RPUI_ACT_PAT_PASTE) cat(b, "PASTE OVER THE PATTERN?");
+    else cat(cati(cat(b, "PASTE OVER TRACK "), t + 1), "?");
+    if (!rpui_confirm(act, b)) return 1;
+    rpui_undo_save(act, act == RPUI_ACT_PAT_PASTE ? RPUI_UNDO_PATTERN : RPUI_UNDO_TRACK, t);
+    if (act == RPUI_ACT_STEP_PASTE) { rp_edit_paste_step(t, s); mark_edited(); rpui_toast("PASTED. AGAIN = UNDO"); }
+    else if (act == RPUI_ACT_PAT_PASTE) { rp_edit_paste_pattern(); rpui_toast("PASTED. AGAIN = UNDO"); }
+    else { rp_edit_paste_track(t); rpui_toast("PASTED. AGAIN = UNDO"); }
     rp_edit_touch();
-    return 1;
-  case VB_F5:
-    if (UI.held_step >= 0) { clear_locks(s); return 1; }
-    if (UI.shift) { rp_edit_pattern_clear(); rpui_toast("PATTERN CLEARED"); }
-    else { rp_edit_track_clear(t); rpui_toast("TRACK CLEARED"); }
+    return 1; }
+  case VB_F5: {
+    int act = UI.held_step >= 0 ? RPUI_ACT_STEP_NOLOCK : UI.shift ? RPUI_ACT_PAT_CLEAR : RPUI_ACT_TRACK_CLEAR;
+    if (act == RPUI_ACT_STEP_NOLOCK) { clear_locks(s); return 1; }
+    if (rpui_undo_take(act)) return 1;
+    if (act == RPUI_ACT_PAT_CLEAR) cat(b, "CLEAR THE WHOLE PATTERN?"); else cat(cati(cat(b, "CLEAR TRACK "), t + 1), "?");
+    if (!rpui_confirm(act, b)) return 1;
+    rpui_undo_save(act, act == RPUI_ACT_PAT_CLEAR ? RPUI_UNDO_PATTERN : RPUI_UNDO_TRACK, t);
+    if (act == RPUI_ACT_PAT_CLEAR) rp_edit_pattern_clear(); else rp_edit_track_clear(t);
+    rpui_toast("CLEARED. AGAIN = UNDO");
     rp_edit_touch();
-    return 1;
+    return 1; }
   case VB_F6:
     if (UI.held_step >= 0) { release_hold(); return 1; }
     rpui_set_track((t + (UI.shift ? RP_TRACKS - 1 : 1)) % RP_TRACKS);
@@ -706,6 +789,13 @@ static void toggle_mute(int t, int solo)
 {
   if (solo) RP.solo ^= (uint8_t)(1u << t); else RP.mute ^= (uint8_t)(1u << t);
   rp_edit_touch_global();
+}
+
+static void pattern_cell(int i)            /* a tap, a FOCUS press or a pad on PATTERN's cell i */
+{
+  if (!mute_mode) rp_edit_select_pattern(bank * 16 + i, now_mode);
+  else if (i < 8) toggle_mute(i, UI.shift);
+  else rpui_set_track(i - 8);
 }
 
 static int ev_pattern(const vibe_event *e)
@@ -738,12 +828,7 @@ static int ev_pattern(const vibe_event *e)
   }
   if (e->type == VIBE_EV_TOUCH && e->id == VIBE_TOUCH_DOWN) {
     int x = VIBE_TOUCH_X(e), y = VIBE_TOUCH_Y(e);
-    for (int i = 0; i < 16; i++) if (x >= PX(i) && x < PX(i) + PW && y >= PY(i) && y < PY(i) + PH) {
-      if (!mute_mode) rp_edit_select_pattern(bank * 16 + i, now_mode);
-      else if (i < 8) toggle_mute(i, UI.shift);
-      else rpui_set_track(i - 8);
-      return 1;
-    }
+    for (int i = 0; i < 16; i++) if (x >= PX(i) && x < PX(i) + PW && y >= PY(i) && y < PY(i) + PH) { pattern_cell(i); return 1; }
     if (y >= MUTE_Y - 24 && y < MUTE_Y + 12 && x >= MUTE_X(0) - 14 && x < MUTE_X(7) + 14) {
       toggle_mute(clampi((x - MUTE_X(0) + 14) / 28, 0, 7), UI.shift);
       return 1;
@@ -832,9 +917,16 @@ static int ev_song(const vibe_event *e)
     return 1;
   case VB_F2: RP.song_loop = !RP.song_loop; rp_edit_touch_global(); return 1;
   case VB_F3: song_new_row(n ? song_cur + 1 : 0); return 1;
-  case VB_F4:
-    if (w) { rp_edit_song_delete(song_cur); rp_edit_touch_global(); if (song_cur > 0 && song_cur >= song_rows()) song_cur--; }
-    return 1;
+  case VB_F4: {                                                 /* R05: asks first, UNDO after */
+    char b[24];
+    if (rpui_undo_take(RPUI_ACT_SONG_DELETE)) return 1;
+    if (!w) return 1;
+    cat(cat2(cat(b, "DELETE ROW "), song_cur + 1), "?");
+    if (!rpui_confirm(RPUI_ACT_SONG_DELETE, b)) return 1;
+    rpui_undo_save(RPUI_ACT_SONG_DELETE, RPUI_UNDO_SONG, 0);
+    rp_edit_song_delete(song_cur); rp_edit_touch_global(); if (song_cur > 0 && song_cur >= song_rows()) song_cur--;
+    rpui_toast("ROW DELETED. AGAIN = UNDO");
+    return 1; }
   case VB_F5:
     if (w) {                                                    /* one END at most */
       int was = w->flags & 1;
@@ -854,6 +946,24 @@ static int ev_song(const vibe_event *e)
 }
 
 int rpui_seq_follow(int v) { if (v >= 0) follow = v ? 1 : 0; return follow; }
+
+/* FOCUS pressed one of this page's things (R03): the same as a tap on it */
+static void seq_focus(int item)
+{
+  int tab = UI.tab[RPP_SEQ];
+  if (item >= F_STEP && item < F_STEP + RP_STEPS) {
+    move_cursor(item - F_STEP - cur);
+    if (tab == T_GRID) { if (latched) UI.held_step = cur; toggle_step(cur); }
+  } else if (item >= F_ROW && item < F_ROW + 4) {
+    move_cursor((item - F_ROW) * 16 - cur); UI.seq_page = clampi(item - F_ROW, 0, 3); follow = 0;
+  } else if (item >= F_TRACK && item < F_TRACK + RP_TRACKS) rpui_set_track(item - F_TRACK);
+  else if (item >= F_PAT && item < F_PAT + 16) pattern_cell(item - F_PAT);
+  else if (item >= F_MUTE && item < F_MUTE + RP_TRACKS) toggle_mute(item - F_MUTE, UI.shift);
+  else if (item >= F_SONG && item < F_SONG + SONG_VIS) { if (song_top + item - F_SONG <= song_rows()) song_cur = song_top + item - F_SONG; }
+  else if (item >= F_SDOT && item < F_SDOT + RP_TRACKS && song_cur < song_rows()) {
+    RP.song[song_cur].mutes ^= (uint8_t)(1u << (item - F_SDOT)); rp_edit_touch_global();
+  }
+}
 
 static int seq_event(const vibe_event *e)
 {
@@ -909,18 +1019,70 @@ static void seq_pads(void)
   }
 }
 
-static const char *const HELP[] = {     /* 11 rows at most: vg_controls then keeps one wide column */
-  "PADS", "GRID / STEP: the 16 trigs of the page, tap = on / off",
-  "LOCK  F1", "latch the cursor step: A walks it, 1-4 write its LOCKS",
-  "A  /  B", "cursor step (SHIFT: rotate the track)  /  the step's note",
-  "DATA PUSH", "the cursor step on / off   (SONG: go to the row)",
-  "LET GO", "F1 again, RETURN or F6 RELEASE  (a held pad / ENTER too)",
-  "ENCODER 1-4", "GRID: sound, or the latched step's LOCKS; STEP: the step",
-  "F1-F6", "as captioned; with SHIFT: pattern instead of track",
-  "PATTERN", "pads = the bank's 16 patterns, or mutes (SHIFT = solo)",
-  "SONG", "DATA = row, pads 1-8 = the row's mutes, 9-16 = rows",
-  "DATA", "the pattern (cued), everywhere but SONG",
-  "TOUCH", "tap a step, a track, a pattern, a mute, a song row",
+/* HOME (R08): one overview per tab, the VIBE Box's way first (no pads, no ENTER, no < > there). 11 rows at most:
+   vg_controls then keeps one wide column. */
+#define SF_ROW "SHIFT / FOCUS", "tap SHIFT = latched;  hold DATA pressed 0.6 s"
+static const char *const HELP_GRID[] = {
+  "A / B", "cursor step / its note (SHIFT: rotate / octave)",
+  "DATA / PUSH", "pattern (cued) / the cursor step on-off",
+  "ENCODER 1-4", "FOLD CENTER FM DECAY; step latched: its LOCKS",
+  "F1 LOCK", "latch the cursor step: A walks it, 1-4 lock it",
+  "LET GO", "F1 again, F6 RELEASE or RETURN (locks stay)",
+  "F2 FILL", "while held  (SHIFT + F2: stays on)",
+  "F3 F4 F5", "COPY / PASTE / CLEAR the track  (SHIFT: pattern)",
+  "SURE? / UNDO", "PASTE, CLEAR: press twice; once more = UNDO",
+  "F6 / SHIFT+F1", "next track (SHIFT: back) / FOLLOW the playhead",
+  "TOUCH / PADS", "a step = on/off; hold a pad + 1-4 = lock it",
+  SF_ROW,
 };
+static const char *const HELP_STEP[] = {
+  "A / B", "the step / its note (SHIFT: octave)",
+  "DATA / PUSH", "pattern (cued) / the step on-off",
+  "1-4  ROW 1", "NOTE VEL LEN MICRO  (SHIFT: coarse)",
+  "1-4  ROW 2", "COND RETRIG SLIDE ACCENT",
+  "F1 LOCK", "latch the step; lock it on GRID or a sound page",
+  "F2 PREVIEW", "hear the step with its locks",
+  "F3 NO LOCK", "clear its locks: twice (SURE?), then UNDO",
+  "F4 TYPE", "note trig > lock trig > off",
+  "F5 / F6", "ROW 1>2 flips the encoder rows / STEP+ next",
+  "TOUCH", "tap the strip = that step",
+  SF_ROW,
+};
+static const char *const HELP_PAT[] = {
+  "DATA", "the pattern (AT END or AT ONCE, as F2 says)",
+  "A / B", "track / sound   (MUTES: PUSH = mute, SHIFT solo)",
+  "ENCODER 1-4", "LENGTH SCALE SWING TEMPO  (SHIFT: coarse)",
+  "F1 BANK", "next bank A-D  (SHIFT: back)",
+  "F2", "AT END / AT ONCE: when a new pattern takes over",
+  "F3 MUTES", "the cells: mutes 1-8 (SHIFT solo), tracks 9-16",
+  "F4 CLICK", "metronome on / off",
+  "F5 BPM/PAT", "each pattern keeps its own tempo",
+  "F6 TRK LEN", "each track its own length + scale (SHIFT: master)",
+  "TOUCH / PADS", "a cell; a mute dot (SHIFT: solo)",
+  SF_ROW,
+};
+static const char *const HELP_SONG[] = {
+  "DATA / ENC 4", "the row",
+  "PUSH / F6 GO", "the song jumps to this row",
+  "ENCODER 1-3", "PATTERN (SHIFT: by bank), REPEATS, MUTES",
+  "A / B", "the track for MUTES (the bold number) / sound",
+  "F1 SONG", "PLAY runs the song / loops the pattern",
+  "F2 LOOP", "the song starts over at its end",
+  "F3 INSERT", "a new row after the cursor",
+  "F4 DELETE", "the row: twice (SURE?), then UNDO",
+  "F5 END", "the song ends after this row",
+  "TOUCH / PADS", "a row; a dot = mute (pads 1-8 / 9-13 rows)",
+  SF_ROW,
+};
+static int seq_help(const char *const **rows)
+{
+  static const char *const *const H[4] = { HELP_GRID, HELP_STEP, HELP_PAT, HELP_SONG };
+  static const int N[4] = { sizeof HELP_GRID / sizeof HELP_GRID[0] / 2, sizeof HELP_STEP / sizeof HELP_STEP[0] / 2,
+                            sizeof HELP_PAT / sizeof HELP_PAT[0] / 2, sizeof HELP_SONG / sizeof HELP_SONG[0] / 2 };
+  int t = UI.tab[RPP_SEQ] & 3;
+  *rows = H[t];
+  return N[t];
+}
 
-const rp_page RP_PG_SEQ = { "SEQ", TABS, 4, seq_enter, seq_draw, seq_event, seq_pads, HELP, (int)(sizeof HELP / sizeof HELP[0] / 2) };
+const rp_page RP_PG_SEQ = { "SEQ", TABS, 4, seq_enter, seq_draw, seq_event, seq_pads, HELP_GRID, (int)(sizeof HELP_GRID / sizeof HELP_GRID[0] / 2),
+                            seq_help, seq_focus };

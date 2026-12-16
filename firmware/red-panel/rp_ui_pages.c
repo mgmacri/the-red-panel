@@ -54,18 +54,19 @@ static void page_enter(void) { trig_held = 0; fill_held = 0; }
  * ===================================================================================================================*/
 static const char *const PLAY_TABS[8] = { "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8" };
 static const int PLAY_P[4] = { RP_SCAN_CENTER, RP_FOLD, RP_LPG_DECAY, RP_WOOD };
+/* HOME (R08): the VIBE Box's way first (no ENTER, no < >, no pads there), the names as on the screen */
 static const char *const PLAY_HELP[] = {
-  "ENCODER 1-4", "scan center, fold, gate decay, wood",
-  "A / B / DATA", "track / sound / pattern (cued, blinks until it plays)",
-  "TABS  or  < >", "the eight tracks (tap one)",
+  "ENCODER 1-4", "CENTER, FOLD, DECAY, WOOD (SHIFT: fine)",
+  "A / B / DATA", "track / sound / pattern (cued: framed until it plays)",
+  "TABS", "the eight tracks: tap one (or A)",
   "K1-K6", "SOUND  GATE  MATRIX  KEYS  FX  SEQ",
   "F1 F2 / F3", "to HARMONICS, GATE / MOTION: FULL or CALM (still)",
-  "F4 / F5 / F6", "strike the track / mute it / FILL while held",
-  "PADS 1-8", "play the tracks",
-  "PADS 9-16", "mute the tracks",
+  "F4 / F5 / F6", "strike / mute the track / FILL (SHIFT + F6: stays on)",
+  "SHIFT", "tap = latched (chip bottom right); tap again = off",
+  "FOCUS", "hold DATA pressed 0.6 s: DATA walks, a push uses",
   "PLAY STOP REC", "the sequencer (SHIFT + PLAY continues)",
-  "OCT - / +", "keyboard octave",
-  "ENTER held", "FOCUS: DATA walks every control, ENTER uses it",
+  "OCT - / +", "keyboard octave (shown as OCT in the strip)",
+  "PADS (VIBE FM)", "1-8 play the tracks, 9-16 mute them",
 };
 
 static void harm_bars(int x, int y, int w, int h, int t)
@@ -95,8 +96,8 @@ static void play_draw(void)
   rpw_panel(320, BY, 150, BH, "LOW PASS GATE");
   rpw_led(346, BY + 58, 13, RPC_LAMP, g);
   vg_text("LAMP", 346, BY + 76, VG_SMALL, RPC_CREAM, VG_CENTER);
-  vg_text(RP_PARAM[RP_LPG_MODE].choices ? RP_PARAM[RP_LPG_MODE].choices[rp_param_choice(RP_LPG_MODE, pv(RP_LPG_MODE))] : "", 346, BY + 94,
-          VG_SMALL, RPC_CREAM, VG_CENTER);
+  vg_text(RP_PARAM[RP_LPG_MODE].choices ? RP_PARAM[RP_LPG_MODE].choices[rp_param_choice(RP_LPG_MODE, pv(RP_LPG_MODE))] : "", 328, BY + 94,
+          VG_SMALL, RPC_CREAM, VG_LEFT);       /* (R19: left-aligned inside the panel; LOWPASS no longer pokes out) */
   /* it shrieks when the gate opens – smoothed so it never flashes; in MOTION CALM it sits still (idle / playing pose) */
   rpw_possum(374, BY + 30, 88, rpui_lamp(&mood, raw > pk ? raw : pk, 0.45f));
   vg_rect(372, BY + 118, 92, 1, RPC_CREAM);                        /* the ledge it sits on */
@@ -105,7 +106,7 @@ static void play_draw(void)
     vg_text("CALM", 346, BY + 113, VG_BOLD, RPC_BLACK, VG_CENTER);
   }
   for (int i = 0; i < 4; i++) rpw_param(i, PLAY_P[i]);
-  rpw_softkeys(cap, common_lit() | (fill_held ? 32u : 0u) | (rpui_motion_calm() ? 4u : 0u));
+  rpw_softkeys(cap, common_lit() | (fill_held || rpui_fill_latched() ? 32u : 0u) | (rpui_motion_calm() ? 4u : 0u));
 }
 
 static int play_event(const vibe_event *e)
@@ -117,12 +118,14 @@ static int play_event(const vibe_event *e)
     case VB_F1: if (e->down) { rpui_goto(RPP_SOUND); rpui_set_tab(0); } return 1;
     case VB_F2: if (e->down) rpui_goto(RPP_GATE); return 1;
     case VB_F3: if (e->down) rpui_motion_toggle(); return 1;
-    case VB_F6: fill_held = e->down; rpui_fill(e->down); return 1;
+    case VB_F6:                          /* FILL while held; SHIFT + F6 latches it (R04: no held gesture needed) */
+      if (UI.shift) { if (e->down) rpui_fill_latch(); return 1; }
+      fill_held = e->down; rpui_fill(e->down); return 1;
     default: return 0;
   }
 }
 
-const rp_page RP_PG_PLAY = { "PLAY", PLAY_TABS, 8, page_enter, play_draw, play_event, 0, PLAY_HELP, sizeof PLAY_HELP / sizeof PLAY_HELP[0] / 2 };
+const rp_page RP_PG_PLAY = { "PLAY", PLAY_TABS, 8, page_enter, play_draw, play_event, 0, PLAY_HELP, sizeof PLAY_HELP / sizeof PLAY_HELP[0] / 2, 0, 0 };
 
 /* =====================================================================================================================
  * SOUND and GATE: table-driven. A tab = one or two sets of four parameters (F1 / F2 choose) + a picture.
@@ -333,7 +336,7 @@ static const tabdef *cur_def(int *which, int *tab)
 static void table_draw(void)
 {
   int g, t, set; const tabdef *d = cur_def(&g, &t);
-  const char *cap[6] = { d->cap[0], d->cap[1], "", "STRIKE", "MUTE", "" };
+  const char *cap[6] = { d->cap[0][0] ? d->cap[0] : "-", d->cap[1][0] ? d->cap[1] : "-", "-", "STRIKE", "MUTE", "-" };
   set = d->cap[1][0] ? set_of[g][t] & 1 : 0;
   d->body(set);
   for (int i = 0; i < 4; i++) { if (d->p[set][i] >= 0) rpw_param(i, d->p[set][i]); else rpw_empty(i); }
@@ -355,32 +358,32 @@ static int table_event(const vibe_event *e)
 
 static const char *const SOUND_HELP[] = {
   "ENCODER 1-4", "the four values shown (SHIFT: fine)",
-  "TABS  or  < >", "HARMONICS  SCAN  TIMBRE  MOD OSC  PITCH/MIX",
-  "F1 / F2", "which four values (H 1-4 / H 5-8, FM / AM, PITCH / MIX)",
-  "F4 STRIKE", "play the track",
-  "F5 MUTE", "mute the track",
+  "TABS", "tap: HARMONICS  SCAN  TIMBRE  MOD OSC  PITCH/MIX",
+  "F1 / F2", "which four: H 1-4 / H 5-8, FM / AM, PITCH / MIX",
+  "F4 / F5", "STRIKE: play the track / MUTE it",
   "A / B / DATA", "track / sound / pattern (cued)",
-  "PADS 1-8", "play the tracks",
-  "PADS 9-16", "mute the tracks",
-  "STEP HELD (SEQ)", "the values edit that step's LOCKS (marked L)",
-  "RETURN", "back to PLAY",
-  "ENTER held", "FOCUS: DATA walks every control, ENTER uses it",
+  "LOCK S5 (header)", "a SEQ step is latched: the values LOCK it (L)",
+  "SHIFT", "tap = latched (chip bottom right); tap again = off",
+  "FOCUS", "hold DATA pressed 0.6 s: DATA walks, a push uses",
+  "RETURN", "back to PLAY (first lets go of a latched step)",
+  "PADS (VIBE FM)", "1-8 play the tracks, 9-16 mute them",
+  "< > (VIBE FM)", "the tabs",
 };
 static const char *const GATE_HELP[] = {
   "ENCODER 1-4", "the four values shown (SHIFT: fine)",
-  "TABS  or  < >", "LOW PASS GATE / ENVELOPE",
-  "F1 / F2", "the 4th value: RESO or VEL, MODE or TRIG",
-  "F4 STRIKE", "play the track: watch the lamp",
-  "F5 MUTE", "mute the track",
+  "TABS", "tap: LOW PASS GATE / ENVELOPE",
+  "F1 / F2", "the 4th value: RESO or VEL, E.MODE or E.TRIG",
+  "F4 / F5", "STRIKE: play the track (watch the lamp) / MUTE",
   "A / B / DATA", "track / sound / pattern (cued)",
-  "PADS 1-8", "play the tracks",
-  "PADS 9-16", "mute the tracks",
-  "STEP HELD (SEQ)", "the values edit that step's LOCKS (marked L)",
-  "RETURN", "back to PLAY",
-  "ENTER held", "FOCUS: DATA walks every control, ENTER uses it",
+  "LOCK S5 (header)", "a SEQ step is latched: the values LOCK it (L)",
+  "SHIFT", "tap = latched (chip bottom right); tap again = off",
+  "FOCUS", "hold DATA pressed 0.6 s: DATA walks, a push uses",
+  "RETURN", "back to PLAY (first lets go of a latched step)",
+  "PADS (VIBE FM)", "1-8 play the tracks, 9-16 mute them",
+  "< > (VIBE FM)", "the tabs",
 };
-const rp_page RP_PG_SOUND = { "SOUND", SOUND_TABS, 5, page_enter, table_draw, table_event, 0, SOUND_HELP, sizeof SOUND_HELP / sizeof SOUND_HELP[0] / 2 };
-const rp_page RP_PG_GATE  = { "GATE", GATE_TABS, 2, page_enter, table_draw, table_event, 0, GATE_HELP, sizeof GATE_HELP / sizeof GATE_HELP[0] / 2 };
+const rp_page RP_PG_SOUND = { "SOUND", SOUND_TABS, 5, page_enter, table_draw, table_event, 0, SOUND_HELP, sizeof SOUND_HELP / sizeof SOUND_HELP[0] / 2, 0, 0 };
+const rp_page RP_PG_GATE  = { "GATE", GATE_TABS, 2, page_enter, table_draw, table_event, 0, GATE_HELP, sizeof GATE_HELP / sizeof GATE_HELP[0] / 2, 0, 0 };
 
 /* =====================================================================================================================
  * KEYS – the Easel's keyboard: arpeggiator, hold, legato, octave / transpose, four preset voltages
@@ -390,6 +393,13 @@ static const char *const ARP_MODE[RP_ARP_MODES] = { "UP", "DOWN", "UP-DOWN", "RA
 static const char *const ARP_RATE[8] = { "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32", "1/32T", "1/64" };
 static const int PLATE_NOTE[4] = { 60, 64, 67, 72 };
 static int plate_held[4];                /* note + 1 of pads 13-16 */
+/* R10: the drawn keyboard takes touch (and FOCUS). A tap on a plate plays it on the selected track through the same
+   path as the pads 13-16 (RP_CMD_NOTE_ON -> rp_keys: arp, hold, legato apply). The hosts send a tap in the knob columns
+   as DOWN + UP together when the finger lifts, so a plate sounds for at least PLATE_MS (released at the next draw). */
+#define PLATE_X(i) (BX + 11 + (i) * 17 + ((i) >= 12 ? 4 : 0) + ((i) >= 24 ? 4 : 0))
+#define PLATE_MS 300u
+static int kb_note, kb_down;             /* note + 1 a touched plate is playing; the finger is still down */
+static unsigned kb_off;
 
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 static void keys_changed(int reset) { rp_edit_touch_global(); if (reset) rp_send(RP_CMD_KEYS_RESET, 0, 0, 0, 0); }
@@ -428,6 +438,24 @@ static void keys_step(int what, int d)   /* 0 mode 1 rate 2 octaves 3 gate 4 oct
   keys_changed(what == 0 || what == 2);
 }
 
+static void plate_stop(void)
+{
+  if (kb_note) { rp_send(RP_CMD_NOTE_OFF, UI.track, kb_note - 1, 0, 0); kb_note = 0; }
+}
+static void plate_play(int i, int held)
+{
+  plate_stop();
+  kb_note = clampi(48 + i + RP.keys.octave * 12 + RP.keys.transpose, 0, 127) + 1;   /* key 0 = note 48, as main.c */
+  rp_send(RP_CMD_NOTE_ON, UI.track, kb_note - 1, 0, 0.8f);
+  kb_down = held; kb_off = rpui_ms() + PLATE_MS;
+}
+static int plate_at(int x, int y)        /* the plate under a tap, -1 = none */
+{
+  if (y < BY + 24 || y >= BY + 72) return -1;
+  for (int i = 0; i < 25; i++) if (x >= PLATE_X(i) - 1 && x < PLATE_X(i) + 16) return i;
+  return -1;
+}
+
 static void chip(int x, int y, int w, const char *s, int on)   /* a switch as on a panel: inverted + a dot when on */
 {
   vg_round(x, y, w, 20, 4, on ? RPC_CREAM : RPC_PANEL_DK);
@@ -453,13 +481,15 @@ static void keys_draw(void)
   rp_sound *s = rp_snd(UI.track);
   int t = UI.track, held = ST.gate[t] ? ST.note[t] - 48 - k->octave * 12 - k->transpose : -1;
   char b[32], n[8], *p;
+  if (kb_note && !kb_down && (int)(rpui_ms() - kb_off) >= 0) plate_stop();   /* a tapped plate's note ends */
   rpw_panel(BX, BY, BW, BH, "TOUCH KEYBOARD");
   /* 25 touch plates from C; the sharps are the short dark ones. The plate of the sounding note is filled + marked. */
   for (int i = 0; i < 25; i++) {
-    int x = BX + 11 + i * 17 + (i >= 12 ? 4 : 0) + (i >= 24 ? 4 : 0), bk = BLACKKEY[i % 12], on = i == held, ph = bk ? 26 : 42;
+    int x = PLATE_X(i), bk = BLACKKEY[i % 12], on = i == held, ph = bk ? 26 : 42;
     vg_rect(x, BY + 28, 15, ph, on ? RPC_ORANGE : bk ? RPC_BLACK : RPC_CREAM);
     if (bk && !on) vg_frame(x, BY + 28, 15, ph, 1, RPC_CREAM);
     if (on) { vg_circle((float)x + 7.5f, (float)(BY + 28 + ph - 9), 4.0f, RPC_BLACK); vg_tri((float)x + 2, (float)BY + 23, (float)x + 13, (float)BY + 23, (float)x + 7.5f, (float)BY + 28, RPC_CREAM); }
+    rpui_focus_item(i, x, BY + 28, 15, ph);
   }
   p = rpui_app(b, "OCT "); signed_text(k->octave, "", p); p = b + strlen(b); p = rpui_app(p, "  TRANSPOSE "); signed_text(k->transpose, "", p);
   vg_text(b, BX + BW - 10, BY + 3, VG_BOLD, RPC_CREAM, VG_RIGHT);
@@ -471,9 +501,11 @@ static void keys_draw(void)
     vg_text(vg_itoa(i + 1, n), x + 13, y + 12, VG_BIG, on ? RPC_BLACK : RPC_CREAM, VG_CENTER);
     vg_rect(x + 28, y + 5, 10, 36, RPC_BLACK);
     if (vh > 0) vg_rect(x + 30, y + 5 + 36 - vh, 6, vh, RPC_BLUE);
+    rpui_focus_item(30 + i, x, y, 44, 46);
   }
   label("PRESET VOLTAGES", BX + 216, BY + 76);
   chip(BX + 216, BY + 96, 72, "ARP", k->arp_on); chip(BX + 294, BY + 96, 72, "HOLD", k->hold); chip(BX + 372, BY + 96, 78, "LEGATO", k->legato);
+  rpui_focus_item(40, BX + 216, BY + 96, 72, 20); rpui_focus_item(41, BX + 294, BY + 96, 72, 20); rpui_focus_item(42, BX + 372, BY + 96, 78, 20);
   if (kb) {                              /* KEYBOARD: where MIDI goes (F6) */
     rpui_app(b, multi ? "MIDI MULTI" : "MIDI OMNI");
   } else {
@@ -528,6 +560,19 @@ static int keys_event(const vibe_event *e)
     if (e->id == VB_F6) { if (e->down) { if (UI.tab[RPP_KEYS] == 1) keys_midi(); else keys_preset((k->preset + 1) & 3); } return 1; }
     return 0;
   }
+  if (e->type == VIBE_EV_TOUCH) {                  /* R10: plates, preset plates and the three switches answer a tap */
+    int x = VIBE_TOUCH_X(e), y = VIBE_TOUCH_Y(e), i;
+    if (e->id == VIBE_TOUCH_UP) { kb_down = 0; return 0; }
+    if (e->id != VIBE_TOUCH_DOWN) return 0;
+    if ((i = plate_at(x, y)) >= 0) { plate_play(i, 1); return 1; }
+    for (i = 0; i < 4; i++) if (x >= BX + 12 + i * 50 && x < BX + 56 + i * 50 && y >= BY + 76 && y < BY + 126) { keys_preset(i); return 1; }
+    if (y >= BY + 94 && y < BY + 118) {
+      if (x >= BX + 216 && x < BX + 290) { keys_toggle(0); return 1; }
+      if (x >= BX + 294 && x < BX + 368) { keys_toggle(1); return 1; }
+      if (x >= BX + 372 && x < BX + 452) { keys_toggle(2); return 1; }
+    }
+    return 0;
+  }
   if (e->type == VIBE_EV_PAD && e->id < 16) {      /* the pads are the touch plates */
     int i = e->id;
     if (i >= 12) {
@@ -562,26 +607,35 @@ static void keys_pads(void)
   for (int i = 0; i < 4; i++) vibe_led_pad(12 + i, RPC_TRACK[UI.track], plate_held[i] ? 1.0f : 0.3f);
 }
 
+static void keys_focus(int item)          /* FOCUS (R03): a plate plays (PLATE_MS), a preset plate / a switch is chosen */
+{
+  if (item < 25) plate_play(item, 0);
+  else if (item >= 30 && item < 34) keys_preset(item - 30);
+  else if (item >= 40 && item < 43) keys_toggle(item - 40);
+}
+
 static void keys_enter(void)
 {
   page_enter();
+  kb_down = 0; plate_stop();
   for (int i = 0; i < 4; i++) if (plate_held[i]) { rp_send(RP_CMD_NOTE_OFF, UI.track, plate_held[i] - 1, 0, 0); plate_held[i] = 0; }
 }
 
 static const char *const KEYS_HELP[] = {
-  "TABS  or  < >", "ARP / KEYBOARD / PRESETS",
+  "TABS", "tap: ARP / KEYBOARD / PRESETS",
   "ENCODER 1-4", "the four values shown",
-  "F1 F2 F3", "ARP, HOLD, LEGATO on / off",
-  "F4 / F5 / F6", "strike / mute / next preset (KEYBOARD: MIDI OMNI or MULTI)",
-  "PADS 1-4", "choose preset voltage 1-4",
-  "PADS 5 6 7 8", "ARP, HOLD, LEGATO, next arp mode",
-  "PADS 9 10", "octave - / +",
-  "PADS 11 12", "arp rate - / +",
-  "PADS 13-16", "touch plates: C E G C on the track",
+  "TOUCH", "a plate plays it; tap preset 1-4, ARP, HOLD, LEGATO",
+  "F1 F2 F3", "ARP, HOLD, LEGATO on / off (lit = on)",
+  "F4 / F5 / F6", "strike / mute / next preset (KEYBOARD: MIDI)",
   "A / B / DATA", "track / sound / pattern (cued)",
+  "SHIFT", "tap = latched (chip bottom right); tap again = off",
+  "FOCUS", "hold DATA pressed 0.6 s: DATA walks, a push uses",
   "RETURN", "back to PLAY",
+  "PADS 1-8 (FM)", "preset 1-4, ARP, HOLD, LEGATO, arp mode",
+  "PADS 9-16 (FM)", "octave -/+, rate -/+, plates C E G C",
 };
-const rp_page RP_PG_KEYS = { "KEYS", KEYS_TABS, 3, keys_enter, keys_draw, keys_event, keys_pads, KEYS_HELP, sizeof KEYS_HELP / sizeof KEYS_HELP[0] / 2 };
+const rp_page RP_PG_KEYS = { "KEYS", KEYS_TABS, 3, keys_enter, keys_draw, keys_event, keys_pads, KEYS_HELP, sizeof KEYS_HELP / sizeof KEYS_HELP[0] / 2,
+                             0, keys_focus };
 
 /* =====================================================================================================================
  * FX – the spring, the levelling amplifier, the mixer
@@ -638,7 +692,9 @@ static void fx_leveler(void)
     float a0 = (-38.0f + 76.0f * (float)k / 12.0f) / 360.0f, a1 = (-38.0f + 76.0f * (float)(k + 1) / 12.0f) / 360.0f;
     vg_line((float)px + fsin(a0) * 118.0f, (float)py - fsin(a0 + 0.25f) * 118.0f, (float)px + fsin(a1) * 118.0f, (float)py - fsin(a1 + 0.25f) * 118.0f, 2.0f, RPC_BLACK);
   }
-  vg_text("GAIN REDUCTION  dB", BX + 133, BY + 100, VG_SMALL, RPC_BLACK, VG_CENTER);
+  /* R19: the words sit left of where the needle rests (it rests at the right, at 0), so it never runs through them */
+  vg_text("GAIN RED.", BX + 22, BY + 96, VG_SMALL, RPC_BLACK, VG_LEFT);
+  vg_text("dB", BX + 22, BY + 110, VG_SMALL, RPC_BLACK, VG_LEFT);
   a = (38.0f - 76.0f * vd_sqrt(gr / 20.0f)) / 360.0f; sn = fsin(a); cs = fsin(a + 0.25f);
   vg_line((float)px + sn * 62.0f, (float)py - cs * 62.0f, (float)px + sn * 126.0f, (float)py - cs * 126.0f, 2.5f, RPC_PANEL_DK);
   rpw_panel(280, BY, 190, BH, "LEVELLING AMP");
@@ -657,7 +713,9 @@ static void fx_mixer(void)
     static const char *const NM[8] = { "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8" };
     const rp_sound *s = rp_snd(t);
     int x = BX + 4 + t * 57, sel = t == UI.track, m = (RP.mute >> t) & 1, so = (RP.solo >> t) & 1;
-    if (sel) vg_round(x, BY + 2, 53, BH - 4, 4, RPC_PANEL_DK);
+    /* the selected strip: a cream frame (R12: a dark ground under it took the slider slot below 3 : 1) + its label inverted */
+    if (sel) vg_frame(x, BY + 2, 53, BH - 4, 2, RPC_CREAM);
+    rpui_focus_item(t, x, BY + 2, 53, BH - 4);
     rpw_led(x + 11, BY + 13, 5, RPC_LAMP, rpui_glow(t));             /* calm (R02) */
     /* M / S: always lettered; when on, inverted in a cream box */
     if (m) vg_round(x + 21, BY + 5, 14, 16, 2, RPC_CREAM);
@@ -673,17 +731,17 @@ static void fx_draw(void)
 {
   int tab = UI.tab[RPP_FX];
   if (tab == 0) {
-    static const char *const cap[6] = { "", "", "", "STRIKE", "MUTE", "" };
+    static const char *const cap[6] = { "-", "-", "-", "STRIKE", "MUTE", "-" };
     fx_spring();
     for (int i = 0; i < 4; i++) rpw_fx(i, RP_FX_SPRING_MIX + i);
     rpw_softkeys(cap, common_lit());
   } else if (tab == 1) {
-    static const char *const cap[6] = { "ON", "LIMIT", "", "STRIKE", "MUTE", "" };
+    static const char *const cap[6] = { "ON", "LIMIT", "-", "STRIKE", "MUTE", "-" };
     fx_leveler();
     for (int i = 0; i < 4; i++) rpw_fx(i, RP_FX_COMP_PEAK + i);
     rpw_softkeys(cap, (RP.fx[RP_FX_COMP_ON] > 0.5f ? 1u : 0u) | (RP.fx[RP_FX_COMP_MODE] > 0.5f ? 2u : 0u) | common_lit());
   } else {
-    static const char *const cap[6] = { "", "", "", "STRIKE", "MUTE", "SOLO" };
+    static const char *const cap[6] = { "-", "-", "-", "STRIKE", "MUTE", "SOLO" };
     fx_mixer();
     rpw_param(0, RP_LEVEL); rpw_param(1, RP_PAN); rpw_param(2, RP_SEND); rpw_fx(3, RP_FX_MASTER);
     rpw_softkeys(cap, common_lit() | ((RP.solo >> UI.track) & 1 ? 32u : 0u));
@@ -701,6 +759,11 @@ static int fx_event(const vibe_event *e)
     return 1;
   }
   if (common_keys(e)) return 1;
+  if (tab == 2 && e->type == VIBE_EV_TOUCH && e->id == VIBE_TOUCH_DOWN) {   /* a tap on a strip selects its track */
+    int x = VIBE_TOUCH_X(e), y = VIBE_TOUCH_Y(e);
+    if (y >= BY && y < BY + BH && x >= BX + 4 && x < BX + 4 + 8 * 57) { rpui_set_track((x - BX - 4) / 57); return 1; }
+    return 0;
+  }
   if (e->type != VIBE_EV_BUTTON) return 0;
   if (tab == 1 && (e->id == VB_F1 || e->id == VB_F2)) {
     int fx = e->id == VB_F1 ? RP_FX_COMP_ON : RP_FX_COMP_MODE;
@@ -715,16 +778,17 @@ static int fx_event(const vibe_event *e)
 }
 
 static const char *const FX_HELP[] = {
-  "TABS  or  < >", "SPRING / LEVELER / MIXER",
-  "SPRING 1-4", "mix, decay, tone, drip",
-  "LEVELER 1-4", "peak reduction, gain, mode, on",
-  "LEVELER F1 / F2", "in circuit / limit",
-  "MIXER 1-4", "level, pan, send of the strip + master",
-  "MIXER A", "choose the strip (the track)",
-  "MIXER F6", "solo the strip",
+  "TABS", "tap: SPRING / LEVELER / MIXER",
+  "SPRING 1-4", "SPRING (its level), DECAY, TONE, DRIP",
+  "LEVELER 1-4", "PEAK RD, GAIN, MODE, ON;  F1 ON, F2 LIMIT",
+  "MIXER 1-4", "LEVEL, PAN, SEND of the strip + MASTER",
+  "MIXER", "A or a tap on a strip = the track;  F6 SOLO",
   "F4 / F5", "strike the track / mute it",
-  "PADS 1-8 / 9-16", "play the tracks / mute them",
-  "B / DATA", "sound / pattern (cued)",
+  "A / B / DATA", "track / sound / pattern (cued)",
+  "SHIFT", "tap = latched (chip bottom right); tap again = off",
+  "FOCUS", "hold DATA pressed 0.6 s: DATA walks, a push uses",
   "RETURN", "back to PLAY",
+  "PADS (VIBE FM)", "1-8 play the tracks, 9-16 mute them",
 };
-const rp_page RP_PG_FX = { "FX", FX_TABS, 3, page_enter, fx_draw, fx_event, 0, FX_HELP, sizeof FX_HELP / sizeof FX_HELP[0] / 2 };
+static void fx_focus(int item) { if (UI.tab[RPP_FX] == 2 && item < RP_TRACKS) rpui_set_track(item); }
+const rp_page RP_PG_FX = { "FX", FX_TABS, 3, page_enter, fx_draw, fx_event, 0, FX_HELP, sizeof FX_HELP / sizeof FX_HELP[0] / 2, 0, fx_focus };

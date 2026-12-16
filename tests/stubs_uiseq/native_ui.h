@@ -13,6 +13,15 @@ typedef struct {
   uint32_t pad_rgb[16]; float pad_lv[16]; unsigned pads_set;
   unsigned ms;                  /* rpui_ms(): the test moves the clock */
   int      glow_calls;          /* rpui_glow() was asked (a pad / lamp follows the sound only through it) */
+  char     legend[4][16];       /* rpui_legend: A, B, DATA, PUSH as the page said this frame ("" = the global meaning) */
+  int      legend_calls;
+  int      focus_items;         /* rpui_focus_item calls this frame */
+  int      conf_act, undo_act;  /* the confirm / undo stand-in (rp_ui.c's semantics) */
+  unsigned conf_until;
+  int      trig;                /* rpui_trig: 1 while the STRIKE key is down */
+  int      mutes_toggled;       /* rpui_mute_toggle calls */
 } nat_state;
 extern nat_state NAT;
+void nat_frame(void);           /* clear the per-frame records before a page draws */
+void nat_action(void);          /* rp_ui.c's event wrapper: an action that neither confirmed nor undid disarms both */
 #endif
