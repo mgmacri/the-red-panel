@@ -182,6 +182,7 @@ void rp_voice_render(float *l, float *r, float *send, int frames, float bpm)
     src[RP_SRC_PRESSURE] = v->press;
     src[RP_SRC_KEY] = vd_clamp((v->cur - 60.0f) * (1.0f / 48.0f), -1.0f, 1.0f);
     src[RP_SRC_SVS] = mo.svs;
+    ST.svs_stage[t] = mo.svs_stage;
     src[RP_SRC_PRESET] = v->preset;
     for (int s = 0; s < RP_SRC_COUNT; s++) { if (!finite_f(src[s])) src[s] = 0.0f; ST.src[t][s] = src[s]; }
 

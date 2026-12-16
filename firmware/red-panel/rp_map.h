@@ -39,12 +39,6 @@ float rp_unmap_rnd_hz(float hz);
 float rp_unmap_porta_s(float s);
 float rp_unmap_level(float gain);
 
-/* rp_param_format() cannot know which unit RP_MOD_RATE (Hz / ratio) and RP_PULSE_RATE (Hz / division) are in: it
- * prints Hz. This one looks at the sound's own RP_MOD_RANGE / RP_PULSE_MODE: p = the sound's RP_P_COUNT values. */
-void rp_param_format_snd(int param, const float *p, char *buf);
-
-/* [A] frames rendered by rp_voice_render since init: the audio flow's sample clock (the arpeggiator runs on it, so
- * it stays sample accurate however main.c combines the event horizons of rp_seq_run and rp_keys_run). */
-uint32_t rp_voice_frames(void);
+/* rp_param_format_snd() and rp_voice_frames() are part of the contract now: rp.h. */
 
 #endif

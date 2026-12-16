@@ -246,9 +246,11 @@ static void svs(void)
     p[RP_SVS_CLOCK] = rp_param_from_choice(RP_SVS_CLOCK, 0);
     tick(0, 120, &o);
     CHECK(o.svs == V[0], "before the first note: stage 1");
+    CHECK(o.svs_stage == 0, "before the first note: svs_stage 0");
     for (int i = 0; i < 12; i++) {
       rp_mod_gate(0, 1, 1); tick(0, 120, &o);
       CHECK(o.svs == V[i % stages], "%d stages, note %d: got %g want %g", stages, i, o.svs, V[i % stages]);
+      CHECK(o.svs_stage == i % stages, "%d stages, note %d: svs_stage %d", stages, i, o.svs_stage);
       rp_mod_gate(0, 0, 0); tick(0, 120, &o);
       CHECK(o.svs == V[i % stages], "holds between notes");
       rp_mod_gate(0, 1, 0); tick(0, 120, &o);

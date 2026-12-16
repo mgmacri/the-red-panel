@@ -22,7 +22,6 @@ VIBE_PARALLEL_AUDIO
 
 #define BEND_RANGE_ST   2.0f      /* pitch bend range in semitones (a +-12 option is planned: make it a project setting) */
 #define SOFT_KNEE       0.9f      /* the output clipper is the identity below this */
-#define TICKS_PER_BEAT  96        /* ST.tick counts 1/24 steps; a quarter note is four steps */
 
 /* ---- [C] which note a key / MIDI note started, and on which track – so its note-off finds it again even when the
  *      octave, the transpose or the selected track moved while it was held ---------------------------------------- */
@@ -36,12 +35,18 @@ static float master_now;             /* the smoothed master gain */
 static float k_smooth, k_click;      /* one-pole factors, computed once in init (vd_coef is not for the audio flow) */
 static float click_env, click_ph, click_hz;
 static int   click_beat = -1;        /* the quarter the metronome last clicked on, -1 = not playing */
+static float click_q = -1.0f;        /* the position (quarters) at the end of the last chunk */
 static int   bad_blocks;             /* blocks in a row that had to be silenced */
 
 static int clampi(int v, int a, int b) { return v < a ? a : (v > b ? b : v); }
 
-/* MIDI channels 1-8 address tracks 1-8 (a DAW's eight lanes); everything else plays the selected track */
-static int track_of_channel(int ch) { return ch >= 0 && ch < RP_TRACKS ? ch : rp_ui_track(); }
+/* RP.keys.midi_mode (KEYS page, KEYBOARD tab): OMNI (default) = every channel plays the selected track, so a
+   one-channel keyboard follows the panel; MULTI = channels 1-8 address tracks 1-8 (a DAW's eight lanes), the rest
+   the selected track. A held note remembers its track (midi_track), so switching mid-note never hangs one. */
+static int track_of_channel(int ch)
+{
+  return RP.keys.midi_mode == RP_MIDI_MULTI && ch >= 0 && ch < RP_TRACKS ? ch : rp_ui_track();
+}
 
 static void forget_held(void)
 {
@@ -124,7 +129,7 @@ void vibe_on_init(float sample_rate)
   rp_ui_init();
   forget_held();
   k_smooth = vd_coef(0.02f, RP_SR); k_click = vd_coef(0.012f, RP_SR);
-  master_now = 0.0f; click_env = 0.0f; click_beat = -1; bad_blocks = 0;
+  master_now = 0.0f; click_env = 0.0f; click_beat = -1; click_q = -1.0f; bad_blocks = 0;
   /* the keyboard's octave is the project's (RP.keys.octave, the KEYS page), so the SDK must not move it as well */
   vibe_notes(VIBE_NOTES | VIBE_NOTES_OWN_OCTAVE);
 }
@@ -147,7 +152,7 @@ void vibe_on_event(const vibe_event *e)
   case VIBE_EV_BUTTON:               /* a UI that leaves OCT -/+ alone still gets a keyboard that moves */
     if (e->down && (e->id == VB_OCT_DOWN || e->id == VB_OCT_UP)) {
       RP.keys.octave = (int8_t)clampi(RP.keys.octave + (e->id == VB_OCT_UP ? 1 : -1), -4, 4);
-      rp_edit_touch();
+      rp_edit_touch_global();
     }
     break;
   default: break;
@@ -193,18 +198,25 @@ static void dispatch(const rp_cmd *c)
   }
 }
 
-/* the metronome: a short sine ping on every quarter, higher on the first of four */
-static void click_check(void)
+/* the metronome: a short sine ping on every quarter, higher on the first of four. q1 = the sequencer's position in
+   quarters at the END of this chunk (rp_seq_beat_phase: right at every pattern scale), qpf = quarters per frame.
+   Returns the frame of the chunk where the quarter begins, -1 = no click in this chunk. */
+static int click_check(int n, float q1, float qpf)
 {
-  if (!ST.playing || !RP.metronome) { click_beat = -1; return; }
-  int beat = ST.tick / TICKS_PER_BEAT;
-  if (ST.tick < 0 || beat == click_beat) return;
+  if (!RP.metronome || !(q1 >= 0.0f) || !(qpf > 0.0f)) { click_beat = -1; click_q = -1.0f; return -1; }
+  if (q1 < click_q - 1e-4f) click_beat = -1;          /* the pattern started over: its first quarter clicks again */
+  click_q = q1;
+  int beat = (int)q1;
+  if (beat == click_beat) return -1;
+  float back = (q1 - (float)beat) / qpf;              /* frames from the quarter's start to the chunk's end */
   click_beat = beat;
-  click_env = 0.3f; click_ph = 0.0f;
+  if (back > (float)n + 1.0f) return -1;              /* switched on (or joined) in the middle of a quarter */
+  int at = n - 1 - (int)back;
   click_hz = (beat & 3) == 0 ? 1760.0f : 1175.0f;
+  return at < 0 ? 0 : (at > n - 1 ? n - 1 : at);
 }
 
-static void render_chunk(float *out_l, float *out_r, int n, float bpm)
+static void render_chunk(float *out_l, float *out_r, int n, float bpm, float q1)
 {
   for (int i = 0; i < n; i++) chunk_l[i] = chunk_r[i] = chunk_send[i] = 0.0f;
   rp_voice_render(chunk_l, chunk_r, chunk_send, n, bpm);
@@ -214,10 +226,11 @@ static void render_chunk(float *out_l, float *out_r, int n, float bpm)
   float m = RP.fx[RP_FX_MASTER];
   m = m < 0.0f ? 0.0f : (m > 1.0f ? 1.0f : m);
   const float target = m * m;                         /* square law: the top half of the knob is the useful 12 dB */
-  click_check();
+  const int click_at = click_check(n, q1, bpm / (60.0f * RP_SR));
   const float smooth = k_smooth, click_dec = k_click, click_dt = click_hz / RP_SR;
   for (int i = 0; i < n; i++) {
     master_now = target + (master_now - target) * smooth;
+    if (i == click_at) { click_env = 0.3f; click_ph = 0.0f; }
     float l = chunk_l[i] * master_now, r = chunk_r[i] * master_now;
     if (click_env > 1e-4f) {                          /* after the master: the click keeps its level */
       float c = vd_sin(click_ph) * click_env;
@@ -244,11 +257,13 @@ void vibe_on_audio(const float *in, float *out_l, float *out_r, int frames)
     int want = frames - pos; if (want > RP_MAX_CHUNK) want = RP_MAX_CHUNK;
     int span = rp_seq_run(want);                      /* the sequencer's trigs due now; its clock moves on by `span` */
     if (span < 1) span = 1; else if (span > want) span = want;
+    const float q_end = rp_seq_beat_phase();          /* quarters at the end of the span (-1: stopped) */
     for (int done = 0; done < span;) {
       float bpm = rp_seq_bpm();
       int n = rp_keys_run(span - done, bpm);          /* the keyboard's / arpeggiator's notes due now */
       if (n < 1) n = 1; else if (n > span - done) n = span - done;
-      render_chunk(out_l + pos + done, out_r + pos + done, n, bpm);
+      float q1 = q_end < 0.0f ? -1.0f : q_end - (float)(span - done - n) * bpm / (60.0f * RP_SR);
+      render_chunk(out_l + pos + done, out_r + pos + done, n, bpm, q1);
       done += n;
     }
     pos += span;
@@ -283,6 +298,7 @@ void vibe_on_audio(const float *in, float *out_l, float *out_r, int frames)
 
 void vibe_on_draw(uint16_t *fb)
 {
+  rp_cmd_retry();                    /* note offs / controller values that found the ring full (review A2) */
   rp_ui_draw(fb);
   rp_daw_sync();
   rp_store_tick();

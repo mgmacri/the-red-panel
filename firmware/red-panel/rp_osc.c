@@ -23,15 +23,20 @@
  *             triangle -> parabolic sine, saw -> parabola, square -> triangle). A real integrator would drift; this
  *             cannot, has no DC, and leaves the pitch exactly where it was at any index. All partials move together
  *             (harmonic k gets k x the offset) as when the core of an analogue harmonic oscillator is modulated.
- *   Folder    The 259's timbre circuit is five deadband cells in parallel with the direct path; summed, that is a
- *             piecewise-linear zigzag. The slopes come from the resistor ratios of the circuit as published in the
- *             literature (Esqueda, Pöntynen, Parker, Bilbao, DAFx-17). Only the NONLINEAR part (zero below the
- *             first threshold) is antialiased: the oscillator is evaluated a second time half a sample earlier, the
- *             cells run at 2x with first-order antiderivative antialiasing (in double: the difference of
- *             antiderivatives cancels badly in float) and an 11-tap half-band brings them back. The linear part
- *             only gets the matching 3-sample delay, so FOLD = 0 is exactly clean. On top, the drive is held back
- *             where the folded spectrum would not fit under ~0.9 fs (a very high note cannot have "many folds"
- *             below Nyquist). The output is divided by the exact peak of the transfer curve over the input range.
+ *   Folder    259-style: the direct path plus folding cells, i.e. a piecewise-linear transfer curve g(v), v = drive x
+ *             input + offset. g is v up to |v| = 1, then a trapezoid: flat shoulders of width 1.5 at +-1 joined by
+ *             slopes of 2 (period 5). It is NOT the 259's resistor-ratio zigzag, whose folds grow taller one after the
+ *             other: there a tone gets duller every time its peak crosses a new fold (a sine's spectral centroid fell
+ *             from 3.2 to 2.4 harmonics between FOLD 0.2 and 0.3, and so on four times over the knob). Equal shoulders
+ *             make "more FOLD never duller" hold to within ~0.5 harmonic (notes/osc.md). Only the NONLINEAR part
+ *             N = g - v (zero below the threshold) is antialiased: the oscillator is evaluated a second time half a
+ *             sample earlier, N runs at 2x with first-order antiderivative antialiasing (closed form, periodic; in
+ *             double: the difference of antiderivatives cancels badly in float) and an 11-tap half-band brings it
+ *             back. The direct path gets the matching 3.25-sample delay (2 + a Thiran allpass), so FOLD = 0 is clean;
+ *             once folding, the direct path goes through the same 2-point means and half-band, so that the two cancel
+ *             exactly on the shoulders. The drive is held back where the folded spectrum would not fit under ~0.5 fs
+ *             (a very high note cannot have "many folds" below Nyquist). The output is divided by the exact peak of
+ *             the transfer curve over the input range (+ 30 % headroom once folding).
  *   Wood      Four modal resonators with bar / box ratios (1 : 1.58 : 2.76 : 5.40), a fixed "body" like a marimba
  *             bar over its box, tuned by WOOD TONE from a 90 Hz log to a 700 Hz block, plus an asymmetric soft
  *             saturation (softer on the positive side -> even harmonics). `wood` crossfades it in; at 0 the stage
@@ -39,11 +44,15 @@
  *   Life      Per track, from its own deterministic PRNG: a pitch drift of at most +-1.5 cents and harmonic levels
  *             that sag by at most 0.5 dB, both wandering with a ~0.6 s time constant.
  *
- * CONTROL RATE. The input is latched every SEG = 32 samples of the voice's own clock and every gain runs a linear ramp
- * towards its new value over exactly those 32 samples (half of the way per segment) – NOT "over the chunk": the sequencer may cut a chunk down to one
- * frame exactly where parameter locks jump. All per-segment maths (levels, window, tilt, fades, folder peak, body
- * coefficients) happens at the latch; the per-sample loops only add and multiply. The frequency alone follows the
- * caller's chunk: it glides to `in->freq` within the call, linear in the phase increment.
+ * CONTROL RATE. The input is latched every SEG = 32 samples of the voice's own clock, NOT per chunk (the sequencer may
+ * cut a chunk down to one frame exactly where parameter locks jump). Every gain (8 harmonic levels incl. the loudness
+ * normalisation, FM index, AM, the 4 mod shape weights, fold drive, offset, the folder's make-up gain, wood amount) runs
+ * a per-sample linear ramp over those 32 samples to the segment's end value, which goes half of the way to the target,
+ * or less while the folder is in: there the parameters may move the folder's input by at most FOLD_SLEW units per
+ * second (silence -> full fold takes ~8 ms). The folder's make-up gain is not ramped towards its own target but follows
+ * the drive and offset in force. All per-segment maths (levels, window, tilt, fades, folder peak, body coefficients)
+ * happens at the latch; the per-sample loops only add and multiply. The frequency alone follows the caller's chunk:
+ * it glides to `in->freq` within the call, linear in the phase increment.
  */
 #include "rp.h"
 
@@ -89,9 +98,15 @@ static double taylor_sin(double x)                     /* 0 .. pi/2, error < 1e-
 #define DRIFT_MAX  0.00087f    /* 1.5 cents */
 #define WANDER_MAX 0.06f       /* a harmonic sags by up to 0.5 dB */
 #define FOLD_D0    0.9f        /* folder drive at fold = 0: the hottest slider set (1.08) stays under the first threshold */
-#define FOLD_DMAX  10.0f       /* fold = 1 drives past the last threshold (9.1); linear: the cells are evenly spaced */
+#define FOLD_DMAX  12.0f       /* fold = 1: a full-level sine crosses ~9 corners per quarter cycle (see notes/osc.md) */
+#define FOLD_P     1.5f        /* the folder's shoulders: width of the flat top at +-1, in units of the input */
+#define FOLD_S     2.0f        /* the slope between two shoulders (the linear zone has slope 1) */
+#define FOLD_H     (FOLD_P + 2.0f / FOLD_S)   /* half a period of the folds beyond the linear zone: 2.5 */
+#define FOLD_HEAD  0.30f       /* once driven, the shoulders sit at 1 / (1 + FOLD_HEAD) = 0.77 of full scale */
 #define FOLD_SYM   0.35f       /* offset per unit of extra drive at full SYM */
-#define FOLD_BW    0.9f        /* the folded spectrum (Carson-style estimate) may reach this x fs, see fold_limit() */
+#define FOLD_SLEW  2000.0f     /* parameter changes may move the folder's input by at most this many units per second */
+#define FOLD_BW    0.5f        /* the folded spectrum (Carson-style estimate) may reach this x fs, see fold_limit() */
+#define LIN_AP     (-0.11111111f) /* first-order Thiran allpass, 1.25 samples: (1 - 1.25) / (1 + 1.25) */
 #define HB1        0.305638f   /* half-band decimator, taps at +-1, +-3, +-5 (centre 0.5): -30 dB from 0.66 fs up */
 #define HB3        (-0.075665f)
 #define HB5        0.020027f
@@ -99,15 +114,12 @@ static double taylor_sin(double x)                     /* 0 .. pi/2, error < 1e-
 #define WOOD_OCT   2.96f       /* 90 Hz .. 700 Hz */
 #define WOOD_DRIVE 1.6f
 #define WOOD_DRY   0.55f       /* how much of the direct signal excites the saturator beside the body */
-#define WOOD_COMP  1.30f       /* make-up so that WOOD does not move the level (measured, see notes/osc.md) */
+#define WOOD_COMP  1.15f       /* make-up so that WOOD does not move the level (measured, see notes/osc.md) */
 #define NMODE      4
 static const float MODE_RATIO[NMODE] = { 1.0f, 1.58f, 2.76f, 5.40f };   /* box plate mode + free bar partials */
 static const float MODE_Q[NMODE]     = { 16.0f, 20.0f, 14.0f, 10.0f };  /* wood is lossy, the more the higher */
 static const float MODE_GAIN[NMODE]  = { 1.4f, 0.9f, 1.0f, 0.7f };
 
-/* the folder: thresholds (first = 1) and slope changes (direct path = 1), filled at init from the resistor ratios */
-#define NCELL 5
-static float FT[NCELL], FG[NCELL];
 
 /* ---- state --------------------------------------------------------------------------------------------------------- */
 /* everything that ramps: value in force, target, step per sample */
@@ -116,15 +128,16 @@ enum { R_A, R_PMI = R_A + RP_HARM, R_AM, R_MW, R_DRIVE = R_MW + 4, R_OFF, R_FG, 
 typedef struct {
   uint32_t ph, inc;                      /* the master phase and its increment (2^32 = one turn) */
   uint32_t mph, minc;                    /* the modulation oscillator */
-  float cur[R_N], tgt[R_N], step[R_N];
+  float cur[R_N], tgt[R_N], end[R_N], step[R_N];   /* in force, where the knobs are, where this segment's ramp ends */
   int32_t rem;                           /* samples left in the running segment, 0 = latch */
   uint8_t fresh;                         /* 1 = snap every ramp at the next latch */
   uint8_t mod_on, am_on, fold_on, wood_on, top;   /* what this segment needs; top = highest sounding harmonic + 1 */
   float mod_last, pm_last;               /* the mod oscillator's last sample and last phase offset (turns) */
   double fx1, fF1;                       /* ADAA: the last folder input and its antiderivative */
-  float fnh[5], fnf[3], fdl[3];          /* half-band history (half / full samples), the linear path's delay */
+  float fnh[5], fnf[3], fdl[3], fdo[3];  /* half-band history (half / full samples), the linear path's and the offset's delay */
+  float fap;                             /* the linear path's fractional delay (allpass output) */
   int32_t fquiet;                        /* frames since the cells last put out anything */
-  float pk_drive, pk_off;                /* cache: tgt[R_FG] belongs to this drive / offset */
+  float pk_drive, pk_off, pk_fg;         /* cache: pk_fg = 1 / peak of the folder at this drive / offset */
   float dc_x1, dc_y1;
   float tone_s, tone_c;                  /* smoothed wood tone, the tone the coefficients are for */
   float bx1, bx2, by1[NMODE], by2[NMODE], bb0[NMODE], ba1[NMODE], ba2[NMODE];
@@ -143,7 +156,11 @@ static float  sr_, inv_sr, dc_r;
 float rp_osc_life = 1.0f;
 
 static inline float fin(float v, float lo, float hi) { return !(v >= lo) ? lo : (v > hi ? hi : v); }   /* NaN -> lo */
-static inline float rnd01(uint32_t *s) { uint32_t x = *s; x ^= x << 13; x ^= x >> 17; x ^= x << 5; *s = x; return (float)(x >> 8) * (1.0f / 16777216.0f); }
+static inline float rnd01(uint32_t *s)
+{
+  uint32_t x = *s; x ^= x << 13; x ^= x >> 17; x ^= x << 5; *s = x;
+  return (float)(x >> 8) * (1.0f / 16777216.0f);
+}
 static inline float flush(float v) { return (v < 1e-15f && v > -1e-15f) ? 0.0f : v; }
 
 /* ---- init / reset -------------------------------------------------------------------------------------------------- */
@@ -153,9 +170,9 @@ void rp_osc_reset(int track)
   osc_t *s = &osc[track];
   memset(s, 0, sizeof *s);
   s->fresh = 1; s->tone_c = -1.0f; s->fquiet = 1000;
-  s->cur[R_MW] = s->tgt[R_MW] = 1.0f;
-  s->cur[R_DRIVE] = s->tgt[R_DRIVE] = s->pk_drive = FOLD_D0;
-  s->cur[R_FG] = s->tgt[R_FG] = 1.0f / FOLD_D0;
+  s->cur[R_MW] = s->tgt[R_MW] = s->end[R_MW] = 1.0f;
+  s->cur[R_DRIVE] = s->tgt[R_DRIVE] = s->end[R_DRIVE] = s->pk_drive = FOLD_D0;
+  s->cur[R_FG] = s->tgt[R_FG] = s->end[R_FG] = s->pk_fg = 1.0f / FOLD_D0;
   s->rng = (0x9E3779B9u * (uint32_t)(track + 1)) ^ 0x5bd1e995u;
   for (int i = 0; i <= RP_HARM; i++) {                 /* start somewhere in the wander, each track somewhere else */
     float r = rnd01(&s->rng);
@@ -179,14 +196,6 @@ void rp_osc_init(float sr)
     tbl[i] = (float)(quad >= 2 ? -v : v);
   }
 
-  /* The timbre circuit: cell k passes (R2 / (R1k + R2)) x (|v| - 6 V x R1k / R2) above its threshold and nothing
-     below; the summing amplifier weights the cells and the direct path (x5). In order of threshold: */
-  static const float r1[NCELL]  = { 10.0f, 30.0f, 49.9f, 68.0f, 91.0f };              /* kOhm, R2 = 100k */
-  static const float mix[NCELL] = { -12.0f, 17.647f, -27.777f, 36.363f, -21.428f };
-  for (int k = 0; k < NCELL; k++) {
-    FT[k] = r1[k] / r1[0];                             /* thresholds relative to the first */
-    FG[k] = mix[k] * (100.0f / (r1[k] + 100.0f)) / 5.0f;   /* slope change relative to the direct path */
-  }
   for (int t = 0; t < RP_TRACKS; t++) rp_osc_reset(t);
 }
 
@@ -222,23 +231,53 @@ static inline void mod_sample(uint32_t mph, float dt, const float *w, float *m, 
 }
 
 /* ---- the folder ---------------------------------------------------------------------------------------------------- */
-static inline float fold_n(float v)                    /* the nonlinear part of the transfer curve (odd) */
+/* The transfer curve g(v): odd; v itself up to |v| = 1; beyond, a trapezoid wave in u = |v| - 1 with period 2H that
+   starts on its +1 shoulder: +1 for P, down with slope S to -1, -1 for P, up with slope S to +1, ... The direct path
+   carries v; the folder proper is the NONLINEAR part N(v) = g(v) - v, which is 0 below the threshold. */
+static inline double fold_m(double u)                  /* u >= 0 -> u mod 2H */
 {
-  float a = vd_absf(v), n = 0.0f;
-  for (int k = 0; k < NCELL; k++) { float u = a - FT[k]; if (u > 0.0f) n += FG[k] * u; }
+  const double p2 = 2.0 * (double)FOLD_H;
+  return u - p2 * (double)(int32_t)(u * (1.0 / p2));
+}
+static inline float fold_trap(float m)                 /* the trapezoid at m in [0, 2H) */
+{
+  if (m < FOLD_P) return 1.0f;
+  if (m < FOLD_H) return 1.0f - FOLD_S * (m - FOLD_P);
+  if (m < FOLD_H + FOLD_P) return -1.0f;
+  return -1.0f + FOLD_S * (m - FOLD_H - FOLD_P);
+}
+static inline float fold_g(float v)                    /* the whole curve (for the peak) */
+{
+  const float a = vd_absf(v);
+  if (a <= 1.0f) return v;
+  const float y = fold_trap((float)fold_m((double)a - 1.0));
+  return v < 0.0f ? -y : y;
+}
+static inline float fold_n(float v)                    /* the nonlinear part (odd) */
+{
+  const float a = vd_absf(v);
+  if (a <= 1.0f) return 0.0f;
+  const float n = fold_trap((float)fold_m((double)a - 1.0)) - a;
   return v < 0.0f ? -n : n;
 }
-static inline double fold_F(double v)                  /* its antiderivative (even) */
+static inline double fold_F(double v)                  /* its antiderivative (even, 0 below the threshold) */
 {
-  double a = v < 0.0 ? -v : v, F = 0.0;
-  for (int k = 0; k < NCELL; k++) { double u = a - (double)FT[k]; if (u > 0.0) F += 0.5 * (double)FG[k] * u * u; }
-  return F;
+  const double a = v < 0.0 ? -v : v;
+  if (a <= 1.0) return 0.0;
+  /* the trapezoid has no mean over a period, so its integral is periodic: I(m), piecewise quadratic */
+  const double m = fold_m(a - 1.0), P = (double)FOLD_P, H = (double)FOLD_H, S = (double)FOLD_S;
+  double I;
+  if (m < P) I = m;
+  else if (m < H) { const double t = m - P; I = P + t - 0.5 * S * t * t; }
+  else if (m < H + P) I = P - (m - H);
+  else { const double t = m - H - P; I = -t + 0.5 * S * t * t; }
+  return 0.5 + I - 0.5 * a * a;                        /* int_0^a g - a^2 / 2 */
 }
 /* one step of first-order ADAA: the mean of fold_n along the straight line from the last input to x */
 static inline float adaa(double *x1, double *F1, double x)
 {
   float n = 0.0f;
-  if (x > 1.0 || x < -1.0 || *x1 > 1.0 || *x1 < -1.0) {              /* below the first threshold there is nothing to fold */
+  if (x > 1.0 || x < -1.0 || *x1 > 1.0 || *x1 < -1.0) {              /* below the threshold there is nothing to fold */
     const double F = fold_F(x), dx = x - *x1;
     n = (dx > 1e-5 || dx < -1e-5) ? (float)((F - *F1) / dx) : fold_n((float)(0.5 * (x + *x1)));
     *F1 = F;
@@ -246,28 +285,42 @@ static inline float adaa(double *x1, double *F1, double x)
   *x1 = x;
   return n;
 }
-/* the exact peak of drive * x + N(drive * x + off) - N(off) for x in -1..1: a piecewise-linear curve peaks at an end
-   or at a kink */
+/* the exact peak of g(drive * x + off) - g(off) for x in -1..1: a piecewise-linear curve peaks at an end or at a corner */
 static float fold_peak(float drive, float off)
 {
-  const float lo = off - drive, hi = off + drive, n0 = fold_n(off);
-  float pk = 0.0f, v = vd_absf(drive + fold_n(hi) - n0);
+  const float lo = off - drive, hi = off + drive, g0 = fold_g(off);
+  float pk = vd_absf(fold_g(hi) - g0), v = vd_absf(fold_g(lo) - g0);
   if (v > pk) pk = v;
-  v = vd_absf(-drive + fold_n(lo) - n0); if (v > pk) pk = v;
-  for (int k = 0; k < NCELL; k++)
-    for (int sg = -1; sg <= 1; sg += 2) {
-      float t = (float)sg * FT[k];
-      if (t > lo && t < hi) { v = vd_absf(t - off + fold_n(t) - n0); if (v > pk) pk = v; }
-    }
+  const float far = vd_absf(lo) > vd_absf(hi) ? vd_absf(lo) : vd_absf(hi);
+  static const float CORNER[4] = { 0.0f, FOLD_P, FOLD_H, FOLD_H + FOLD_P };
+  for (float base = 1.0f; base <= far; base += 2.0f * FOLD_H)          /* a few periods at most: drive <= 12 */
+    for (int j = 0; j < 4; j++)
+      for (int sg = -1; sg <= 1; sg += 2) {
+        const float t = (float)sg * (base + CORNER[j]);
+        if (t > lo && t < hi) { v = vd_absf(fold_g(t) - g0); if (v > pk) pk = v; }
+      }
+  /* Headroom, faded in over the first eighth of a unit of drive (where a full-level input first reaches a shoulder), so
+     that fold = 0 stays exactly unity: (1) the band-limited corners of the shoulders ring a few % over the curve, and the
+     safety clip at the end must never bend them (it would alias); (2) a folded tone is near square (crest ~1.3, a sine
+     is 1.41, a 1/k spectrum ~2), so at full scale it would be ~4 dB louder than the same tone unfolded and drive the wood
+     body into the clip. At 0.77 a folded sine is within 1.1 dB of the clean one. */
+  pk *= 1.0f + FOLD_HEAD * fin((drive - 1.0f) * 8.0f, 0.0f, 1.0f);
   return pk < FOLD_D0 ? FOLD_D0 : pk;
 }
-/* The zigzag repeats about every 4 units of drive, so a folded tone is roughly a phase modulation of index
-   (pi / 2) x (drive - 1): its spectrum reaches ~(index + 1) x the input's top frequency. With the cells at 2x and the
-   ADAA, what lies below ~0.9 fs is dealt with; this is the drive at which the estimate gets there. */
+/* The folds repeat every 2H units of drive, so a folded tone is roughly a phase modulation of index
+   (pi / H) x (drive - 1): its spectrum reaches ~(index + 1) x the input's top frequency. With the folder at 2x and the
+   ADAA, what lies below ~FOLD_BW fs is dealt with; this is the drive at which the estimate gets there. */
 static inline float fold_limit(float f_top)
 {
   float room = FOLD_BW * sr_ / (f_top > 20.0f ? f_top : 20.0f) - 1.0f;
-  return room > 0.0f ? 1.0f + room * 0.63662f : FOLD_D0;
+  return room > 0.0f ? 1.0f + room * (FOLD_H / 3.14159265f) : FOLD_D0;
+}
+
+/* 1 / the peak, cached: during a sweep it is recomputed once per segment, at rest never */
+static float fold_gain(osc_t *s, float drive, float off)
+{
+  if (drive != s->pk_drive || off != s->pk_off) { s->pk_fg = 1.0f / fold_peak(drive, off); s->pk_drive = drive; s->pk_off = off; }
+  return s->pk_fg;
 }
 
 /* ---- the wood body's coefficients ---------------------------------------------------------------------------------- */
@@ -359,9 +412,8 @@ static void latch(osc_t *s, int track, const rp_osc_in *in)
     float drive = FOLD_D0 + (FOLD_DMAX - FOLD_D0) * fold, lim = fold_limit(f_top);
     if (drive > lim) drive = lim;
     if (drive < FOLD_D0) drive = FOLD_D0;
-    const float off = sym * FOLD_SYM * (drive - FOLD_D0);
-    if (drive != s->pk_drive || off != s->pk_off) { T[R_FG] = 1.0f / fold_peak(drive, off); s->pk_drive = drive; s->pk_off = off; }
-    T[R_DRIVE] = drive; T[R_OFF] = off;
+    T[R_DRIVE] = drive; T[R_OFF] = sym * FOLD_SYM * (drive - FOLD_D0);
+    /* T[R_FG] is not a target of its own: it follows the drive and offset in force, see below */
   }
 
   /* the wood: amount, and the body's tuning (moves in ~4 ms) */
@@ -373,29 +425,60 @@ static void latch(osc_t *s, int track, const rp_osc_in *in)
   }
 
   /* Each segment goes half of the way that is left (a jump is through in ~3 ms: no click, and a folder that is thrown
-     from silence to full is swept, not slammed); the last thousandth is taken in one go, so that ramps END. */
+     from silence to full is swept, not slammed); the last thousandth is taken in one go, so that ramps END. The targets
+     T stay where the knobs are; E is where this segment's ramp ends. */
+  float *E = s->end;
   if (s->fresh) {
     for (int i = 0; i < R_N; i++) s->cur[i] = T[i];
+    s->cur[R_FG] = fold_gain(s, T[R_DRIVE], T[R_OFF]);
     const float n0 = fold_n(T[R_OFF]);                 /* the decimator starts settled on the offset: no thump */
     for (int i = 0; i < 5; i++) s->fnh[i] = n0;
     for (int i = 0; i < 3; i++) s->fnf[i] = n0;
+    for (int i = 0; i < 3; i++) s->fdo[i] = T[R_OFF];
     s->fx1 = (double)T[R_OFF]; s->fF1 = fold_F(s->fx1);
     s->fresh = 0;
   }
+  float alpha = 0.5f;
+  {
+    /* Into the folder, a parameter move is a signal: drive x level + offset sweeping several units in 32 samples is
+       a fast transient, and the folder turns it into a burst of edges (a click) even though every ramp is smooth.
+       So while the folder is in, the WHOLE parameter vector is slewed proportionally (all arrive together) such that
+       the parameters alone move the folder's input by at most FOLD_SLEW units per second. A small move still goes
+       half way per segment; silence -> full fold takes ~8 ms (99 % in 10 ms) instead of ~3. */
+    const float *C = s->cur;
+    if (T[R_DRIVE] > FOLD_D0 || C[R_DRIVE] > FOLD_D0) {
+      const float dm = T[R_DRIVE] > C[R_DRIVE] ? T[R_DRIVE] : C[R_DRIVE];
+      float dx = vd_absf(T[R_OFF] - C[R_OFF]), at = 0.0f, ac = 0.0f, kt = 0.0f, kc = 0.0f;
+      for (int k = 0; k < RP_HARM; k++) {
+        dx += vd_absf(T[R_DRIVE] * T[R_A + k] - C[R_DRIVE] * C[R_A + k]);
+        at += T[R_A + k]; ac += C[R_A + k]; kt += (float)(k + 1) * T[R_A + k]; kc += (float)(k + 1) * C[R_A + k];
+      }
+      /* AM swings the input by up to 2 x the level; FM shifts every partial k by k x 2 pi x (index x Q), |Q| <= 1/4 */
+      dx += dm * ((at > ac ? at : ac) * 2.0f * vd_absf(T[R_AM] - C[R_AM]) + (kt > kc ? kt : kc) * 1.6f * vd_absf(T[R_PMI] - C[R_PMI]));
+      const float lim = FOLD_SLEW * (float)SEG * inv_sr;
+      if (alpha * dx > lim) alpha = lim / dx;
+    }
+  }
   for (int i = 0; i < R_N; i++) {
     const float d = T[i] - s->cur[i];
-    if (d > 1e-3f || d < -1e-3f) T[i] = s->cur[i] + 0.5f * d;
-    s->step[i] = (T[i] - s->cur[i]) * (1.0f / (float)SEG);
+    E[i] = (d > 1e-3f || d < -1e-3f) ? s->cur[i] + alpha * d : T[i];
   }
+  /* The make-up gain of the folder is a function of the drive and offset IN FORCE, never a ramp of its own towards
+     the final value: 1 / peak is far from linear in the drive, and a gain that ran ahead of the drive (or, as it once
+     did, froze half way) would double the level during a sweep. Exact at every segment boundary, linear between. */
+  E[R_FG] = fold_gain(s, E[R_DRIVE], E[R_OFF]);
+  for (int i = 0; i < R_N; i++) s->step[i] = (E[i] - s->cur[i]) * (1.0f / (float)SEG);
 
   /* what this segment needs */
-  const float *C = s->cur;
-  s->mod_on = C[R_PMI] != 0.0f || T[R_PMI] != 0.0f || C[R_AM] != 0.0f || T[R_AM] != 0.0f;
-  s->am_on = C[R_AM] != 0.0f || T[R_AM] != 0.0f;
+  float *C = s->cur;
+  s->mod_on = C[R_PMI] != 0.0f || E[R_PMI] != 0.0f || C[R_AM] != 0.0f || E[R_AM] != 0.0f;
+  s->am_on = C[R_AM] != 0.0f || E[R_AM] != 0.0f;
+  if (!s->mod_on)                                      /* nobody hears the shape now: no need to ramp it */
+    for (int j = 0; j < 4; j++) { C[R_MW + j] = E[R_MW + j] = T[R_MW + j]; s->step[R_MW + j] = 0.0f; }
   s->top = 0;
-  for (int k = 0; k < RP_HARM; k++) if (C[R_A + k] != 0.0f || T[R_A + k] != 0.0f) s->top = (uint8_t)(k + 1);
-  s->fold_on = !(C[R_DRIVE] == FOLD_D0 && T[R_DRIVE] == FOLD_D0 && C[R_OFF] == 0.0f && T[R_OFF] == 0.0f && s->fquiet >= 8);
-  s->wood_on = C[R_WOOD] != 0.0f || T[R_WOOD] != 0.0f;
+  for (int k = 0; k < RP_HARM; k++) if (C[R_A + k] != 0.0f || E[R_A + k] != 0.0f) s->top = (uint8_t)(k + 1);
+  s->fold_on = !(C[R_DRIVE] == FOLD_D0 && E[R_DRIVE] == FOLD_D0 && C[R_OFF] == 0.0f && E[R_OFF] == 0.0f && s->fquiet >= 8);
+  s->wood_on = C[R_WOOD] != 0.0f || E[R_WOOD] != 0.0f;
   if (s->wood_on) { if (s->tone_s != s->tone_c) wood_coefs(s); }
   else if (s->bx1 != 0.0f || s->by1[0] != 0.0f || s->wdc_y1 != 0.0f || s->wdc_x1 != 0.0f) {   /* out of the path: forget the ringing */
     s->bx1 = s->bx2 = s->wdc_x1 = s->wdc_y1 = 0.0f;
@@ -440,7 +523,6 @@ static void block(osc_t *s, float *out, int n, uint32_t dinc, uint32_t dminc)
     const uint32_t un = (uint32_t)n;
     s->mph += s->minc * un + dminc * (un * (un + 1u) / 2u);
     s->minc += dminc * un;
-    for (int j = 0; j < 4; j++) C[R_MW + j] = s->tgt[R_MW + j];     /* nobody hears the shape now: no need to ramp it */
     mod_sample(s->mph, (float)(s->minc >> 8) * (1.0f / 16777216.0f), &C[R_MW], &s->mod_last, &q);
     s->pm_last = 0.0f;
   }
@@ -480,40 +562,57 @@ static void block(osc_t *s, float *out, int n, uint32_t dinc, uint32_t dminc)
     C[R_AM] = am;
   }
 
-  /* -- the wavefolder: linear path delayed by 3 samples + the cells at 2x through ADAA and the half-band -- */
+  /* -- the wavefolder: linear path delayed by 3.25 samples + the cells at 2x through ADAA and the half-band -- */
   {
-    float d0 = s->fdl[0], d1 = s->fdl[1], d2 = s->fdl[2];
+    /* On a shoulder the direct path and the cells must cancel EXACTLY (g is flat there), else whatever is left over
+       rides on the flat tops, overshoots, and the safety clip below folds it back as aliasing.
+       Timing: the cells leave the decimator 3.25 samples late (ADAA puts each 2x output half way between its two
+       inputs); the direct path is delayed 2 samples + 1.25 in a first-order Thiran allpass (unity gain: fold = 0 stays
+       transparent in level; the delay is exact to 0.001 samples at 1 kHz, 0.08 at 10 kHz).
+       Band: above ~10 kHz the cells are also smoothed by the ADAA (a 2-point mean at 2x) and the half-band. So once the
+       folder is engaged (c: 0 at FOLD_D0, 1 an eighth of a unit of drive later) the direct path takes the same road:
+       its 2-point means go into the same half-band and the plain delayed copy is faded out. That costs fold > 0 at
+       most 2 dB at 20 kHz, where the folder adds far more than it takes. */
+    float d0 = s->fdl[0], d1 = s->fdl[1], d2 = s->fdl[2], ap = s->fap;
     if (!fold_on) {                                    /* clean, and nothing left in the decimator: only the delay */
-      for (int i = 0; i < n; i++) { const float lin = out[i] * FOLD_D0; out[i] = d2 * (1.0f / FOLD_D0); d2 = d1; d1 = d0; d0 = lin; }
+      for (int i = 0; i < n; i++) {
+        const float lin = out[i] * FOLD_D0;
+        ap = LIN_AP * (d1 - ap) + d2;
+        out[i] = ap * (1.0f / FOLD_D0); d2 = d1; d1 = d0; d0 = lin;
+      }
       s->fx1 = (double)d0; s->fF1 = fold_F(s->fx1);
+      s->fdo[0] = s->fdo[1] = s->fdo[2] = 0.0f;
     } else {
       float drive = C[R_DRIVE], off = C[R_OFF], fg = C[R_FG];
       float h0 = s->fnh[0], h1 = s->fnh[1], h2 = s->fnh[2], h3 = s->fnh[3], h4 = s->fnh[4];
       float f0 = s->fnf[0], f1 = s->fnf[1], f2 = s->fnf[2];
+      float o0 = s->fdo[0], o1 = s->fdo[1], o2 = s->fdo[2];
       double x1 = s->fx1, F1 = s->fF1;
       int32_t quiet = s->fquiet;
       for (int i = 0; i < n; i++) {
         drive += D[R_DRIVE]; off += D[R_OFF]; fg += D[R_FG];
-        const float lin = out[i] * drive;
-        const float nh = adaa(&x1, &F1, (double)(xh[i] * drive + off));
-        const float nf = adaa(&x1, &F1, (double)(lin + off));
+        const float lin = out[i] * drive, linh = xh[i] * drive, c = fin((drive - FOLD_D0) * 8.0f, 0.0f, 1.0f);
+        const float nh = adaa(&x1, &F1, (double)(linh + off)) + c * 0.5f * (d0 + linh);
+        const float nf = adaa(&x1, &F1, (double)(lin + off)) + c * 0.5f * (linh + lin);
         /* decimate: output n = full[n-3] / 2 + taps on half[n], half[n-1] .. half[n-5] */
         const float y = 0.5f * f2 + HB1 * (h1 + h2) + HB3 * (h0 + h3) + HB5 * (nh + h4);
         h4 = h3; h3 = h2; h2 = h1; h1 = h0; h0 = nh;
         f2 = f1; f1 = f0; f0 = nf;
-        /* minus what the offset alone puts out: silence in = silence out, and no thump when SYM moves */
-        const float o3 = off - 3.0f * D[R_OFF];        /* where the offset was when what leaves the decimator went in */
-        out[i] = fg * (d2 + y - ((o3 > 1.0f || o3 < -1.0f) ? fold_n(o3) : 0.0f));
+        /* minus what the offset alone puts out: silence in = silence out, and no thump when SYM moves. o2 is where the
+           offset was when what leaves the decimator went in (a delay line, not an extrapolation: exact when ramps turn) */
+        ap = LIN_AP * (d1 - ap) + d2;
+        out[i] = fg * ((1.0f - c) * ap + y - ((o2 > 1.0f || o2 < -1.0f) ? fold_n(o2) : 0.0f));
         d2 = d1; d1 = d0; d0 = lin;
+        o2 = o1; o1 = o0; o0 = off;
         quiet = (nh == 0.0f && nf == 0.0f) ? quiet + 1 : 0;
       }
       s->fnh[0] = h0; s->fnh[1] = h1; s->fnh[2] = h2; s->fnh[3] = h3; s->fnh[4] = h4;
       s->fnf[0] = f0; s->fnf[1] = f1; s->fnf[2] = f2;
+      s->fdo[0] = o0; s->fdo[1] = o1; s->fdo[2] = o2;
       s->fx1 = x1; s->fF1 = F1; s->fquiet = quiet > 1000 ? 1000 : quiet;
       C[R_DRIVE] = drive; C[R_OFF] = off; C[R_FG] = fg;
-      d0 *= 1.0f;
     }
-    s->fdl[0] = d0; s->fdl[1] = d1; s->fdl[2] = d2;
+    s->fdl[0] = d0; s->fdl[1] = d1; s->fdl[2] = d2; s->fap = flush(ap);
   }
 
   /* -- DC blocker (the folder's offset, the ring modulator at mod = carrier) -- */
@@ -576,7 +675,7 @@ void rp_osc_render(int track, const rp_osc_in *in, float *out, int frames)
     const int n = frames < s->rem ? frames : s->rem;
     block(s, out, n, dinc, dminc);
     out += n; frames -= n;
-    if ((s->rem -= n) <= 0) for (int i = 0; i < R_N; i++) s->cur[i] = s->tgt[i];   /* the ramps land exactly */
+    if ((s->rem -= n) <= 0) for (int i = 0; i < R_N; i++) s->cur[i] = s->end[i];   /* the ramps land exactly */
   }
   s->inc = inc_t; s->minc = minc_t;
 }

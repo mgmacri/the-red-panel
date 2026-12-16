@@ -36,6 +36,12 @@ void rpui_param_turn(int param, float detents)
   rp_edit_touch();
 }
 void rpui_fx_turn(int fx, float detents) { (void)fx; (void)detents; }
+/* calm motion (R02): the real smoothing is rp_ui.c's (measured by tests/a11y/flash-check.sh); here only the plumbing */
+unsigned rpui_ms(void) { return NAT.ms; }
+int   rpui_motion_calm(void) { return RP.keys.motion == RP_MOTION_CALM; }
+float rpui_calm(rpui_level *s, float l) { (void)s; return l >= 0.0f ? (l > 1.0f ? 1.0f : l) : 0.0f; }
+float rpui_lamp(rpui_level *s, float l, float on) { float y = rpui_calm(s, l); return rpui_motion_calm() ? (y > 0.1f ? on : 0.0f) : y; }
+float rpui_glow(int t) { static rpui_level lv[RP_TRACKS]; NAT.glow_calls++; return rpui_lamp(&lv[t & 7], ST.glow[t & 7], 0.7f); }
 
 /* ---- widgets ---- */
 void rpw_panel(int x, int y, int w, int h, const char *title) { if (x < 0 || y < RPL_BODY_Y || x + w > 480 || y + h > RPL_VAL_Y) bad("panel outside the body", title); }

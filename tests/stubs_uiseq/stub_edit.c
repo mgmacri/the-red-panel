@@ -17,6 +17,7 @@ void rp_pattern_init(rp_pattern *p)
   p->length = 16; p->swing = 50; p->scale = 4; p->bpm = 112.0f;
 }
 
+void rp_edit_touch_global(void) { dirty = 1; }
 void rp_edit_touch(void) { rp_pat()->used = 1; dirty = 1; }
 int  rp_edit_dirty(void) { return dirty; }
 void rp_edit_clean(void) { dirty = 0; }

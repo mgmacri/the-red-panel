@@ -246,7 +246,8 @@ void rp_daw_event(const vibe_event *e)
   default:       RP.bpm = v; break;
   }
   shadow[i] = current(i);            /* what RP holds now is what the host knows: no echo from rp_daw_sync */
-  if (kind[i] != K_SELECT) rp_edit_touch();
+  if (kind[i] == K_TRACK || kind[i] == K_LEVEL || kind[i] == K_PAN) rp_edit_touch();   /* the open pattern's kit */
+  else if (kind[i] != K_SELECT) rp_edit_touch_global();                              /* mutes, fx, tempo: the project */
 }
 
 /* ---- the panel changed something: tell the host, a few at a time ------------------------------------------------------ */

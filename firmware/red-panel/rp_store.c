@@ -2,7 +2,10 @@
  * THE RED PANEL – rp_store.c: the project on the host's storage (vibe_store_*). Control flow only, never from audio.
  *
  * What it models: a card with one small file per thing that changes on its own.
- *   rp/head.bin      the globals: tempo, the two effects, the keyboard, the song, mutes, which patterns are in use
+ *   rp/head.bin      the globals: tempo, the two effects, the keyboard, the song, mutes, which patterns are in use,
+ *                    and (a trailing block, length first) RP.view: where the player was – selected track, FOLLOW, the
+ *                    router's window. Files written before the block existed simply end after the song: they load with
+ *                    the view of a fresh start; older firmware stops reading before the block. Format version stays 1.
  *   rp/p<NN>.bin     one file per USED pattern (kit + 8 track sequences, ~10.5 KB)
  * Every file is  [magic "RPNL"][version u16][kind u16][payload bytes u32][CRC32 of the payload u32]  + the payload.
  *
@@ -17,7 +20,9 @@
  *
  * Saving: rp_store_save() writes everything that differs from what is known to be stored, in one call (VIBE_EV_SAVE:
  * the host reads the files right after). rp_store_tick() is the autosave: ~3 s after the last edit it walks the files
- * and writes AT MOST ONE per draw, so a draw never takes long.
+ * and writes AT MOST ONE per draw, so a draw never takes long. The project counts as dirty (rp_edit_dirty) until a walk
+ * has COMPLETED without an error and no edit came in meanwhile; an edit during a walk, or a failed write, brings
+ * another walk ~3 s later.
  */
 #include "rp.h"
 
@@ -33,6 +38,7 @@
 #define AUTOSAVE_DRAWS 300           /* the same wait counted in draws, for a host whose audio stands still */
 #define STEP_BYTES   8
 #define KEYS_BYTES   12
+#define VIEW_BYTES   4
 
 static uint8_t  buf[BUF_MAX];
 static uint32_t saved_crc[N_FILES];  /* what we last wrote … */
@@ -44,6 +50,9 @@ static int      loaded_pattern;      /* the pattern that was open when the proje
 
 static int      pending;             /* edits wait for the autosave */
 static int      pass = -1;           /* the autosave's walk: next file index, -1 = idle */
+static int      seen_edits;          /* rp_edit_dirty() when the autosave last looked */
+static int      walk_edits;          /* … when the running walk began: what it saves */
+static int      walk_err;            /* a write of the running walk failed */
 static uint64_t edit_frame;
 static uint32_t draws, edit_draw;
 
@@ -141,7 +150,7 @@ static int put_head(void)
   for (int i = 0; i < RP_FX_COUNT; i++) wf(RP.fx[i]);
   const rp_keys_cfg *k = &RP.keys;
   w8(k->arp_on); w8(k->arp_mode); w8(k->arp_rate); w8(k->arp_octaves); w8(k->arp_gate); w8(k->hold);
-  w8((uint8_t)k->octave); w8((uint8_t)k->transpose); w8(k->preset); w8(k->legato); w8(0); w8(0);
+  w8((uint8_t)k->octave); w8((uint8_t)k->transpose); w8(k->preset); w8(k->legato); w8(k->midi_mode); w8(k->motion);
   w8(RP.song_len); w8(RP.song_loop); w8(RP.song_mode); w8(RP.tempo_per_pattern);
   w8(RP.mute); w8(RP.solo); w8(RP.metronome); w8(ci(ST.pattern, 0, RP_PATTERNS - 1));
   for (int b = 0; b < (RP_PATTERNS + 7) / 8; b++) {
@@ -150,6 +159,7 @@ static int put_head(void)
     w8(m);
   }
   for (int i = 0; i < RP_SONG_ROWS; i++) { const rp_song_row *r = &RP.song[i]; w8(r->pattern); w8(r->repeats); w8(r->mutes); w8(r->flags); }
+  w8(VIEW_BYTES); w8(RP.view.track); w8(RP.view.seq_follow); w8(RP.view.mtx_row); w8(RP.view.mtx_col);
   return wend(KIND_HEAD);
 }
 
@@ -176,7 +186,7 @@ int rp_store_save(void)
     else if (exists[i]) { char name[16]; fname(i, name); vibe_store_delete(name); exists[i] = 0; on_disk[i] = 0; }
   }
   if (save_file(F_HEAD) < 0) err = -1;    /* the head last: it names only patterns that are there */
-  if (!err) { rp_edit_clean(); pending = 0; pass = -1; }
+  if (!err) { rp_edit_clean(); seen_edits = 0; pending = 0; pass = -1; }
   return err;
 }
 
@@ -297,8 +307,9 @@ int rp_store_load(void)
   k.transpose = (int8_t)ci((int8_t)r8(), -12, 12);
   k.preset = (uint8_t)ci(r8(), 0, 3);
   k.legato = (uint8_t)(r8() ? 1 : 0);
-  k.rsv[0] = k.rsv[1] = 0;
-  rskip(nkeys - 10);
+  k.midi_mode = (uint8_t)(nkeys > 10 ? ci(r8(), RP_MIDI_OMNI, RP_MIDI_MULTI) : RP_MIDI_OMNI);   /* 0 in files from before it */
+  k.motion = (uint8_t)(nkeys > 11 && r8() ? RP_MOTION_CALM : RP_MOTION_FULL);   /* the old reserved byte: 0 = FULL */
+  rskip(nkeys - (nkeys > 11 ? 12 : nkeys > 10 ? 11 : 10));
   int song_len = ci(r8(), 0, RP_SONG_ROWS), song_loop = r8() ? 1 : 0, song_mode = r8() ? 1 : 0, tpp = r8() ? 1 : 0;
   int mute = r8(), solo = r8(), metro = r8() ? 1 : 0, cur = ci(r8(), 0, RP_PATTERNS - 1);
   memset(used, 0, sizeof used);
@@ -313,9 +324,17 @@ int rp_store_load(void)
     song[i].pattern = (uint8_t)ci(a, 0, RP_PATTERNS - 1); song[i].repeats = (uint8_t)ci(b, 1, 64);
     song[i].mutes = (uint8_t)c; song[i].flags = (uint8_t)(d & 1);
   }
+  rp_view view = { 0, 0, 0, 0 };                          /* a file from before the view block: a fresh start's view */
+  if (!rfail && rpos < rend) {
+    int nv = r8(), v[VIEW_BYTES] = { 0, 0, 0, 0 };
+    for (int i = 0; i < nv && !rfail; i++) { int b = r8(); if (i < VIEW_BYTES) v[i] = b; }
+    if (rfail) { rfail = 0; v[0] = v[1] = v[2] = v[3] = 0; }   /* a cut-off view block costs the view, not the project */
+    view.track = (uint8_t)ci(v[0], 0, RP_TRACKS - 1); view.seq_follow = (uint8_t)(v[1] ? 1 : 0);
+    view.mtx_row = (uint8_t)ci(v[2], 0, 4); view.mtx_col = (uint8_t)ci(v[3], 0, 4);
+  }
   if (rfail) { vibe_log("red panel: the saved project's head is cut short - factory project kept"); return -1; }
 
-  RP.bpm = bpm; RP.keys = k;
+  RP.bpm = bpm; RP.keys = k; RP.view = view;
   for (int i = 0; i < RP_FX_COUNT; i++) RP.fx[i] = fx[i];
   for (int i = 0; i < RP_SONG_ROWS; i++) RP.song[i] = song[i];
   RP.song_len = (uint8_t)song_len; RP.song_loop = (uint8_t)song_loop; RP.song_mode = (uint8_t)song_mode;
@@ -338,6 +357,7 @@ void rp_store_init(void)
   memset(saved_crc, 0, sizeof saved_crc); memset(saved_len, 0, sizeof saved_len);
   memset(on_disk, 0, sizeof on_disk); memset(exists, 0, sizeof exists);
   pending = 0; pass = -1; draws = 0; edit_draw = 0; edit_frame = 0; loaded_pattern = 0;
+  seen_edits = 0; walk_edits = 0; walk_err = 0;
   if (rp_store_load() != 0) return;
   /* init runs alone, so ST may be set here for the first picture; the sequencer follows with the first audio block */
   ST.pattern = loaded_pattern;
@@ -348,23 +368,30 @@ void rp_store_init(void)
 void rp_store_tick(void)
 {
   draws++;
-  if (rp_edit_dirty()) {              /* note the edit and wait: the save comes when the hands have been still a while */
-    rp_edit_clean();
-    pending = 1; edit_frame = vibe_frames(); edit_draw = draws;
+  int d = rp_edit_dirty();
+  if (d != seen_edits) {              /* a new edit: note it and wait – the save comes when the hands have been still a while */
+    seen_edits = d;
+    if (d) { pending = 1; edit_frame = vibe_frames(); edit_draw = draws; }
   }
   if (pass < 0) {
     if (!pending) return;
     uint64_t now = vibe_frames();
     int due = now - edit_frame >= (uint64_t)(AUTOSAVE_S * RP_SR) || draws - edit_draw >= AUTOSAVE_DRAWS;
     if (!due) return;
-    pending = 0; pass = 0;            /* an edit during the walk sets `pending` again: another walk follows */
+    pending = 0; pass = 0; walk_edits = d; walk_err = 0;   /* an edit during the walk sets `pending` again */
   }
   /* at most one write, and at most a few comparisons, per draw */
   for (int looked = 0; pass <= F_HEAD && looked < 6;) {
     int idx = pass++;
     if (idx != F_HEAD && !RP.pat[idx].used) continue;
     looked++;
-    if (save_file(idx) != 0) break;
+    int r = save_file(idx);
+    if (r < 0) walk_err = 1;
+    if (r != 0) break;
   }
-  if (pass > F_HEAD) pass = -1;
+  if (pass > F_HEAD) {
+    pass = -1;
+    if (walk_err) { pending = 1; edit_frame = vibe_frames(); edit_draw = draws; }   /* the card refused: try again later */
+    else if (rp_edit_dirty() == walk_edits) { rp_edit_clean(); seen_edits = 0; }  /* saved, and nothing came in meanwhile */
+  }
 }

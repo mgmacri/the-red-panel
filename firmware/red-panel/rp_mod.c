@@ -95,7 +95,7 @@ static float dec_shape(float ph) { return (vd_exp2(-6.0f * ph) - 0.015625f) * (1
 void rp_mod_tick(int track, const float *p, float bpm, int frames, rp_mod_out *out)
 {
   out->env = out->pulser = out->random = out->svs = 0.0f;
-  out->pulse_fired = out->env_fired = 0;
+  out->pulse_fired = out->env_fired = 0; out->svs_stage = 0;
   if (track < 0 || track >= RP_TRACKS || frames <= 0) return;
   mod_t *m = &md[track];
   float dt = (float)frames * inv_sr;
@@ -179,5 +179,6 @@ void rp_mod_tick(int track, const float *p, float bpm, int frames, rp_mod_out *o
   int n = 3 + rp_param_choice(RP_SVS_STAGES, p[RP_SVS_STAGES]);
   if (rp_param_choice(RP_SVS_CLOCK, p[RP_SVS_CLOCK]) == 0 ? key : fired) m->svs++;
   if (m->svs >= n) m->svs = 0;
-  out->svs = p[RP_SVS_1 + (m->svs < 0 ? 0 : m->svs)];
+  out->svs_stage = m->svs < 0 ? 0 : m->svs;
+  out->svs = p[RP_SVS_1 + out->svs_stage];
 }

@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # THE RED PANEL: every test there is, in one go. Non-zero exit when anything fails.
 #
-#   sh tools/test.sh                 1. native unit tests (ASan/UBSan)   2. warning check for the real target
+#   sh tools/test.sh                 1. native unit tests (ASan/UBSan): tests/native/test_*.c AND tests/stubs_*/test_*.c
+#                                    (UI-SEQ's page test, ART's mascot test)   2. warning check for the real target
 #                                    3. tools/build.sh check (build + vibe-check)   4. every tests/scripts/*.json
 #   sh tools/test.sh --skeleton      the same against PLATFORM's skeleton (main / core / store / daw + tests/stubs),
 #                                    for when the other modules do not link yet
@@ -21,16 +22,20 @@ HERE="$(cd "$(dirname "$0")/.." && pwd)"; cd "$HERE"
 MODE="${1:-full}"
 if [ -z "${ZIG:-}" ]; then command -v zig >/dev/null 2>&1 && ZIG=zig || ZIG="$HERE/../bin/zig"; fi
 export ZIG
-FAILED=""; PASSED=0
+FAILED=""; PASSED=0; NFAILED=0; SUMMARY=""; P0=0; F0=0
 ok()   { PASSED=$((PASSED + 1)); echo "  ok    $1"; }
-bad()  { FAILED="$FAILED
+bad()  { NFAILED=$((NFAILED + 1)); FAILED="$FAILED
   - $1"; echo "  FAIL  $1"; }
+begin() { P0=$PASSED; F0=$NFAILED; }
+tally() { p=$((PASSED - P0)); f=$((NFAILED - F0)); SUMMARY="$SUMMARY
+  $(printf '%-30s %3d / %-3d passed' "$1" "$p" "$((p + f))")$([ "$f" -gt 0 ] && echo "   ($f failed)")"; }
 LOG="$HERE/build/test-logs"; mkdir -p "$LOG"
 
 # ---- the table: test file | the other files it is built with -------------------------------------------------------
 native_table() {
   cat <<'EOF'
 tests/native/test_store.c | firmware/red-panel/rp_store.c firmware/red-panel/rp_core.c tests/stubs/stub_params.c tests/stubs/stub_factory.c
+tests/stubs_uiseq/test_uiseq.c | firmware/red-panel/rp_ui_seq.c firmware/red-panel/rp_ui_matrix.c firmware/red-panel/rp_core.c firmware/red-panel/rp_params.c firmware/red-panel/rp_edit.c firmware/red-panel/rp_fx_params.c tests/stubs_uiseq/stub_seq.c tests/stubs_uiseq/stub_factory.c tests/stubs_uiseq/native_ui.c -Itests/stubs_uiseq
 EOF
 }
 
@@ -44,7 +49,8 @@ header_cmd() {
 
 run_native() {
   echo "== native unit tests"
-  for T in tests/native/test_*.c; do
+  begin
+  for T in tests/native/test_*.c tests/stubs_*/test_*.c; do
     [ -f "$T" ] || continue
     N=$(basename "$T" .c)
     REST=$(native_table | awk -F'|' -v t="$T" '{ k = $1; gsub(/[ \t]/, "", k); if (k == t) { print $2; exit } }')
@@ -58,17 +64,21 @@ run_native() {
     if $CMD > "$LOG/$N.log" 2>&1 && grep -q '^PASS' "$LOG/$N.log" && ! grep -q '^FAIL' "$LOG/$N.log"; then ok "$N"
     else bad "$N (build/test-logs/$N.log)"; tail -n 15 "$LOG/$N.log" | sed 's/^/        /'; fi
   done
+  tally "native unit tests"
 }
 
 run_warnings() {
   echo "== the real target: no warnings, no libc"
+  begin
   if sh tests/native/wasmcheck.sh "$@" > "$LOG/wasmcheck.log" 2>&1 && ! grep -q 'warning:' "$LOG/wasmcheck.log"; then ok "wasm32 compile, $# files"
   else bad "wasm32 compile has warnings or errors (build/test-logs/wasmcheck.log)"; grep -E 'warning:|error:|FORBIDDEN' "$LOG/wasmcheck.log" | head -n 20 | sed 's/^/        /'; fi
+  tally "wasm32 warning check"
 }
 
 run_scripts() {
   WASM="$1"
   echo "== scripted performances ($WASM)"
+  begin
   for S in tests/scripts/*.json; do
     [ -f "$S" ] || continue
     N=$(basename "$S" .json); OUT="build/wasmtest/$N"; rm -rf "$OUT"; mkdir -p "$OUT"
@@ -89,6 +99,7 @@ run_scripts() {
       console.log(bad.length ? bad.join("; ") : "peak " + r.peak + " rms " + r.rms + " cpu " + r.cpu_audio_percent + "% draw max " + r.draw_max_ms + " ms");
       process.exit(bad.length ? 1 : 0);' "$S" "$OUT"); then ok "script $N: $MSG"; else bad "script $N: $MSG"; fi
   done
+  tally "scripted performances"
 }
 
 gen_torture() {
@@ -129,20 +140,24 @@ case "$MODE" in
     run_native
     run_warnings firmware/red-panel/main.c firmware/red-panel/rp_core.c firmware/red-panel/rp_store.c firmware/red-panel/rp_daw.c tests/stubs/*.c
     echo "== build + vibe-check (the platform skeleton)"
+    begin
     if sh tools/private-build.sh rp-platform firmware/red-panel/main.c firmware/red-panel/rp_core.c firmware/red-panel/rp_store.c \
          firmware/red-panel/rp_daw.c tests/stubs/*.c > "$LOG/build.log" 2>&1 &&
        node sdk/tools/vibe-check.mjs build/private/rp-platform.wasm --manifest firmware/red-panel/firmware.json >> "$LOG/build.log" 2>&1
-    then ok "skeleton: $(tail -n 1 "$LOG/build.log")"; run_scripts build/private/rp-platform.wasm
-    else bad "skeleton build / vibe-check (build/test-logs/build.log)"; grep -E '✗|error|FAILED' "$LOG/build.log" | head -n 20 | sed 's/^/        /'; fi ;;
+    then ok "skeleton: $(tail -n 1 "$LOG/build.log")"; tally "build + vibe-check"; run_scripts build/private/rp-platform.wasm
+    else bad "skeleton build / vibe-check (build/test-logs/build.log)"; grep -E '✗|error|FAILED' "$LOG/build.log" | head -n 20 | sed 's/^/        /'; tally "build + vibe-check"; fi ;;
   full)
     run_native
     run_warnings firmware/red-panel/*.c
     echo "== build + vibe-check"
-    if sh tools/build.sh check > "$LOG/build.log" 2>&1; then ok "build: $(tail -n 1 "$LOG/build.log")"; run_scripts build/red-panel.wasm
-    else bad "tools/build.sh check (build/test-logs/build.log)"; grep -E '✗|error|FAILED' "$LOG/build.log" | head -n 20 | sed 's/^/        /'; fi ;;
+    begin
+    if sh tools/build.sh check > "$LOG/build.log" 2>&1 && grep -q 'PASSED' "$LOG/build.log"; then
+      ok "build: $(tail -n 1 "$LOG/build.log")"; tally "build + vibe-check"; run_scripts build/red-panel.wasm
+    else bad "tools/build.sh check (build/test-logs/build.log)"; grep -E '✗|error|FAILED' "$LOG/build.log" | head -n 20 | sed 's/^/        /'; tally "build + vibe-check"; fi ;;
   *) echo "usage: sh tools/test.sh [--skeleton | --native | --gen-torture [seed]]"; exit 2 ;;
 esac
 
 echo
-if [ -n "$FAILED" ]; then echo "FAILED ($PASSED passed):$FAILED"; exit 1; fi
+echo "SUMMARY$SUMMARY"
+if [ -n "$FAILED" ]; then echo "FAILED ($PASSED passed, $NFAILED failed):$FAILED"; exit 1; fi
 echo "ALL PASSED ($PASSED checks)"

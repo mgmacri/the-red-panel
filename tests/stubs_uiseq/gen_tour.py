@@ -25,15 +25,15 @@ pad(1); pad(5); touch(30+13*18+9+8, 77+10)          # two trigs by pad, one by t
 pdown(2); enc(E1,25); enc(E4,-12); shot("02-seq-grid-hold-lock"); pup(2)     # hold pad 3, lock FOLD + DECAY
 pdown(9); note(67); pup(9)                           # hold pad 10 + a key = its note
 enc(EA,6); btn(DPUSH); enc(EB,5)                     # without pads: A cursor, DATA push, B note
-btn(ENTER,0.1); enc(E2,18); shot("03-seq-grid-latched"); btn(F5); btn(ENTER,0.1)   # latch, lock CENTER, LOCK-, release
+btn(F1); enc(E2,18); shot("03-seq-grid-latched"); btn(F5); btn(F1)   # F1 LOCK (the Box way), lock CENTER, NO LOCK, release
 btn(PLAY); w(1.3); shot("04-seq-grid-playing")
 down(F2); w(0.3); shot("05-seq-grid-fill"); up(F2)
 btn(F6); shot("06-seq-grid-track2"); down(SHIFT); btn(F6); up(SHIFT)
 # ---- STEP
 btn(RIGHT); enc(EA,-4); shot("07-seq-step")
 enc(E1,3); enc(E2,-20); enc(E3,6); enc(E4,-5)
-btn(F1); enc(E1,7); enc(E2,3); enc(E3,1); enc(E4,1); shot("08-seq-step-row2")
-btn(F4); shot("09-seq-step-locktrig"); btn(F4); btn(F4); btn(F1)
+btn(F5); enc(E1,7); enc(E2,3); enc(E3,1); enc(E4,1); shot("08-seq-step-row2")   # F5 = ROW 1/2
+btn(F4); shot("09-seq-step-locktrig"); btn(F4); btn(F4); btn(F5)
 pdown(2); shot("10-seq-step-held-locks"); enc(E1,2); pup(2)
 # ---- PATTERN
 btn(RIGHT); shot("11-seq-pattern")
@@ -67,8 +67,8 @@ btn(F1)
 btn(RIGHT); shot("29-mtx-svs"); btn(F1); enc(E1,20); btn(F2); btn(F3); shot("30-mtx-svs-row2"); btn(F1)
 btn(HOME); shot("31-mtx-help"); btn(HOME)
 # ---- a step latched on SEQ takes locks on another page
-btn(K6); btn(LEFT); btn(LEFT); btn(LEFT); btn(ENTER,0.1); btn(K1); enc(E1,-30); shot("32-latched-step-on-another-page")
+btn(K6); btn(LEFT); btn(LEFT); btn(LEFT); btn(F1); btn(K1); enc(E1,-30); shot("32-latched-step-on-another-page")
 btn(K3); btn(RIGHT); btn(RIGHT); enc(E2,-25); shot("33-svs-locked")
-btn(K6); btn(RIGHT); shot("34-seq-step-with-locks"); btn(ENTER,0.1); btn(STOP); shot("35-seq-step-stopped")
+btn(K6); btn(RIGHT); shot("34-seq-step-with-locks"); btn(F1); btn(STOP); shot("35-seq-step-stopped")
 json.dump({"seconds":round(t[0]+0.5,1),"steps":steps},open(sys.argv[1],"w"),separators=(",",":"))
 print(t[0])

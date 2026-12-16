@@ -23,14 +23,6 @@
  */
 #include "rp_ui.h"
 
-/* helpers of rp_ui.c (see there) */
-unsigned rpui_ms(void);
-int  rpui_steps(int slot, float turn);
-void rpui_trig(int down);
-void rpui_fill(int on);
-void rpui_mute_toggle(int track);
-char *rpui_app(char *d, const char *s);
-
 #define BX 10                 /* the body */
 #define BY RPL_BODY_Y
 #define BW 460
@@ -67,7 +59,7 @@ static const char *const PLAY_HELP[] = {
   "A / B / DATA", "track / sound / pattern (cued, blinks until it plays)",
   "TABS  or  < >", "the eight tracks (tap one)",
   "K1-K6", "SOUND  GATE  MATRIX  KEYS  FX  SEQ",
-  "F1 F2 F3", "to HARMONICS, GATE, MATRIX",
+  "F1 F2 / F3", "to HARMONICS, GATE / MOTION: FULL or CALM (still)",
   "F4 / F5 / F6", "strike the track / mute it / FILL while held",
   "PADS 1-8", "play the tracks",
   "PADS 9-16", "mute the tracks",
@@ -90,9 +82,11 @@ static void harm_bars(int x, int y, int w, int h, int t)
 
 static void play_draw(void)
 {
-  static const char *const cap[6] = { "HARM", "GATE", "MATRIX", "STRIKE", "MUTE", "FILL" };
+  /* F3 was MATRIX (the same as K3): now MOTION – FULL (smoothed) / CALM (still), lit while CALM (R02) */
+  static const char *const cap[6] = { "HARM", "GATE", "MOTION", "STRIKE", "MUTE", "FILL" };
+  static rpui_level mood;
   int t = UI.track, font = VG_BIG | VG_X2;
-  float g = clamp01(ST.glow[t]), pk = clamp01(ST.peak_l > ST.peak_r ? ST.peak_l : ST.peak_r);
+  float g = rpui_glow(t), pk = clamp01(ST.peak_l > ST.peak_r ? ST.peak_l : ST.peak_r), raw = clamp01(ST.glow[t]);
   const char *name = rp_snd(t)->name[0] ? rp_snd(t)->name : "INIT";
   rpw_panel(BX, BY, 306, BH, "HARMONIC OSCILLATOR");
   if (vg_text_width(name, font) > 290) font = VG_BIG;
@@ -100,13 +94,18 @@ static void play_draw(void)
   harm_bars(BX + 12, BY + 76, 288, 38, t);
   rpw_panel(320, BY, 150, BH, "LOW PASS GATE");
   rpw_led(346, BY + 58, 13, RPC_LAMP, g);
-  vg_text("LAMP", 346, BY + 78, VG_SMALL, RPC_CREAM, VG_CENTER);
-  vg_text(RP_PARAM[RP_LPG_MODE].choices ? RP_PARAM[RP_LPG_MODE].choices[rp_param_choice(RP_LPG_MODE, pv(RP_LPG_MODE))] : "", 346, BY + 100,
+  vg_text("LAMP", 346, BY + 76, VG_SMALL, RPC_CREAM, VG_CENTER);
+  vg_text(RP_PARAM[RP_LPG_MODE].choices ? RP_PARAM[RP_LPG_MODE].choices[rp_param_choice(RP_LPG_MODE, pv(RP_LPG_MODE))] : "", 346, BY + 94,
           VG_SMALL, RPC_CREAM, VG_CENTER);
-  rpw_possum(374, BY + 30, 88, g > pk ? g : pk);                   /* it shrieks when the gate opens */
+  /* it shrieks when the gate opens – smoothed so it never flashes; in MOTION CALM it sits still (idle / playing pose) */
+  rpw_possum(374, BY + 30, 88, rpui_lamp(&mood, raw > pk ? raw : pk, 0.45f));
   vg_rect(372, BY + 118, 92, 1, RPC_CREAM);                        /* the ledge it sits on */
+  if (rpui_motion_calm()) {                                        /* the lasting state, not only the toast */
+    vg_round(326, BY + 113, 40, 15, 3, RPC_CREAM);
+    vg_text("CALM", 346, BY + 113, VG_BOLD, RPC_BLACK, VG_CENTER);
+  }
   for (int i = 0; i < 4; i++) rpw_param(i, PLAY_P[i]);
-  rpw_softkeys(cap, common_lit() | (fill_held ? 32u : 0u));
+  rpw_softkeys(cap, common_lit() | (fill_held ? 32u : 0u) | (rpui_motion_calm() ? 4u : 0u));
 }
 
 static int play_event(const vibe_event *e)
@@ -117,7 +116,7 @@ static int play_event(const vibe_event *e)
   switch (e->id) {
     case VB_F1: if (e->down) { rpui_goto(RPP_SOUND); rpui_set_tab(0); } return 1;
     case VB_F2: if (e->down) rpui_goto(RPP_GATE); return 1;
-    case VB_F3: if (e->down) rpui_goto(RPP_MATRIX); return 1;
+    case VB_F3: if (e->down) rpui_motion_toggle(); return 1;
     case VB_F6: fill_held = e->down; rpui_fill(e->down); return 1;
     default: return 0;
   }
@@ -273,8 +272,8 @@ static void body_lpg(int set)
     px = x; py = y;
   }
   rpw_panel(314, BY, 156, BH, "LAMP");
-  rpw_led(392, BY + 66, 26, RPC_LAMP, g);
-  rpw_meter(330, BY + 106, 124, 12, g, RPC_LAMP);
+  rpw_led(392, BY + 66, 26, RPC_LAMP, rpui_glow(UI.track));        /* the big lamp: calm (R02) */
+  rpw_meter(330, BY + 106, 124, 12, g, RPC_LAMP);                  /* the bar under it is the true meter */
 }
 
 static void body_env(int set)
@@ -304,8 +303,8 @@ static void body_env(int set)
   }
   if (m->choices) vg_text(m->choices[mode], BX + 324, BY + 31, VG_SMALL, RPC_CREAM, VG_RIGHT);
   rpw_panel(354, BY, 116, BH, "NOW");
-  rpw_led(412, BY + 58, 18, RPC_BLUE, e);
-  rpw_meter(366, BY + 88, 92, 12, e, RPC_BLUE);
+  { static rpui_level lv[RP_TRACKS]; rpw_led(412, BY + 58, 18, RPC_BLUE, rpui_lamp(&lv[UI.track & 7], e, 0.7f)); }   /* calm (R02) */
+  rpw_meter(366, BY + 88, 92, 12, e, RPC_BLUE);                    /* the true meter */
   if (tr->choices) vg_text(tr->choices[rp_param_choice(RP_ENV_TRIG, pv(RP_ENV_TRIG))], 412, BY + 106, VG_SMALL, RPC_CREAM, VG_CENTER);
 }
 
@@ -393,7 +392,7 @@ static const int PLATE_NOTE[4] = { 60, 64, 67, 72 };
 static int plate_held[4];                /* note + 1 of pads 13-16 */
 
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
-static void keys_changed(int reset) { rp_edit_touch(); if (reset) rp_send(RP_CMD_KEYS_RESET, 0, 0, 0, 0); }
+static void keys_changed(int reset) { rp_edit_touch_global(); if (reset) rp_send(RP_CMD_KEYS_RESET, 0, 0, 0, 0); }
 static void keys_toggle(int which)
 {
   if (which == 0) { RP.keys.arp_on = !RP.keys.arp_on; rpui_toast(RP.keys.arp_on ? "ARP ON" : "ARP OFF"); }
@@ -401,12 +400,18 @@ static void keys_toggle(int which)
   else { RP.keys.legato = !RP.keys.legato; rpui_toast(RP.keys.legato ? "LEGATO ON" : "LEGATO OFF"); }
   keys_changed(which != 2);
 }
+static void keys_midi(void)               /* which track a MIDI channel plays: main.c's track_of_channel */
+{
+  RP.keys.midi_mode = (uint8_t)(RP.keys.midi_mode == RP_MIDI_MULTI ? RP_MIDI_OMNI : RP_MIDI_MULTI);
+  rpui_toast(RP.keys.midi_mode == RP_MIDI_MULTI ? "MIDI MULTI: CH 1-8" : "MIDI OMNI: ALL CH");
+  rp_edit_touch_global();
+}
 static void keys_preset(int i)
 {
   char b[16], n[4];
   RP.keys.preset = (uint8_t)(i & 3);
   rpui_app(rpui_app(b, "PRESET "), vg_itoa((i & 3) + 1, n));
-  rpui_toast(b); rp_edit_touch();
+  rpui_toast(b); rp_edit_touch_global();
 }
 static void keys_step(int what, int d)   /* 0 mode 1 rate 2 octaves 3 gate 4 octave 5 transpose */
 {
@@ -441,8 +446,10 @@ static void signed_text(int v, const char *unit, char *b)
 static void keys_draw(void)
 {
   static const uint8_t BLACKKEY[12] = { 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0 };
-  static const char *const cap[6] = { "ARP", "HOLD", "LEGATO", "STRIKE", "MUTE", "PRESET" };
+  static const char *const CAP[6] = { "ARP", "HOLD", "LEGATO", "STRIKE", "MUTE", "PRESET" };
+  static const char *const CAP_KB[6] = { "ARP", "HOLD", "LEGATO", "STRIKE", "MUTE", "MIDI" };   /* KEYBOARD: F6 = MIDI mode */
   const rp_keys_cfg *k = &RP.keys;
+  const int kb = UI.tab[RPP_KEYS] == 1, multi = k->midi_mode == RP_MIDI_MULTI;
   rp_sound *s = rp_snd(UI.track);
   int t = UI.track, held = ST.gate[t] ? ST.note[t] - 48 - k->octave * 12 - k->transpose : -1;
   char b[32], n[8], *p;
@@ -467,8 +474,12 @@ static void keys_draw(void)
   }
   label("PRESET VOLTAGES", BX + 216, BY + 76);
   chip(BX + 216, BY + 96, 72, "ARP", k->arp_on); chip(BX + 294, BY + 96, 72, "HOLD", k->hold); chip(BX + 372, BY + 96, 78, "LEGATO", k->legato);
-  p = rpui_app(b, ARP_MODE[clampi(k->arp_mode, 0, RP_ARP_MODES - 1)]); p = rpui_app(p, "  \xC2\xB7  "); p = rpui_app(p, ARP_RATE[k->arp_rate & 7]);
-  p = rpui_app(p, "  \xC2\xB7  "); p = rpui_app(p, vg_itoa(clampi(k->arp_octaves, 1, 4), n)); rpui_app(p, " OCT");
+  if (kb) {                              /* KEYBOARD: where MIDI goes (F6) */
+    rpui_app(b, multi ? "MIDI MULTI" : "MIDI OMNI");
+  } else {
+    p = rpui_app(b, ARP_MODE[clampi(k->arp_mode, 0, RP_ARP_MODES - 1)]); p = rpui_app(p, "  \xC2\xB7  "); p = rpui_app(p, ARP_RATE[k->arp_rate & 7]);
+    p = rpui_app(p, "  \xC2\xB7  "); p = rpui_app(p, vg_itoa(clampi(k->arp_octaves, 1, 4), n)); rpui_app(p, " OCT");
+  }
   vg_text(b, BX + BW - 10, BY + 76, VG_SMALL, RPC_CREAM, VG_RIGHT);
   /* the four values */
   if (UI.tab[RPP_KEYS] == 0) {
@@ -490,7 +501,7 @@ static void keys_draw(void)
       rpw_value(i, PN[i], b, (float)s->preset_v[i] / 255.0f, 0, PC[i], 0);
     }
   }
-  rpw_softkeys(cap, (k->arp_on ? 1u : 0u) | (k->hold ? 2u : 0u) | (k->legato ? 4u : 0u) | common_lit());
+  rpw_softkeys(kb ? CAP_KB : CAP, (k->arp_on ? 1u : 0u) | (k->hold ? 2u : 0u) | (k->legato ? 4u : 0u) | common_lit() | (kb && multi ? 32u : 0u));
 }
 
 static int keys_event(const vibe_event *e)
@@ -514,7 +525,7 @@ static int keys_event(const vibe_event *e)
   if (common_keys(e)) return 1;
   if (e->type == VIBE_EV_BUTTON) {
     if (e->id <= VB_F3) { if (e->down) keys_toggle(e->id - VB_F1); return 1; }
-    if (e->id == VB_F6) { if (e->down) keys_preset((k->preset + 1) & 3); return 1; }
+    if (e->id == VB_F6) { if (e->down) { if (UI.tab[RPP_KEYS] == 1) keys_midi(); else keys_preset((k->preset + 1) & 3); } return 1; }
     return 0;
   }
   if (e->type == VIBE_EV_PAD && e->id < 16) {      /* the pads are the touch plates */
@@ -561,7 +572,7 @@ static const char *const KEYS_HELP[] = {
   "TABS  or  < >", "ARP / KEYBOARD / PRESETS",
   "ENCODER 1-4", "the four values shown",
   "F1 F2 F3", "ARP, HOLD, LEGATO on / off",
-  "F4 / F5 / F6", "strike the track / mute it / next preset voltage",
+  "F4 / F5 / F6", "strike / mute / next preset (KEYBOARD: MIDI OMNI or MULTI)",
   "PADS 1-4", "choose preset voltage 1-4",
   "PADS 5 6 7 8", "ARP, HOLD, LEGATO, next arp mode",
   "PADS 9 10", "octave - / +",
@@ -580,9 +591,10 @@ static const char *const FX_TABS[3] = { "SPRING", "LEVELER", "MIXER" };
 static void fx_spring(void)
 {
   float drive = 0, amp, ph;
-  for (int t = 0; t < RP_TRACKS; t++) drive += clamp01(ST.glow[t]) * rp_snd(t)->p[RP_SEND];
-  /* the springs sway with what is sent into the tank: slowly (0.8 Hz), a few pixels, and not at all in silence */
-  amp = clamp01(drive) * (2.0f + 5.0f * RP.fx[RP_FX_SPRING_DRIP]);
+  for (int t = 0; t < RP_TRACKS; t++) drive += rpui_glow(t) * rp_snd(t)->p[RP_SEND];   /* calm lamps, not the raw glow */
+  /* the springs sway with what is sent into the tank: slowly (0.8 Hz), a few pixels, and not at all in silence –
+     nor in MOTION CALM */
+  amp = rpui_motion_calm() ? 0.0f : clamp01(drive) * (2.0f + 5.0f * RP.fx[RP_FX_SPRING_DRIP]);
   ph = (float)(rpui_ms() % 1250u) / 1250.0f;
   rpw_panel(BX, BY, BW, BH, "SPRING REVERB  \xC2\xB7  THE TANK");
   vg_round(BX + 12, BY + 28, BW - 24, 96, 6, RPC_SILVER);
@@ -606,6 +618,15 @@ static void fx_leveler(void)
   int px = BX + 133, py = BY + 172, on = RP.fx[RP_FX_COMP_ON] > 0.5f;
   float gr = ST.gr_db >= 0.0f ? (ST.gr_db > 20.0f ? 20.0f : ST.gr_db) : 0.0f, a, sn, cs, pk;
   char b[16], n[12];
+  { /* VU ballistics (R02): the needle (and its number) follow the gain reduction with a ~300 ms one-pole in audio
+       time, as a real VU does, instead of jumping with every note */
+    static float vu; static unsigned vu_t; static int vu_init;
+    unsigned now = rpui_ms(), dt = now - vu_t;
+    if (!vu_init || dt > 2000u) { vu = gr; vu_init = 1; dt = 0; }
+    vu_t = now;
+    if (dt) vu += (gr - vu) * (1.0f - vd_exp2(-(float)dt / (300.0f * 0.693147f)));
+    gr = vu;
+  }
   rpw_panel(BX, BY, 266, BH, 0);
   vg_round(BX + 8, BY + 8, 250, 114, 6, RPC_CREAM);
   for (int i = 0; i < 7; i++) {
@@ -637,7 +658,7 @@ static void fx_mixer(void)
     const rp_sound *s = rp_snd(t);
     int x = BX + 4 + t * 57, sel = t == UI.track, m = (RP.mute >> t) & 1, so = (RP.solo >> t) & 1;
     if (sel) vg_round(x, BY + 2, 53, BH - 4, 4, RPC_PANEL_DK);
-    rpw_led(x + 11, BY + 13, 5, RPC_LAMP, clamp01(ST.glow[t]));
+    rpw_led(x + 11, BY + 13, 5, RPC_LAMP, rpui_glow(t));             /* calm (R02) */
     /* M / S: always lettered; when on, inverted in a cream box */
     if (m) vg_round(x + 21, BY + 5, 14, 16, 2, RPC_CREAM);
     vg_text("M", x + 28, BY + 5, m ? VG_BOLD : VG_SMALL, m ? RPC_BLACK : RPC_CREAM, VG_CENTER);
@@ -683,11 +704,11 @@ static int fx_event(const vibe_event *e)
   if (e->type != VIBE_EV_BUTTON) return 0;
   if (tab == 1 && (e->id == VB_F1 || e->id == VB_F2)) {
     int fx = e->id == VB_F1 ? RP_FX_COMP_ON : RP_FX_COMP_MODE;
-    if (e->down) { RP.fx[fx] = RP.fx[fx] > 0.5f ? 0.0f : 1.0f; rp_edit_touch(); }
+    if (e->down) { RP.fx[fx] = RP.fx[fx] > 0.5f ? 0.0f : 1.0f; rp_edit_touch_global(); }
     return 1;
   }
   if (tab == 2 && e->id == VB_F6) {
-    if (e->down) { RP.solo ^= (uint8_t)(1u << UI.track); rp_edit_touch(); rpui_toast((RP.solo >> UI.track) & 1 ? "SOLO ON" : "SOLO OFF"); }
+    if (e->down) { RP.solo ^= (uint8_t)(1u << UI.track); rp_edit_touch_global(); rpui_toast((RP.solo >> UI.track) & 1 ? "SOLO ON" : "SOLO OFF"); }
     return 1;
   }
   return 0;

@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * THE RED PANEL – rp_ui.h: THE UI CONTRACT. Palette, layout, shared UI state, widgets and the page interface.
  * rp_ui.c (UI-CORE) implements everything declared here except the pages marked UI-SEQ.
- * Do not edit from a page task – notes/<module>-contract.md instead.
+ * Do not edit from a page task – notes/<module>-contract.md instead. Every UI function used by more than one file is
+ * declared here, never by a local prototype. All of it is control flow ([C]).
  *
  * LOOK: a Buchla panel. The red panel itself (deep red, cream lettering, thin cream rules), banana-jack colour coding,
  * blue / red / orange / yellow / green / white slider caps as on the Music Easel. Flat, silk-screened, no gradients.
@@ -81,6 +82,29 @@ float rpui_param_get(int param, int *locked);
    Stepped parameters move one choice per detent, continuous ones 1/100 (SHIFT: 1/400). */
 void rpui_param_turn(int param, float detents);
 void rpui_fx_turn(int fx, float detents);              /* the same for RP.fx[] */
+unsigned rpui_ms(void);                                /* milliseconds of AUDIO time (vibe_frames): toast + blink, not the frame rate */
+int   rpui_blink(void);                                /* 1 / 0 at 1.25 Hz (audio time) – the one blink: a cued pattern (CALM: steady 1) */
+/* ---- calm motion (review R02, NFR-A11Y-003 / -010). EVERY lamp, glow, pad brightness or mascot mood that follows the
+   sound goes through these; true meters (bars, a needle) may follow faster. Time comes from rpui_ms(), never frames. ---- */
+typedef struct { float x, y; unsigned t, t_turn, t_sw; int dir, init, on; } rpui_level;   /* zero = fresh */
+/* level -> display: a one-pole (attack 180 ms, release 350 ms) whose output may turn round (rise <-> fall) only
+   300 ms after its last turn and only by more than a small hysteresis: turns 300 ms apart = < 2 bright-dark cycles a second,
+   whatever the music does. Call once per draw per state (a second call in the same ms changes nothing). */
+float rpui_calm(rpui_level *s, float level);
+/* a lamp / mood: rpui_calm in MOTION FULL; in MOTION CALM a steady 0 or `on_level`: it lights at most once a second
+   and goes dark only after 1.5 s of quiet */
+float rpui_lamp(rpui_level *s, float level, float on_level);
+float rpui_glow(int track);                            /* ST.glow[track] as every lamp / pad shows it (rpui_lamp, one state a track) */
+int   rpui_motion_calm(void);                          /* RP.keys.motion == RP_MOTION_CALM */
+void  rpui_motion_toggle(void);                        /* FULL <-> CALM, saved with the project, toast "MOTION: CALM / FULL" */
+int   rpui_steps(int slot, float turn);                /* whole detents out of fractional encoder turns; slot 0..7 keeps the remainder */
+void  rpui_trig(int down);                             /* play / release the selected track at its last note (the TRIG / STRIKE key) */
+void  rpui_fill(int on);                               /* FILL held – through the core, so it is let go when the page changes */
+void  rpui_mute_toggle(int track);                     /* RP.mute bit + toast */
+char *rpui_app(char *d, const char *s);                /* append s at d, returns the new end (d's terminator) */
+/* the pages' bits of RP.view (rp_ui.c saves / restores them): v >= 0 sets, v < 0 only asks; both return the value */
+int   rpui_seq_follow(int v);                          /* UI-SEQ: FOLLOW 0 / 1 */
+int   rpui_matrix_window(int v);                       /* UI-SEQ: the router's pad window, row * 8 + column (0..4 each) */
 
 /* ---- widgets (rp_ui.c). All draw with vg_*; those marked (F) also register FOCUS + vibe_led_ring where it applies ---- */
 void rpw_panel(int x, int y, int w, int h, const char *title);          /* a red panel section with a cream rule + title */

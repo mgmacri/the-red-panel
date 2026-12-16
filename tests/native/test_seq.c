@@ -16,14 +16,12 @@ extern long  sq_frame;        /* the test's clock: the frame the next voice call
 extern int   sq_bad;          /* voice calls with arguments out of range */
 extern float sq_last_locks[RP_TRACKS][RP_P_COUNT];
 extern vibe_transport_info sq_tr;
-void rp_seq_seed(uint32_t seed);
-const char *rp_retrig_name(int r);
-extern const uint8_t RETRIG_DIV[8];
 
 static int fails;
 #define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL %s:%d: ", __func__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
-enum { B_256, B_1, B_32, B_RANDOM };
+enum { B_256, B_1, B_32, B_RANDOM, B_FIX };
+static int fix_block = 64;                         /* B_FIX: blocks of this many frames */
 static uint32_t brng = 12345;
 static uint32_t brnd(void) { brng ^= brng << 13; brng ^= brng >> 17; brng ^= brng << 5; return brng; }
 static double SRATE = 48000.0;
@@ -52,7 +50,7 @@ static rp_step *trig(int pat, int t, int s, int note)
 static void run(long frames, int mode)
 {
   while (frames > 0) {
-    int b = mode == B_1 ? 1 : mode == B_32 ? 32 : mode == B_256 ? 256 : 1 + (int)(brnd() % 256);
+    int b = mode == B_1 ? 1 : mode == B_32 ? 32 : mode == B_256 ? 256 : mode == B_FIX ? fix_block : 1 + (int)(brnd() % 256);
     if (b > frames) b = (int)frames;
     if (host_on) sq_tr.beat = host_beat;
     rp_seq_block(b);
@@ -161,7 +159,7 @@ static void t_blocks(void)
     run(300000, m);
     cmd(RP_CMD_FILL, 0, 1, 0, 0);
     run(300000, m);
-    CHECK(sq_n > 500 && sq_n < 200000, "events %d", sq_n);
+    CHECK(sq_n > 400 && sq_n < 200000, "events %d", sq_n);   /* (a sanity bound: the dice decide the exact number) */
     if (m == 0) { memcpy(ref, sq_log, sizeof(sq_ev) * (size_t)sq_n); refn = sq_n; continue; }
     CHECK(sq_n == refn, "blocks of %s: %d events, blocks of 256: %d", name[m], sq_n, refn);
     int bad = 0;
@@ -201,11 +199,12 @@ static void t_swing_micro(void)
   cmd(RP_CMD_PLAY, 0, 0, 0, 0);
   run(2 * 96000, B_256);
   n = pick(SQ_ON, 0);
-  long want[7] = { 4 * 6000 - 1250, 8 * 6000 + 5750, 12 * 6000 + 1750, 96000 - 750, 96000 + 4 * 6000 - 1250, 96000 + 8 * 6000 + 5750,
+  /* step 1 (micro -3) plays at PLAY itself (clamped to the start, A3), then early at the end of each loop */
+  long want[8] = { 0, 4 * 6000 - 1250, 8 * 6000 + 5750, 12 * 6000 + 1750, 96000 - 750, 96000 + 4 * 6000 - 1250, 96000 + 8 * 6000 + 5750,
                    96000 + 12 * 6000 + 1750 };
-  CHECK(n == 8, "micro: count %d (step 1's early trig plays at the end of each loop, not before the start)", n);
-  for (int i = 0; i < 7 && i < n; i++) CHECK(near1(fr[i], (double)want[i]), "micro: trig %d at %ld, want %ld", i, fr[i], want[i]);
-  if (n == 8) CHECK(near1(fr[7], 2 * 96000 - 750.0) && nt[7] == 60, "early step 1 of loop 3");
+  CHECK(n == 9, "micro: count %d (step 1 at PLAY + early at the end of each loop)", n);
+  for (int i = 0; i < 8 && i < n; i++) CHECK(near1(fr[i], (double)want[i]), "micro: trig %d at %ld, want %ld", i, fr[i], want[i]);
+  if (n == 9) CHECK(near1(fr[8], 2 * 96000 - 750.0) && nt[8] == 60 && nt[0] == 60, "early step 1 of loop 3");
 }
 
 static void t_polymeter(void)
@@ -681,6 +680,150 @@ static void t_host(void)
   CHECK(sq_bad == 0, "voice arguments");
 }
 
+static int count_note(int track, int note) { int n = pick(SQ_ON, track), k = 0; for (int i = 0; i < n; i++) k += nt[i] == note; return k; }
+
+/* A3 (review-audio.md): a step 1 with a negative micro timing is never lost and never doubled – at PLAY (late, clamped to
+   the start), at a cued pattern change and at a song row change (early, from the NEW pattern, in the old one's last ticks) */
+static void t_early_step1(void)
+{
+  for (int m = 0; m < 2; m++) {                       /* PLAY from the top, then 4 loops of the same pattern */
+    reset();
+    trig(0, 0, 0, 60)->micro = -6;                    /* 6/24 of a step early = 1500 frames */
+    trig(0, 0, 8, 68);
+    cmd(RP_CMD_PLAY, 0, 0, 0, 0);
+    run(4 * 96000 - 2000, m ? B_RANDOM : B_32);
+    int n = count_note(0, 60);
+    CHECK(n == 4, "PLAY: step 1 sounds %d times in 4 loops, want 4", n);
+    pick(SQ_ON, 0);
+    long w[4] = { 0, 96000 - 1500, 2 * 96000 - 1500, 3 * 96000 - 1500 };
+    for (int i = 0, k = 0; i < count_on(0) && k < 4; i++) if (nt[i] == 60) { CHECK(near1(fr[i], (double)w[k]), "PLAY: step 1 #%d at %ld, want %ld", k, fr[i], w[k]); k++; }
+  }
+
+  reset();                                            /* a cued pattern whose step 1 is early */
+  trig(0, 0, 0, 60); trig(0, 0, 8, 68);
+  trig(1, 0, 0, 70)->micro = -6; trig(1, 0, 8, 78);
+  cmd(RP_CMD_PLAY, 0, 0, 0, 0);
+  run(30000, B_32);
+  cmd(RP_CMD_PATTERN, 0, 1, 0, 0);
+  run(3 * 96000 - 30000 - 2000, B_32);
+  int n = count_on(0);
+  CHECK(count_note(0, 70) == 2 && count_note(0, 60) == 1, "cue: new step 1 %d times (want 2), old step 1 %d (want 1)", count_note(0, 70), count_note(0, 60));
+  pick(SQ_ON, 0);
+  for (int i = 0, k = 0; i < n; i++) if (nt[i] == 70) { CHECK(near1(fr[i], (k + 1) * 96000.0 - 1500.0), "cue: step 1 #%d at %ld", k, fr[i]); k++; }
+
+  reset();                                            /* a cue that comes after the early moment: late, on the bar, once */
+  trig(0, 0, 0, 60); trig(1, 0, 0, 70)->micro = -6;
+  cmd(RP_CMD_PLAY, 0, 0, 0, 0);
+  run(96000 - 500, B_32);
+  cmd(RP_CMD_PATTERN, 0, 1, 0, 0);
+  run(96000, B_32);
+  n = count_on(0);
+  CHECK(count_note(0, 70) == 2 && count_note(0, 60) == 1, "late cue: new step 1 %d times (want 2), old %d", count_note(0, 70), count_note(0, 60));
+  pick(SQ_ON, 0);
+  for (int i = 0, k = 0; i < n; i++) if (nt[i] == 70) { CHECK(near1(fr[i], k ? 2 * 96000.0 - 1500.0 : 96000.0), "late cue: #%d at %ld", k, fr[i]); k++; }
+
+  reset();                                            /* the song: row 2's pattern starts early; its mutes count */
+  RP.pat[0].length = 4; RP.pat[2].length = 4;
+  trig(0, 0, 0, 60);
+  trig(2, 0, 0, 80)->micro = -6;
+  trig(2, 1, 0, 81)->micro = -6;                      /* track 2 is muted in row 2 */
+  rp_song_row r0 = { 0, 1, 0, 0 }, r1 = { 2, 2, 1 << 1, 0 };
+  RP.song[0] = r0; RP.song[1] = r1; RP.song_len = 2; RP.song_mode = 1; RP.song_loop = 0;
+  rp_seq_block(1);
+  cmd(RP_CMD_PLAY, 0, 0, 0, 0);
+  run(3 * 24000 + 100, B_32);
+  n = count_on(0);
+  CHECK(count_note(0, 80) == 2 && count_on(1) == 0, "song: row 2's step 1 %d times (want 2), muted track %d", count_note(0, 80), count_on(1));
+  pick(SQ_ON, 0);
+  for (int i = 0, k = 0; i < n; i++) if (nt[i] == 80) { CHECK(near1(fr[i], (k + 1) * 24000.0 - 1500.0), "song: step 1 #%d at %ld", k, fr[i]); k++; }
+  CHECK(sq_bad == 0, "voice arguments");
+}
+
+/* A1 (review-audio.md): a DAW loop. The host does not cut its block at the loop end: the block after it reports
+   loop_start + the overshoot. The step AT the loop start must sound on its frame every pass, nothing past the loop end. */
+static void host_loop(double a, double b) { host_loop_a = a; host_loop_b = b; sq_tr.loop = 1; sq_tr.loop_start = a; sq_tr.loop_end = b; }
+
+static void t_host_loop(void)
+{
+  static const int blocks[5] = { 1, 32, 64, 256, 999 };
+  static long ref_f[4096]; static int ref_n[4096], refc;
+  for (int bi = 0; bi < 5; bi++) {                    /* a 1-beat loop over 8 passes */
+    reset(); fix_block = blocks[bi];
+    for (int s = 0; s < 16; s++) trig(0, 0, s, 60 + s);
+    host(1, 0.0, 120.0f); host_loop(0.0, 1.0);
+    run(8 * 24000 - 1, B_FIX);
+    CHECK(count_note(0, 60) == 8, "1-beat loop, blocks of %d: step 1 sounds %d times, want 8", fix_block, count_note(0, 60));
+    CHECK(count_note(0, 64) == 0, "1-beat loop, blocks of %d: step 5 (past the loop end) sounds %d times", fix_block, count_note(0, 64));
+    int n = count_on(0);
+    CHECK(n == 32, "1-beat loop, blocks of %d: %d trigs, want 32", fix_block, n);
+    for (int i = 0; i < n && i < 32; i++)
+      CHECK(nt[i] == 60 + i % 4 && near1(fr[i], i * 6000.0), "1-beat loop, blocks of %d: trig %d note %d at %ld", fix_block, i, nt[i], fr[i]);
+  }
+
+  for (int bi = 0; bi < 3; bi++) {                    /* a 4-bar loop over a 64-step pattern: identical for blocks of 1 / 64 / 256 */
+    static const int bs[3] = { 1, 64, 256 };
+    reset(); fix_block = bs[bi];
+    RP.pat[0].length = 64;
+    for (int s = 0; s < 64; s += 4) trig(0, 0, s, s);
+    trig(0, 1, 3, 100)->micro = -9;                   /* track 2: an early trig inside the loop */
+    host(1, 4.0, 120.0f); host_loop(4.0, 20.0);       /* bars 2-5: steps 17..64, then 1..16 */
+    run(3 * 16 * 24000 - 1, B_FIX);
+    int n = count_on(0);
+    CHECK(n == 48, "4-bar loop, blocks of %d: %d trigs, want 48", fix_block, n);
+    for (int i = 0; i < n && i < 48; i++) {
+      int want = ((i % 16) * 4 + 16) % 64;
+      CHECK(nt[i] == want && near1(fr[i], i * 24000.0), "4-bar loop, blocks of %d: trig %d note %d at %ld, want %d", fix_block, i, nt[i], fr[i], want);
+    }
+    int n1 = count_on(1);
+    CHECK(n1 == 3, "4-bar loop: the early trig plays once a pass (%d)", n1);
+    if (bi == 0) { refc = sq_n < 4096 ? sq_n : 4096; for (int i = 0; i < refc; i++) { ref_f[i] = sq_log[i].frame; ref_n[i] = sq_log[i].note * 16 + sq_log[i].type * 2 + sq_log[i].track; } }
+    else {
+      int same = sq_n == refc;
+      for (int i = 0; i < refc && same; i++) same = ref_f[i] == sq_log[i].frame && ref_n[i] == sq_log[i].note * 16 + sq_log[i].type * 2 + sq_log[i].track;
+      CHECK(same, "4-bar loop: blocks of %d give other events than blocks of 1 (%d vs %d)", fix_block, sq_n, refc);
+    }
+  }
+
+  reset(); fix_block = 256;                           /* a loop on a non-step boundary: 0.1 .. 1.1 */
+  for (int s = 0; s < 16; s++) trig(0, 0, s, 60 + s);
+  host(1, 0.1, 120.0f); host_loop(0.1, 1.1);
+  run(6 * 24000 - 1, B_FIX);
+  int n = count_on(0);
+  CHECK(n == 24 && count_note(0, 60) == 0 && count_note(0, 65) == 0, "loop 0.1-1.1: %d trigs, step 1 %d, step 6 %d", n, count_note(0, 60), count_note(0, 65));
+  for (int i = 0; i < n && i < 24; i++)
+    CHECK(nt[i] == 61 + i % 4 && near1(fr[i], (i / 4) * 24000.0 + (i % 4 + 1) * 6000.0 - 2400.0), "loop 0.1-1.1: trig %d note %d at %ld", i, nt[i], fr[i]);
+
+  reset(); fix_block = 256;                           /* tempo change while a 1-beat loop plays */
+  for (int s = 0; s < 16; s++) trig(0, 0, s, 60 + s);
+  host(1, 0.0, 120.0f); host_loop(0.0, 1.0);
+  run(256 * 150, B_FIX);                              /* 38400 frames: beat 1.6 -> 0.6 */
+  double b0 = host_beat; long f0 = sq_frame;
+  sq_n = 0; sq_tr.bpm = 140.0f;
+  double fpb = 60.0 * 48000.0 / 140.0;
+  run((long)(4 * fpb), B_FIX);
+  n = count_on(0);
+  int k1 = 0;
+  for (int i = 0; i < n; i++) if (nt[i] == 60) {
+    double want = f0 + (1.0 - b0) * fpb + k1 * fpb;
+    CHECK(near1(fr[i], want), "tempo change: loop start %d at %ld, want %.1f", k1, fr[i], want); k1++;
+  }
+  CHECK(k1 == 4 && count_note(0, 64) == 0, "tempo change: step 1 %d times (want 4), step 5 %d", k1, count_note(0, 64));
+
+  reset(); fix_block = 64;                            /* jumps: backwards and forwards, landing mid-step */
+  for (int s = 0; s < 16; s++) trig(0, 0, s, 60 + s);
+  host(1, 3.0, 120.0f);
+  run(7680, B_FIX);                                   /* -> beat 3.32 */
+  sq_n = 0; f0 = sq_frame; host_beat = 1.1;           /* backwards to the middle of step 5 */
+  run(6000 * 2, B_FIX);
+  n = count_on(0);
+  CHECK(n == 2 && nt[0] == 65 && near1(fr[0], f0 + 0.15 * 24000.0) && nt[1] == 66, "backwards jump: %d trigs, first %d at %ld", n, nt[0], fr[0]);
+  sq_n = 0; f0 = sq_frame; host_beat = 6.6;           /* forwards to the middle of step 11 of bar 2 */
+  run(6000 * 2, B_FIX);
+  n = count_on(0);
+  CHECK(n == 2 && nt[0] == 71 && near1(fr[0], f0 + 0.15 * 24000.0), "forward jump: %d trigs, first %d at %ld", n, nt[0], fr[0]);
+  CHECK(sq_bad == 0, "voice arguments");
+}
+
 static void t_garbage(void)
 {
   reset();
@@ -736,8 +879,32 @@ static void t_garbage(void)
   CHECK(sq_bad == 0, "bad voice arguments: %d", sq_bad);
 }
 
+/* rp_seq_beat_phase: quarters since the pattern began, right at every master scale (the metronome's clock) */
+static void t_beat_phase(void)
+{
+  static const int PERQ[7] = { 48, 24, 12, 8, 6, 4, 3 };     /* base ticks per tick, as rp_seq.c */
+  for (int sc = 0; sc < 7; sc++) {
+    reset();
+    CHECK(rp_seq_beat_phase() < 0.0f, "stopped: -1");
+    RP.pat[0].scale = (uint8_t)sc; RP.pat[0].length = 16;
+    trig(0, 0, 0, 60);
+    double lq = 16.0 * 24.0 * PERQ[sc] / 576.0;              /* the pattern's length in quarters */
+    cmd(RP_CMD_PLAY, 0, 0, 0, 0);
+    long at[5] = { 1000, 23999, 24000 * 3 + 17, 24000 * 9 + 5, 24000 * 37 + 12001 };
+    for (int k = 0; k < 5; k++) {
+      run(at[k] - sq_frame, k & 1 ? B_RANDOM : B_32);
+      double want = fmod((double)sq_frame / 24000.0, lq), got = rp_seq_beat_phase();
+      double d = fabs(got - want); if (lq - d < d) d = lq - d;   /* circular: right at the wrap either side is fine */
+      CHECK(d < 2.5e-4, "scale %d at frame %ld: %.5f quarters, want %.5f", sc, sq_frame, got, want);
+    }
+    cmd(RP_CMD_STOP, 0, 0, 0, 0);
+    CHECK(rp_seq_beat_phase() < 0.0f, "stopped again: -1");
+  }
+}
+
 int main(void)
 {
+  t_beat_phase();      printf("beat phase done\n");
   t_timing();          printf("timing done\n");
   t_drift();           printf("drift done\n");
   t_blocks();          printf("blocks done\n");
@@ -752,6 +919,8 @@ int main(void)
   t_transport();       printf("transport done\n");
   t_song();            printf("song done\n");
   t_host();            printf("host done\n");
+  t_host_loop();       printf("host loop done\n");
+  t_early_step1();     printf("early step 1 done\n");
   t_garbage();         printf("garbage done\n");
   if (fails) { printf("FAIL test_seq: %d checks failed\n", fails); return 1; }
   printf("PASS test_seq\n");

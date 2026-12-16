@@ -8,18 +8,26 @@
  * envelope.
  *
  * The values are normalised. Handy conversions (rp_params.c): TUNE 0.5 + st / 48 · env decay 0.25 = 33 ms,
- * 0.4 = 105 ms, 0.5 = 220 ms, 0.6 = 480 ms, 0.7 = 1 s · attack 0.3 = 10 ms, 0.6 = 95 ms, 0.8 = 440 ms ·
- * mod ratio 0.333 = 1:1, 0.431 = 1:1.5, 0.5 = 1:2, 0.5975 = 1:3, 0.667 = 1:4 · LFO 0.43 = 1 Hz, 0.667 = 5 Hz.
+ * 0.3 = 49 ms, 0.35 = 72 ms, 0.4 = 105 ms, 0.5 = 220 ms, 0.6 = 480 ms, 0.7 = 1 s · attack 0.3 = 10 ms, 0.6 = 95 ms ·
+ * mod ratio (HIGH) 0.333 = 1:1, 0.445 = 1:1.59 (drum head), 0.5 = 1:2, 0.516 = 1:2.14, 0.5775 = 1:2.76 (bar mode),
+ * 0.667 = 1:4, 0.7389 = 1:5.4 (tine) · LFO 0.43 = 1 Hz, 0.667 = 5 Hz · LEVEL is a square law: x 1.059 = +1 dB.
+ * FM is squared (index = 8 fm^2), so ENV -> FM needs 50+ to be heard; the envelope's decay sets how long the clang lasts.
  *
- * The demo (pattern A01) is a D dorian / D minor pentatonic groove: three vactrol drums, a log bass, a marimba
- * figure with the scan centre locked step by step, kalimba answers, a folded lead that only enters every other bar
- * and a slowly breathing drone. It has to sound good the moment PLAY is pressed (house rule 1).
+ * VOICED BY MEASUREMENT (tools/render/, notes/sound-qa.md): plucks peak at about -8 .. -5.5 dBFS per voice in their own
+ * register, sustained sounds at -13 .. -10 dBFS. The plucks get their brightness from the strike (ENV -> FM / FOLD),
+ * which the slow vactrol then takes away faster than the loudness: centroid down to 0.2 – 0.4 of the attack by the
+ * time the level is -20 dB, then a soft tail of 300 – 800 ms. WOOD is 0.6 – 1.0 on everything that is wood or skin.
+ *
+ * The demo (pattern A01, 32 steps) is a D dorian groove: a son clave on the woodblock, two interlocking vactrol bongos,
+ * a log bass, a marimba figure whose harmonic window climbs through the bar (SCAN CENTER locks), kalimba answers,
+ * a folded lead that only speaks every second pass (2:2) and a breathing drone. It has to sound good the moment PLAY
+ * is pressed (house rule 1).
  */
 #include "rp.h"
 
 typedef struct { uint8_t p; float v; } fpar;
 typedef struct { uint8_t src, dst; int8_t amt; } froute;
-#define NPAR 26
+#define NPAR 28
 #define NROUTE 7
 #define END { 0xFF, 0.0f }
 typedef struct {
@@ -41,103 +49,110 @@ typedef struct {
 
 static const fsound SOUNDS[] = {
   /* ---- the default kit: tracks 1..8 ---- */
-  { "BONGO LO",
-    { HARM(1.0f, 0.35f, 0.15f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f), { RP_FOLD, 0.08f }, { RP_WOOD, 0.55f }, { RP_WOOD_TONE, 0.35f },
-      { RP_MOD_RATE, 0.416f }, { RP_FM, 0.12f }, { RP_LPG_DECAY, 0.45f }, { RP_LPG_RESO, 0.35f }, { RP_LPG_VEL, 0.7f },
-      { RP_ENV_DEC, 0.25f }, { RP_PAN, 0.4f }, { RP_SEND, 0.22f }, { RP_LEVEL, 0.8f }, END },
-    { { ENV, RP_DST_LPG, 100 }, { ENV, RP_DST_PITCH, 6 }, { ENV, RP_DST_FM, 30 }, { PRS, RP_DST_FOLD, 40 } } },
+  { "BONGO LO",                 /* membrane: FM at the 1.59 drum-head ratio + folds, both opened by the strike */
+    { HARM(1.0f, 0.5f, 0.35f, 0.25f, 0.15f, 0.1f, 0.05f, 0.0f), { RP_FOLD, 0.2f }, { RP_SYM, 0.6f }, { RP_WOOD, 0.75f },
+      { RP_WOOD_TONE, 0.45f }, { RP_MOD_RATE, 0.445f }, { RP_FM, 0.1f }, { RP_LPG_DECAY, 0.62f }, { RP_LPG_RESO, 0.4f },
+      { RP_LPG_VEL, 0.85f }, { RP_ENV_DEC, 0.35f }, { RP_PAN, 0.34f }, { RP_SEND, 0.2f }, { RP_LEVEL, 0.91f }, END },
+    { { ENV, RP_DST_LPG, 50 }, { ENV, RP_DST_FM, 80 }, { ENV, RP_DST_FOLD, 35 }, { ENV, RP_DST_PITCH, 4 }, { PRS, RP_DST_FOLD, 40 } } },
   { "BONGO HI",
-    { HARM(1.0f, 0.5f, 0.1f, 0.15f, 0.0f, 0.0f, 0.0f, 0.0f), { RP_FOLD, 0.1f }, { RP_WOOD, 0.5f }, { RP_WOOD_TONE, 0.6f },
-      { RP_MOD_RATE, 0.445f }, { RP_FM, 0.15f }, { RP_LPG_DECAY, 0.32f }, { RP_LPG_RESO, 0.4f }, { RP_LPG_VEL, 0.75f },
-      { RP_ENV_DEC, 0.2f }, { RP_SCAN_MIX, 0.2f }, { RP_SCAN_CENTER, 0.1f }, { RP_PAN, 0.62f }, { RP_SEND, 0.25f }, END },
-    { { ENV, RP_DST_LPG, 100 }, { ENV, RP_DST_PITCH, 8 }, { ENV, RP_DST_FM, 35 }, { RND, RP_DST_SCAN, 15 }, { PRS, RP_DST_FOLD, 40 } } },
-  { "WOODBLOCK",
-    { HARM(0.8f, 0.2f, 0.6f, 0.0f, 0.3f, 0.0f, 0.1f, 0.0f), { RP_FOLD, 0.2f }, { RP_WOOD, 0.9f }, { RP_WOOD_TONE, 0.85f },
-      { RP_LPG_DECAY, 0.12f }, { RP_LPG_RESO, 0.5f }, { RP_ENV_DEC, 0.15f }, { RP_PAN, 0.7f }, { RP_SEND, 0.3f },
-      { RP_LEVEL, 0.8f }, END },
-    { { ENV, RP_DST_LPG, 100 }, { ENV, RP_DST_PITCH, 10 }, { RND, RP_DST_PAN, 15 } } },
-  { "LOG BASS",
-    { HARM(1.0f, 0.6f, 0.3f, 0.15f, 0.05f, 0.0f, 0.0f, 0.0f), { RP_FOLD, 0.25f }, { RP_WOOD, 0.6f }, { RP_WOOD_TONE, 0.1f },
-      { RP_LPG_DECAY, 0.55f }, { RP_LPG_RESO, 0.25f }, { RP_ENV_DEC, 0.5f }, { RP_SEND, 0.06f }, { RP_LEVEL, 0.82f }, END },
-    { { ENV, RP_DST_LPG, 100 }, { ENV, RP_DST_FOLD, 35 }, { PRS, RP_DST_FOLD, 40 }, { ENV, RP_DST_PITCH, 3 } } },
-  { "MARIMBA",
-    { HARM(1.0f, 0.1f, 0.1f, 0.5f, 0.0f, 0.1f, 0.0f, 0.0f), { RP_FOLD, 0.05f }, { RP_WOOD, 0.7f }, { RP_WOOD_TONE, 0.55f },
-      { RP_SCAN_MIX, 0.3f }, { RP_SCAN_CENTER, 0.15f }, { RP_SCAN_WIDTH, 0.3f }, { RP_LPG_DECAY, 0.5f }, { RP_ENV_DEC, 0.42f },
-      { RP_RND_SMOOTH, 0.0f }, { RP_PAN, 0.36f }, { RP_SEND, 0.3f }, { RP_LEVEL, 0.9f }, END },
-    { { ENV, RP_DST_LPG, 100 }, { ENV, RP_DST_SCAN, 30 }, { RND, RP_DST_PAN, 20 }, { PRS, RP_DST_FM, 30 } } },
-  { "KALIMBA",
-    { HARM(1.0f, 0.2f, 0.0f, 0.0f, 0.3f, 0.4f, 0.0f, 0.1f), { RP_WOOD, 0.4f }, { RP_WOOD_TONE, 0.7f }, { RP_MOD_RATE, 0.5975f },
-      { RP_FM, 0.12f }, { RP_LPG_MODE, 0.0f }, { RP_LPG_DECAY, 0.6f }, { RP_LPG_RESO, 0.45f }, { RP_ENV_DEC, 0.5f },
-      { RP_FOLD, 0.05f }, { RP_PAN, 0.68f }, { RP_SEND, 0.38f }, { RP_LEVEL, 0.62f }, END },
-    { { ENV, RP_DST_LPG, 100 }, { ENV, RP_DST_FM, 40 }, { RND, RP_DST_SCAN, 10 }, { PRS, RP_DST_FOLD, 30 } } },
-  { "FOLD LEAD",
-    { HARM(1.0f, 0.5f, 0.33f, 0.25f, 0.2f, 0.16f, 0.14f, 0.12f), { RP_FOLD, 0.42f }, { RP_SYM, 0.56f }, { RP_WOOD, 0.2f },
-      { RP_MOD_RANGE, 0.0f }, { RP_MOD_RATE, 0.68f }, { RP_LPG_DECAY, 0.4f }, { RP_LPG_RESO, 0.3f }, { RP_ENV_ATK, 0.2f },
-      { RP_ENV_DEC, 0.5f }, { RP_ENV_MODE, 0.5f }, { RP_PORTA, 0.35f }, { RP_SEND, 0.32f }, { RP_LEVEL, 0.8f }, END },
-    { { ENV, RP_DST_LPG, 100 }, { ENV, RP_DST_FOLD, 30 }, { PRS, RP_DST_FOLD, 50 }, { MOD, RP_DST_PITCH, 1 }, { PRE, RP_DST_SCAN, 50 } } },
-  { "DRONE",
+    { HARM(1.0f, 0.45f, 0.3f, 0.25f, 0.12f, 0.08f, 0.04f, 0.0f), { RP_FOLD, 0.18f }, { RP_SYM, 0.6f }, { RP_WOOD, 0.7f },
+      { RP_WOOD_TONE, 0.62f }, { RP_MOD_RATE, 0.516f }, { RP_FM, 0.08f }, { RP_LPG_DECAY, 0.58f }, { RP_LPG_RESO, 0.45f },
+      { RP_LPG_VEL, 0.85f }, { RP_ENV_DEC, 0.3f }, { RP_SCAN_MIX, 0.15f }, { RP_SCAN_CENTER, 0.1f }, { RP_PAN, 0.66f },
+      { RP_SEND, 0.22f }, { RP_LEVEL, 0.88f }, END },
+    { { ENV, RP_DST_LPG, 50 }, { ENV, RP_DST_FM, 70 }, { ENV, RP_DST_FOLD, 35 }, { ENV, RP_DST_PITCH, 5 }, { RND, RP_DST_SCAN, 15 },
+      { PRS, RP_DST_FOLD, 40 } } },
+  { "WOODBLOCK",                /* hollow odd harmonics + the 2.76 bar mode, a small bright body, a fast gate */
+    { HARM(1.0f, 0.0f, 0.5f, 0.0f, 0.25f, 0.0f, 0.1f, 0.0f), { RP_FOLD, 0.1f }, { RP_WOOD, 1.0f }, { RP_WOOD_TONE, 0.9f },
+      { RP_MOD_RATE, 0.5775f }, { RP_LPG_DECAY, 0.46f }, { RP_LPG_RESO, 0.6f }, { RP_LPG_VEL, 0.8f }, { RP_ENV_DEC, 0.2f },
+      { RP_PAN, 0.76f }, { RP_SEND, 0.3f }, { RP_LEVEL, 0.71f }, END },
+    { { ENV, RP_DST_LPG, 50 }, { ENV, RP_DST_FM, 40 }, { ENV, RP_DST_PITCH, 6 }, { RND, RP_DST_PAN, 15 } } },
+  { "LOG BASS",                 /* a big hollow log: odd-leaning sliders, the darkest body, folds on the strike */
+    { HARM(1.0f, 0.35f, 0.45f, 0.1f, 0.15f, 0.0f, 0.05f, 0.0f), { RP_FOLD, 0.12f }, { RP_SYM, 0.62f }, { RP_WOOD, 0.85f },
+      { RP_WOOD_TONE, 0.05f }, { RP_MOD_RATE, 0.333f }, { RP_LPG_DECAY, 0.66f }, { RP_LPG_RESO, 0.3f }, { RP_LPG_VEL, 0.7f },
+      { RP_ENV_DEC, 0.45f }, { RP_SEND, 0.05f }, { RP_LEVEL, 0.88f }, END },
+    { { ENV, RP_DST_LPG, 60 }, { ENV, RP_DST_FOLD, 40 }, { ENV, RP_DST_FM, 45 }, { PRS, RP_DST_FOLD, 40 }, { ENV, RP_DST_PITCH, 2 } } },
+  { "MARIMBA",                  /* the tuned bar: fundamental + 4th (+ a hint of the 10th), the mallet opens the scan */
+    { HARM(1.0f, 0.0f, 0.06f, 0.5f, 0.0f, 0.12f, 0.0f, 0.15f), { RP_FOLD, 0.06f }, { RP_WOOD, 0.8f }, { RP_WOOD_TONE, 0.6f },
+      { RP_SCAN_MIX, 0.3f }, { RP_SCAN_CENTER, 0.15f }, { RP_SCAN_WIDTH, 0.3f }, { RP_MOD_RATE, 0.667f }, { RP_LPG_DECAY, 0.72f },
+      { RP_LPG_RESO, 0.3f }, { RP_LPG_VEL, 0.8f }, { RP_ENV_DEC, 0.35f }, { RP_PAN, 0.3f }, { RP_SEND, 0.28f }, { RP_LEVEL, 0.85f }, END },
+    { { ENV, RP_DST_LPG, 50 }, { ENV, RP_DST_SCAN, 45 }, { ENV, RP_DST_FM, 20 }, { ENV, RP_DST_FOLD, 15 }, { RND, RP_DST_PAN, 20 },
+      { PRS, RP_DST_FM, 30 } } },
+  { "KALIMBA",                  /* a tine: an inharmonic clang (FM at 5.4) that dies at once over a long sine ring */
+    { HARM(1.0f, 0.08f, 0.0f, 0.0f, 0.1f, 0.25f, 0.0f, 0.0f), { RP_FOLD, 0.03f }, { RP_WOOD, 0.6f }, { RP_WOOD_TONE, 0.85f },
+      { RP_MOD_RATE, 0.7389f }, { RP_LPG_DECAY, 0.82f }, { RP_LPG_RESO, 0.25f }, { RP_LPG_VEL, 0.8f }, { RP_ENV_DEC, 0.42f },
+      { RP_PAN, 0.72f }, { RP_SEND, 0.35f }, { RP_LEVEL, 0.81f }, END },
+    { { ENV, RP_DST_LPG, 50 }, { ENV, RP_DST_FM, 60 }, { RND, RP_DST_SCAN, 10 }, { PRS, RP_DST_FOLD, 30 } } },
+  { "FOLD LEAD",                /* the 259: a saw-like slider set into the folder, the envelope and pressure open it */
+    { HARM(1.0f, 0.5f, 0.33f, 0.25f, 0.2f, 0.16f, 0.14f, 0.12f), { RP_FOLD, 0.3f }, { RP_SYM, 0.56f }, { RP_WOOD, 0.35f },
+      { RP_MOD_RANGE, 0.0f }, { RP_MOD_RATE, 0.68f }, { RP_LPG_DECAY, 0.45f }, { RP_LPG_RESO, 0.3f }, { RP_ENV_ATK, 0.25f },
+      { RP_ENV_DEC, 0.55f }, { RP_ENV_MODE, 0.5f }, { RP_PORTA, 0.35f }, { RP_SEND, 0.3f }, { RP_LEVEL, 0.65f }, END },
+    { { ENV, RP_DST_LPG, 100 }, { ENV, RP_DST_FOLD, 35 }, { PRS, RP_DST_FOLD, 50 }, { MOD, RP_DST_PITCH, 1 }, { PRE, RP_DST_SCAN, 50 } } },
+  { "DRONE",                    /* self-cycling swells, random scan, a slow LFO walking it across the field */
     { HARM(0.7f, 0.6f, 0.6f, 0.5f, 0.5f, 0.5f, 0.4f, 0.4f), { RP_SCAN_MIX, 0.8f }, { RP_SCAN_CENTER, 0.3f }, { RP_SCAN_WIDTH, 0.3f },
-      { RP_FOLD, 0.2f }, { RP_WOOD, 0.3f }, { RP_WOOD_TONE, 0.2f }, { RP_MOD_RANGE, 0.0f }, { RP_MOD_RATE, 0.1f },
+      { RP_FOLD, 0.2f }, { RP_WOOD, 0.5f }, { RP_WOOD_TONE, 0.15f }, { RP_MOD_RANGE, 0.0f }, { RP_MOD_RATE, 0.1f },
       { RP_LPG_MODE, 0.0f }, { RP_LPG_DECAY, 0.8f }, { RP_ENV_ATK, 0.8f }, { RP_ENV_DEC, 0.75f }, { RP_ENV_MODE, 0.5f },
-      { RP_RND_RATE, 0.3f }, { RP_RND_SMOOTH, 1.0f }, { RP_SEND, 0.5f }, { RP_LEVEL, 0.52f }, END },
+      { RP_RND_RATE, 0.3f }, { RP_RND_SMOOTH, 1.0f }, { RP_SEND, 0.45f }, { RP_LEVEL, 0.53f }, END },
     { { ENV, RP_DST_LPG, 70 }, { RND, RP_DST_SCAN, 50 }, { MOD, RP_DST_WIDTH, 20 }, { MOD, RP_DST_PAN, 40 }, { PRS, RP_DST_FOLD, 50 } } },
 
   /* ---- the rest of the pool ---- */
-  { "HARM SWEEP",
-    { HARM(1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f), { RP_SCAN_MIX, 1.0f }, { RP_SCAN_CENTER, 0.0f }, { RP_SCAN_WIDTH, 0.12f },
-      { RP_FOLD, 0.0f }, { RP_WOOD, 0.15f }, { RP_LPG_MODE, 1.0f }, { RP_LPG_DECAY, 0.5f }, { RP_ENV_ATK, 0.72f },
-      { RP_ENV_DEC, 0.72f }, { RP_SEND, 0.4f }, { RP_LEVEL, 0.7f }, END },
-    { { ENV, RP_DST_LPG, 100 }, { ENV, RP_DST_SCAN, 100 }, { PRS, RP_DST_WIDTH, 60 }, { KEY, RP_DST_SCAN, -20 } } },
-  { "BELL 148",
-    { HARM(1.0f, 0.0f, 0.6f, 0.0f, 0.5f, 0.3f, 0.0f, 0.4f), { RP_MOD_RATE, 0.6346f }, { RP_FM, 0.3f }, { RP_FOLD, 0.05f },
-      { RP_WOOD, 0.1f }, { RP_LPG_DECAY, 0.85f }, { RP_LPG_RESO, 0.3f }, { RP_ENV_DEC, 0.72f }, { RP_SEND, 0.45f },
-      { RP_LEVEL, 0.7f }, END },
-    { { ENV, RP_DST_LPG, 100 }, { ENV, RP_DST_FM, 40 }, { PRS, RP_DST_FM, 40 }, { RND, RP_DST_PAN, 25 } } },
-  { "CLAVE",
-    { HARM(1.0f, 0.0f, 0.3f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f), { RP_TUNE, 0.75f }, { RP_FOLD, 0.1f }, { RP_WOOD, 0.8f },
-      { RP_WOOD_TONE, 1.0f }, { RP_LPG_MODE, 1.0f }, { RP_LPG_DECAY, 0.05f }, { RP_ENV_DEC, 0.1f }, { RP_SEND, 0.3f }, END },
-    { { ENV, RP_DST_LPG, 100 }, { ENV, RP_DST_PITCH, 4 } } },
+  { "HARM SWEEP",               /* a narrow window walking up the harmonic series and back down */
+    { HARM(1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f), { RP_SCAN_MIX, 1.0f }, { RP_SCAN_CENTER, 0.0f }, { RP_SCAN_WIDTH, 0.15f },
+      { RP_FOLD, 0.0f }, { RP_WOOD, 0.3f }, { RP_WOOD_TONE, 0.4f }, { RP_MOD_RANGE, 0.0f }, { RP_MOD_RATE, 0.3f },
+      { RP_LPG_MODE, 0.5f }, { RP_LPG_DECAY, 0.6f }, { RP_ENV_ATK, 0.72f }, { RP_ENV_DEC, 0.75f }, { RP_SEND, 0.4f },
+      { RP_LEVEL, 0.64f }, END },
+    { { ENV, RP_DST_LPG, 100 }, { ENV, RP_DST_SCAN, 100 }, { MOD, RP_DST_WIDTH, 20 }, { PRS, RP_DST_WIDTH, 60 },
+      { KEY, RP_DST_SCAN, -20 } } },
+  { "BELL 148",                 /* FM at the inharmonic 2.76 ratio over odd-heavy sliders, a long slow vactrol */
+    { HARM(1.0f, 0.0f, 0.6f, 0.0f, 0.5f, 0.3f, 0.0f, 0.4f), { RP_MOD_RATE, 0.5775f }, { RP_FM, 0.25f }, { RP_FOLD, 0.05f },
+      { RP_WOOD, 0.15f }, { RP_WOOD_TONE, 0.9f }, { RP_LPG_DECAY, 0.85f }, { RP_LPG_RESO, 0.3f }, { RP_ENV_DEC, 0.6f },
+      { RP_SEND, 0.45f }, { RP_LEVEL, 0.67f }, END },
+    { { ENV, RP_DST_LPG, 60 }, { ENV, RP_DST_FM, 40 }, { PRS, RP_DST_FM, 40 }, { RND, RP_DST_PAN, 25 } } },
+  { "CLAVE",                    /* a hard little stick: an octave up, nearly pure, the bar mode on the click */
+    { HARM(1.0f, 0.0f, 0.15f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f), { RP_TUNE, 0.75f }, { RP_FOLD, 0.05f }, { RP_WOOD, 0.9f },
+      { RP_WOOD_TONE, 1.0f }, { RP_MOD_RATE, 0.5775f }, { RP_LPG_DECAY, 0.48f }, { RP_LPG_RESO, 0.55f }, { RP_ENV_DEC, 0.15f },
+      { RP_SEND, 0.3f }, { RP_PAN, 0.3f }, { RP_LEVEL, 0.82f }, END },
+    { { ENV, RP_DST_LPG, 50 }, { ENV, RP_DST_FM, 25 }, { ENV, RP_DST_PITCH, 3 } } },
   { "ZAP",
     { HARM(1.0f, 0.4f, 0.2f, 0.1f, 0.0f, 0.0f, 0.0f, 0.0f), { RP_FOLD, 0.45f }, { RP_WOOD, 0.1f }, { RP_LPG_DECAY, 0.3f },
-      { RP_LPG_RESO, 0.5f }, { RP_ENV_DEC, 0.36f }, { RP_SEND, 0.25f }, { RP_LEVEL, 0.7f }, END },
+      { RP_LPG_RESO, 0.5f }, { RP_ENV_DEC, 0.36f }, { RP_SEND, 0.25f }, { RP_LEVEL, 0.80f }, END },
     { { ENV, RP_DST_LPG, 100 }, { ENV, RP_DST_PITCH, 100 }, { ENV, RP_DST_FOLD, 50 }, { PRS, RP_DST_MODRATE, 50 } } },
-  { "BRASS 259",
-    { HARM(1.0f, 0.7f, 0.5f, 0.4f, 0.3f, 0.25f, 0.2f, 0.15f), { RP_FOLD, 0.3f }, { RP_SYM, 0.6f }, { RP_WOOD, 0.15f },
-      { RP_MOD_RANGE, 0.0f }, { RP_MOD_RATE, 0.667f }, { RP_LPG_MODE, 0.0f }, { RP_LPG_DECAY, 0.3f }, { RP_ENV_ATK, 0.45f },
-      { RP_ENV_DEC, 0.45f }, { RP_ENV_MODE, 0.5f }, { RP_SEND, 0.25f }, { RP_LEVEL, 0.7f }, END },
-    { { ENV, RP_DST_LPG, 100 }, { ENV, RP_DST_FOLD, 45 }, { PRS, RP_DST_FOLD, 40 }, { MOD, RP_DST_PITCH, 1 } } },
+  { "BRASS 259",                /* a slow envelope into the folder: the timbre opens after the note does */
+    { HARM(1.0f, 0.7f, 0.5f, 0.4f, 0.3f, 0.25f, 0.2f, 0.15f), { RP_FOLD, 0.25f }, { RP_SYM, 0.6f }, { RP_WOOD, 0.25f },
+      { RP_MOD_RANGE, 0.0f }, { RP_MOD_RATE, 0.667f }, { RP_LPG_MODE, 0.0f }, { RP_LPG_DECAY, 0.4f }, { RP_ENV_ATK, 0.45f },
+      { RP_ENV_DEC, 0.5f }, { RP_ENV_MODE, 0.5f }, { RP_SEND, 0.25f }, { RP_LEVEL, 0.62f }, END },
+    { { ENV, RP_DST_LPG, 100 }, { ENV, RP_DST_FOLD, 50 }, { PRS, RP_DST_FOLD, 40 }, { MOD, RP_DST_PITCH, 1 } } },
   { "SUB PLUCK",
-    { HARM(1.0f, 0.2f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f), { RP_TUNE, 0.25f }, { RP_FOLD, 0.1f }, { RP_WOOD, 0.25f },
-      { RP_WOOD_TONE, 0.0f }, { RP_LPG_MODE, 0.0f }, { RP_LPG_DECAY, 0.5f }, { RP_ENV_DEC, 0.45f }, { RP_SEND, 0.0f },
-      { RP_LEVEL, 0.8f }, END },
+    { HARM(1.0f, 0.2f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f), { RP_TUNE, 0.25f }, { RP_FOLD, 0.1f }, { RP_WOOD, 0.4f },
+      { RP_WOOD_TONE, 0.0f }, { RP_LPG_MODE, 0.0f }, { RP_LPG_DECAY, 0.55f }, { RP_ENV_DEC, 0.45f }, { RP_SEND, 0.0f },
+      { RP_LEVEL, 0.70f }, END },
     { { ENV, RP_DST_LPG, 100 }, { ENV, RP_DST_FOLD, 20 }, { PRS, RP_DST_FOLD, 50 } } },
-  { "KRELL BLIP",
+  { "KRELL BLIP",               /* the self-cycling envelope re-strikes; each cycle draws a new random pitch / scan */
     { HARM(1.0f, 0.3f, 0.5f, 0.1f, 0.3f, 0.0f, 0.2f, 0.0f), { RP_SCAN_MIX, 0.5f }, { RP_SCAN_WIDTH, 0.25f }, { RP_FOLD, 0.2f },
-      { RP_LPG_DECAY, 0.35f }, { RP_LPG_RESO, 0.4f }, { RP_ENV_ATK, 0.1f }, { RP_ENV_SUS, 0.3f }, { RP_ENV_DEC, 0.38f },
-      { RP_ENV_MODE, 1.0f }, { RP_RND_RATE, 0.2f }, { RP_SVS_CLOCK, 0.0f }, { RP_SEND, 0.4f }, { RP_LEVEL, 0.7f }, END },
+      { RP_WOOD, 0.4f }, { RP_LPG_DECAY, 0.55f }, { RP_LPG_RESO, 0.4f }, { RP_ENV_ATK, 0.1f }, { RP_ENV_SUS, 0.0f },
+      { RP_ENV_DEC, 0.42f }, { RP_ENV_MODE, 1.0f }, { RP_RND_RATE, 0.2f }, { RP_SEND, 0.4f }, { RP_LEVEL, 0.79f }, END },
     { { ENV, RP_DST_LPG, 100 }, { RND, RP_DST_PITCH, 40 }, { RND, RP_DST_PAN, 60 }, { RND, RP_DST_SCAN, 50 }, { ENV, RP_DST_FOLD, 25 } } },
-  { "UNCERTAIN",
+  { "UNCERTAIN",                /* the pulser strikes the gate, the source of uncertainty moves everything else */
     { HARM(1.0f, 0.5f, 0.4f, 0.3f, 0.3f, 0.2f, 0.2f, 0.1f), { RP_SCAN_MIX, 0.6f }, { RP_SCAN_WIDTH, 0.3f }, { RP_FOLD, 0.25f },
-      { RP_MOD_RATE, 0.572f }, { RP_FM, 0.2f }, { RP_LPG_DECAY, 0.5f }, { RP_ENV_DEC, 0.4f }, { RP_ENV_TRIG, 1.0f },
-      { RP_PULSE_MODE, 1.0f }, { RP_PULSE_RATE, 0.556f }, { RP_RND_RATE, 0.45f }, { RP_RND_SMOOTH, 0.5f }, { RP_SEND, 0.4f },
-      { RP_LEVEL, 0.7f }, END },
+      { RP_WOOD, 0.45f }, { RP_MOD_RATE, 0.572f }, { RP_FM, 0.2f }, { RP_LPG_DECAY, 0.55f }, { RP_ENV_DEC, 0.4f },
+      { RP_ENV_TRIG, 1.0f }, { RP_PULSE_MODE, 1.0f }, { RP_PULSE_RATE, 0.556f }, { RP_RND_RATE, 0.45f }, { RP_RND_SMOOTH, 0.5f },
+      { RP_SEND, 0.4f }, { RP_LEVEL, 0.90f }, END },
     { { ENV, RP_DST_LPG, 100 }, { RND, RP_DST_SCAN, 80 }, { RND, RP_DST_FOLD, 40 }, { RND, RP_DST_MODRATE, 30 },
       { RND, RP_DST_PAN, 50 } } },
-  { "TABLA",
-    { HARM(1.0f, 0.5f, 0.2f, 0.3f, 0.0f, 0.1f, 0.0f, 0.0f), { RP_FOLD, 0.12f }, { RP_WOOD, 0.65f }, { RP_WOOD_TONE, 0.4f },
-      { RP_MOD_RATE, 0.426f }, { RP_FM, 0.2f }, { RP_LPG_DECAY, 0.55f }, { RP_LPG_RESO, 0.6f }, { RP_ENV_DEC, 0.45f },
-      { RP_SEND, 0.25f }, END },
+  { "TABLA",                    /* the pitch rises as the head relaxes; pressure bends it like a palm on the skin */
+    { HARM(1.0f, 0.5f, 0.2f, 0.3f, 0.0f, 0.1f, 0.0f, 0.0f), { RP_FOLD, 0.12f }, { RP_WOOD, 0.7f }, { RP_WOOD_TONE, 0.4f },
+      { RP_MOD_RATE, 0.426f }, { RP_FM, 0.2f }, { RP_LPG_DECAY, 0.6f }, { RP_LPG_RESO, 0.6f }, { RP_ENV_DEC, 0.45f },
+      { RP_SEND, 0.25f }, { RP_LEVEL, 0.88f }, END },
     { { ENV, RP_DST_LPG, 100 }, { ENV, RP_DST_PITCH, -5 }, { PRS, RP_DST_PITCH, 12 }, { ENV, RP_DST_FM, 25 } } },
   { "STEP HARM",
     { HARM(1.0f, 0.8f, 0.8f, 0.7f, 0.7f, 0.6f, 0.6f, 0.5f), { RP_SCAN_MIX, 0.9f }, { RP_SCAN_WIDTH, 0.1f }, { RP_SCAN_CENTER, 0.0f },
-      { RP_FOLD, 0.1f }, { RP_LPG_DECAY, 0.45f }, { RP_ENV_DEC, 0.42f }, { RP_SVS_1, 0.0f }, { RP_SVS_2, 0.43f }, { RP_SVS_3, 0.14f },
-      { RP_SVS_4, 0.71f }, { RP_SVS_5, 0.29f }, { RP_SEND, 0.35f }, { RP_LEVEL, 0.72f }, END },
+      { RP_FOLD, 0.1f }, { RP_WOOD, 0.5f }, { RP_LPG_DECAY, 0.55f }, { RP_ENV_DEC, 0.42f }, { RP_SVS_1, 0.0f }, { RP_SVS_2, 0.43f },
+      { RP_SVS_3, 0.14f }, { RP_SVS_4, 0.71f }, { RP_SVS_5, 0.29f }, { RP_SEND, 0.35f }, { RP_LEVEL, 0.84f }, END },
     { { ENV, RP_DST_LPG, 100 }, { SVS, RP_DST_SCAN, 100 }, { PRE, RP_DST_FOLD, 40 }, { RND, RP_DST_PAN, 20 } } },
   { "POSSUM",
     { HARM(1.0f, 0.6f, 0.5f, 0.5f, 0.3f, 0.3f, 0.2f, 0.2f), { RP_TUNE, 0.25f }, { RP_FOLD, 0.6f }, { RP_SYM, 0.7f }, { RP_WOOD, 0.5f },
-      { RP_WOOD_TONE, 0.3f }, { RP_MOD_RATE, 0.1667f }, { RP_AM, 0.5f }, { RP_FM, 0.15f }, { RP_LPG_DECAY, 0.4f },
+      { RP_WOOD_TONE, 0.3f }, { RP_MOD_RATE, 0.1667f }, { RP_AM, 0.5f }, { RP_FM, 0.15f }, { RP_LPG_DECAY, 0.45f },
       { RP_LPG_RESO, 0.5f }, { RP_ENV_ATK, 0.35f }, { RP_ENV_DEC, 0.5f }, { RP_ENV_MODE, 0.5f }, { RP_SEND, 0.2f },
-      { RP_LEVEL, 0.85f }, END },
+      { RP_LEVEL, 0.82f }, END },
     { { ENV, RP_DST_LPG, 100 }, { ENV, RP_DST_FOLD, 30 }, { PRS, RP_DST_FOLD, 40 }, { ENV, RP_DST_PITCH, -4 },
       { RND, RP_DST_MODRATE, 20 } } },
 };
@@ -172,8 +187,11 @@ void rp_factory_kit(rp_sound kit[RP_TRACKS])
 }
 
 /* ---- the demo ------------------------------------------------------------------------------------------------------ */
-/* the A:B conditions follow each other as 1:2 2:2 1:3 2:3 3:3 1:4 … */
+/* The A:B conditions in rp_seq.c's order (rp_cond_name): 1:2 2:2 | 1:3 2:3 3:3 | 1:4 .. 4:4 | … – B = 2 starts at
+ * RP_C_AB, each B adds B entries. AB(1, 2) = RP_C_AB + 0, AB(2, 2) = + 1, AB(1, 3) = + 2, AB(1, 4) = + 5, AB(4, 4) = + 8.
+ * tests/native/test_factory.c checks this against rp_cond_name(). */
 #define AB(a, b) (RP_C_AB + ((b) - 1) * (b) / 2 - 1 + ((a) - 1))
+#define DEMO_LEN 32
 
 static void trig(rp_track_seq *s, int step, int note, int vel, int len, int micro, int cond, int flags)
 {
@@ -189,62 +207,96 @@ static void lock(rp_track_seq *s, int lane, int param, int step, float v)
   s->lock_val[lane][step] = (uint8_t)(1.0f + v * 254.0f + 0.5f);
 }
 
+static void tracks_clear(rp_pattern *p, int len)
+{
+  for (int t = 0; t < RP_TRACKS; t++) {
+    rp_track_seq *s = &p->seq[t];
+    memset(s, 0, sizeof *s);
+    memset(s->lock_param, 0xFF, sizeof s->lock_param);
+    s->length = (uint8_t)len; s->scale = 4;
+    for (int i = 0; i < RP_STEPS; i++) { s->step[i].note = 60; s->step[i].vel = 100; s->step[i].len = 4; }
+  }
+}
+
+/* A01 "POSSUM STRUT": two bars of D dorian at 108 bpm. The woodblock plays a 2-3 son clave, the two vactrol bongos
+ * interlock around it (low: tresillo, high: the off-beats, with ghost notes played late), the log bass walks
+ * D-A-F-G / D-C-A-G-F, the marimba runs a pentatonic figure whose harmonic window climbs through each bar (SCAN CENTER
+ * locks), the kalimba answers high up, the fold lead only speaks in every second pass (2:2) and the drone breathes
+ * underneath. FILL adds a bongo roll and pickups. */
 static void demo(rp_pattern *p)
 {
   rp_track_seq *s;
-  p->used = 1; p->length = 16; p->swing = 54; p->scale = 4; p->per_track = 0; p->bpm = 108.0f;
+  p->used = 1; p->length = DEMO_LEN; p->swing = 54; p->scale = 4; p->per_track = 0; p->bpm = 108.0f;
   strcpy(p->name, "POSSUM STRUT");
-  for (int t = 0; t < RP_TRACKS; t++) {
-    s = &p->seq[t];
-    memset(s, 0, sizeof *s);
-    memset(s->lock_param, 0xFF, sizeof s->lock_param);
-    s->length = 16; s->scale = 4;
-    for (int i = 0; i < RP_STEPS; i++) { s->step[i].note = 60; s->step[i].vel = 100; s->step[i].len = 4; }
-  }
-  /* 1 BONGO LO – a tresillo on D */
+  tracks_clear(p, DEMO_LEN);
+
+  /* 1 BONGO LO – tresillo on D, a C in the second bar; ghost notes late, a pickup on FILL */
   s = &p->seq[0];
-  trig(s, 0, 50, 112, 2, 0, RP_C_NONE, 0);  trig(s, 3, 50, 84, 2, 0, RP_C_NONE, 0);   trig(s, 6, 50, 98, 2, 0, RP_C_NONE, 0);
-  trig(s, 10, 48, 104, 2, 0, RP_C_NONE, 0); trig(s, 13, 50, 72, 2, 3, RP_C_P50, 0);
-  /* 2 BONGO HI – answers in the gaps; the accents ring longer (LPG DECAY locked) */
+  trig(s, 0, 50, 112, 2, 0, RP_C_NONE, 0);   trig(s, 3, 50, 80, 2, 1, RP_C_NONE, 0);    trig(s, 6, 45, 98, 2, 0, RP_C_NONE, 0);
+  trig(s, 10, 50, 100, 2, 0, RP_C_NONE, 0);  trig(s, 13, 50, 66, 2, 4, RP_C_P50, 0);
+  trig(s, 16, 50, 110, 2, 0, RP_C_NONE, 0);  trig(s, 19, 50, 78, 2, 1, RP_C_NONE, 0);   trig(s, 22, 45, 96, 2, 0, RP_C_NONE, 0);
+  trig(s, 26, 48, 102, 2, 0, RP_C_NONE, 0);  trig(s, 29, 50, 70, 2, 4, AB(1, 2), 0);    trig(s, 31, 45, 92, 2, 0, RP_C_FILL, 0);
+  /* 2 BONGO HI – the off-beats; the accents ring on a slower vactrol (LPG DECAY locks), a 1/32 roll on FILL */
   s = &p->seq[1];
-  trig(s, 2, 57, 92, 2, 0, RP_C_NONE, 0);   trig(s, 5, 57, 70, 2, 5, RP_C_NONE, 0);   trig(s, 7, 60, 106, 2, 0, RP_C_NONE, 0);
-  trig(s, 9, 57, 62, 2, 4, AB(1, 2), 0);    trig(s, 11, 57, 86, 2, 0, RP_C_NONE, 0);  trig(s, 14, 60, 108, 2, 0, RP_C_NONE, 0);
-  trig(s, 15, 62, 78, 2, 0, RP_C_FILL, 0);
-  lock(s, 0, RP_LPG_DECAY, 2, 0.2f); lock(s, 0, RP_LPG_DECAY, 7, 0.6f); lock(s, 0, RP_LPG_DECAY, 14, 0.66f);
-  /* 3 WOODBLOCK – the backbeat, a ghost now and then */
+  trig(s, 2, 57, 90, 2, 0, RP_C_NONE, 0);    trig(s, 5, 57, 60, 2, 5, RP_C_NONE, 0);    trig(s, 7, 62, 108, 2, 0, RP_C_NONE, 0);
+  trig(s, 9, 57, 56, 2, 4, RP_C_P50, 0);     trig(s, 11, 57, 86, 2, 0, RP_C_NONE, 0);   trig(s, 14, 62, 106, 2, 0, RP_C_NONE, 0);
+  trig(s, 15, 64, 74, 2, 0, RP_C_FILL, 0);
+  trig(s, 18, 57, 90, 2, 0, RP_C_NONE, 0);   trig(s, 21, 57, 60, 2, 5, RP_C_NONE, 0);   trig(s, 23, 62, 104, 2, 0, RP_C_NONE, 0);
+  trig(s, 25, 60, 70, 2, 3, AB(2, 2), 0);    trig(s, 27, 57, 86, 2, 0, RP_C_NONE, 0);   trig(s, 30, 62, 104, 8, 0, RP_C_NONE, 0);
+  s->step[30].retrig = 0;
+  trig(s, 31, 64, 80, 4, 0, RP_C_FILL, 0);   s->step[31].retrig = 5;                     /* 1/32 roll */
+  lock(s, 0, RP_LPG_DECAY, 2, 0.45f);  lock(s, 0, RP_LPG_DECAY, 7, 0.72f);  lock(s, 0, RP_LPG_DECAY, 14, 0.76f);
+  lock(s, 0, RP_LPG_DECAY, 18, 0.45f); lock(s, 0, RP_LPG_DECAY, 23, 0.72f); lock(s, 0, RP_LPG_DECAY, 30, 0.8f);
+  /* 3 WOODBLOCK – a 2-3 son clave, a high ghost now and then */
   s = &p->seq[2];
-  trig(s, 4, 74, 104, 2, 0, RP_C_NONE, 0);  trig(s, 12, 74, 108, 2, 0, RP_C_NONE, 0);
-  trig(s, 10, 81, 58, 2, 6, RP_C_P25, 0);   trig(s, 15, 74, 66, 2, 4, AB(2, 2), 0);
-  /* 4 LOG BASS – D, up through A and F, a slide into G */
+  trig(s, 4, 74, 100, 2, 0, RP_C_NONE, 0);   trig(s, 8, 74, 104, 2, 0, RP_C_NONE, 0);
+  trig(s, 16, 74, 106, 2, 0, RP_C_NONE, 0);  trig(s, 22, 74, 98, 2, 0, RP_C_NONE, 0);   trig(s, 28, 74, 104, 2, 0, RP_C_NONE, 0);
+  trig(s, 11, 81, 56, 2, 6, RP_C_P25, 0);    trig(s, 31, 81, 64, 2, 4, AB(2, 2), 0);
+  /* 4 LOG BASS – D, A, F, a slide into G, a probable low C | D, up to C, A, G, a slide down to F and E */
   s = &p->seq[3];
-  trig(s, 0, 38, 116, 6, 0, RP_C_NONE, 0);  trig(s, 3, 38, 86, 3, 0, RP_C_NONE, 0);   trig(s, 6, 45, 98, 4, 0, RP_C_NONE, 0);
-  trig(s, 8, 41, 104, 8, 0, RP_C_NONE, 0);  trig(s, 11, 43, 90, 4, 0, RP_C_NONE, RP_ST_SLIDE);
+  trig(s, 0, 38, 116, 6, 0, RP_C_NONE, 0);   trig(s, 3, 38, 82, 3, 2, RP_C_NONE, 0);    trig(s, 6, 45, 98, 4, 0, RP_C_NONE, 0);
+  trig(s, 8, 41, 104, 6, 0, RP_C_NONE, 0);   trig(s, 11, 43, 92, 4, 0, RP_C_NONE, RP_ST_SLIDE);
   trig(s, 14, 36, 96, 4, 0, RP_C_P75, 0);
-  /* 5 MARIMBA – D minor pentatonic; the scan centre climbs through the bar (locks), off-beats lean back */
+  trig(s, 16, 38, 116, 6, 0, RP_C_NONE, 0);  trig(s, 19, 38, 80, 3, 2, RP_C_NONE, 0);   trig(s, 22, 48, 96, 3, 0, RP_C_NONE, 0);
+  trig(s, 24, 45, 102, 6, 0, RP_C_NONE, 0);  trig(s, 27, 43, 90, 4, 0, RP_C_NONE, 0);
+  trig(s, 29, 41, 88, 4, 0, RP_C_NONE, RP_ST_SLIDE);  trig(s, 30, 40, 84, 3, 0, AB(2, 2), RP_ST_SLIDE);
+  /* 5 MARIMBA – D minor pentatonic with the dorian B; the harmonic window climbs through each bar (SCAN CENTER locks),
+     two notes ring on a slow vactrol (LPG DECAY locks), off-beats lean back */
   s = &p->seq[4];
   {
-    static const uint8_t ST_[] = { 0, 2, 3, 5, 6, 8, 10, 11, 13, 14, 15 };
-    static const uint8_t NT[] = { 62, 69, 72, 67, 65, 74, 69, 67, 72, 65, 62 };
-    static const uint8_t VL[] = { 104, 80, 92, 74, 88, 106, 78, 90, 72, 84, 80 };
-    for (int i = 0; i < 11; i++) {
-      int st = ST_[i];
-      trig(s, st, NT[i], VL[i], 3, (st & 1) ? 4 : 0, st == 14 ? AB(1, 2) : (st == 15 ? AB(2, 2) : RP_C_NONE), 0);
-      lock(s, 0, RP_SCAN_CENTER, st, 0.08f + 0.045f * (float)st);
+    static const uint8_t ST_[] = { 0, 2, 3, 5, 6, 8, 10, 11, 13, 14, 15, 16, 18, 19, 21, 22, 24, 26, 27, 29, 30, 31 };
+    static const uint8_t NT[]  = { 62, 69, 72, 67, 65, 74, 69, 67, 72, 65, 62, 62, 69, 71, 67, 69, 74, 76, 74, 72, 69, 67 };
+    static const uint8_t VL[]  = { 104, 78, 90, 72, 86, 106, 76, 88, 70, 82, 78, 102, 78, 92, 72, 84, 108, 80, 90, 74, 84, 78 };
+    for (int i = 0; i < (int)sizeof ST_; i++) {
+      int st = ST_[i], c = RP_C_NONE;
+      if (st == 14) c = AB(1, 2);
+      else if (st == 15) c = AB(2, 2);
+      else if (st == 30) c = RP_C_P67;
+      else if (st == 31) c = RP_C_FILL;
+      trig(s, st, NT[i], VL[i], 3, (st & 1) ? 3 : 0, c, 0);
+      lock(s, 0, RP_SCAN_CENTER, st, 0.06f + 0.035f * (float)(st & 15));
     }
-    lock(s, 1, RP_LPG_DECAY, 8, 0.68f);
+    lock(s, 1, RP_LPG_DECAY, 8, 0.82f); lock(s, 1, RP_LPG_DECAY, 24, 0.85f);
   }
-  /* 6 KALIMBA – sparse answers high up */
+  /* 6 KALIMBA – sparse answers high up; one brighter, folded note */
   s = &p->seq[5];
-  trig(s, 4, 81, 84, 4, 0, RP_C_NONE, 0);   trig(s, 7, 77, 76, 4, 5, RP_C_NONE, 0);   trig(s, 10, 84, 70, 4, 0, RP_C_P50, 0);
-  trig(s, 12, 79, 82, 6, 0, AB(1, 2), 0);   trig(s, 13, 74, 74, 6, 4, AB(2, 2), 0);
-  /* 7 FOLD LEAD – only every other bar: D .. F .. A, the last time round a G */
+  trig(s, 4, 81, 84, 4, 0, RP_C_NONE, 0);    trig(s, 7, 77, 74, 4, 5, RP_C_NONE, 0);    trig(s, 10, 84, 70, 4, 0, RP_C_P50, 0);
+  trig(s, 12, 79, 80, 6, 0, AB(1, 2), 0);    trig(s, 13, 74, 72, 6, 4, AB(2, 2), 0);
+  trig(s, 20, 81, 82, 4, 0, RP_C_NONE, 0);   trig(s, 23, 84, 88, 4, 3, RP_C_NONE, 0);   trig(s, 26, 86, 66, 4, 0, RP_C_P33, 0);
+  trig(s, 28, 79, 78, 6, 0, RP_C_NONE, 0);   trig(s, 30, 77, 70, 6, 4, AB(2, 2), 0);
+  lock(s, 0, RP_FOLD, 23, 0.35f);
+  /* 7 FOLD LEAD – only every second pass (2:2): D .. F .. A gliding, the folder opening on the long notes (FOLD locks) */
   s = &p->seq[6];
-  trig(s, 0, 62, 96, 14, 0, AB(2, 2), 0);   trig(s, 4, 65, 90, 14, 0, AB(2, 2), RP_ST_SLIDE);
-  trig(s, 8, 69, 100, 20, 0, AB(2, 2), RP_ST_SLIDE);  trig(s, 14, 67, 88, 8, 0, AB(4, 4), RP_ST_SLIDE);
-  lock(s, 0, RP_FOLD, 8, 0.6f);
-  /* 8 DRONE – one long D that breathes with the random scan */
+  trig(s, 0, 62, 96, 14, 0, AB(2, 2), 0);    trig(s, 4, 65, 88, 14, 0, AB(2, 2), RP_ST_SLIDE);
+  trig(s, 8, 69, 100, 22, 0, AB(2, 2), RP_ST_SLIDE);
+  trig(s, 16, 72, 98, 12, 0, AB(2, 2), 0);   trig(s, 20, 69, 86, 8, 0, AB(2, 2), RP_ST_SLIDE);
+  trig(s, 24, 67, 92, 14, 0, AB(2, 2), RP_ST_SLIDE);  trig(s, 28, 65, 84, 12, 0, AB(2, 2), RP_ST_SLIDE);
+  lock(s, 0, RP_FOLD, 0, 0.22f); lock(s, 0, RP_FOLD, 8, 0.55f); lock(s, 0, RP_FOLD, 16, 0.45f); lock(s, 0, RP_FOLD, 24, 0.3f);
+  /* 8 DRONE – one long D that breathes; a trigless lock moves its harmonic window in the second bar */
   s = &p->seq[7];
   trig(s, 0, 50, 90, 255, 0, RP_C_NONE, 0);
+  lock(s, 0, RP_SCAN_CENTER, 0, 0.3f);
+  s->step[16].flags = RP_ST_LOCK; lock(s, 0, RP_SCAN_CENTER, 16, 0.5f);
 }
 
 void rp_factory_load(void)

@@ -17,7 +17,7 @@
 #define LANE_FREE 0xFF
 
 static uint8_t last_note[RP_TRACKS] = { 60, 60, 60, 60, 60, 60, 60, 60 };   /* a new trig takes the note entered last */
-static uint8_t dirty;
+static uint32_t edits;                /* edits since the last rp_edit_clean (a count: the autosave sees one that arrives while it writes) */
 
 static struct { rp_step st; uint8_t prm[RP_LOCK_LANES], val[RP_LOCK_LANES]; uint8_t n, valid; } clip_step;
 static struct { rp_track_seq seq; rp_sound snd; uint8_t valid; } clip_track;
@@ -26,9 +26,10 @@ static struct { rp_pattern pat; uint8_t valid; } clip_pat;
 static int ok(int track, int step) { return track >= 0 && track < RP_TRACKS && step >= 0 && step < RP_STEPS; }
 static rp_track_seq *seq_of(int track) { return &rp_pat()->seq[track]; }
 
-void rp_edit_touch(void) { rp_pat()->used = 1; dirty = 1; }
-int  rp_edit_dirty(void) { return dirty; }
-void rp_edit_clean(void) { dirty = 0; }
+void rp_edit_touch_global(void) { if (++edits > 0x3FFFFFFFu) edits = 1; }
+void rp_edit_touch(void) { rp_pat()->used = 1; rp_edit_touch_global(); }
+int  rp_edit_dirty(void) { return (int)edits; }
+void rp_edit_clean(void) { edits = 0; }
 
 void rp_pattern_init(rp_pattern *p)
 {
@@ -312,7 +313,7 @@ void rp_edit_song_insert(int row)
   rp_song_row r = { (uint8_t)(ST.pattern < 0 || ST.pattern >= RP_PATTERNS ? 0 : ST.pattern), 1, 0, 0 };
   RP.song[row] = r;
   RP.song_len = (uint8_t)(n + 1);
-  dirty = 1;
+  rp_edit_touch_global();
 }
 
 void rp_edit_song_delete(int row)
@@ -323,5 +324,5 @@ void rp_edit_song_delete(int row)
   RP.song_len = (uint8_t)(n - 1);                    /* shorter first: the audio flow never sees a row twice */
   memmove(&RP.song[row], &RP.song[row + 1], (size_t)(n - 1 - row) * sizeof(rp_song_row));
   memset(&RP.song[n - 1], 0, sizeof(rp_song_row));
-  dirty = 1;
+  rp_edit_touch_global();
 }

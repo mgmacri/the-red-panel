@@ -15,6 +15,9 @@
  *     track colour.
  *   - the only thing that blinks is the cued pattern in the header: 1.25 Hz, a 40 x 24 px field. Nothing flashes.
  *   - nothing moves while nothing sounds (every animation is driven by ST: lamps, bars, the mascot).
+ *   - nothing that follows the sound may flash faster than 2 Hz: every lamp, glow, pad brightness and the mascot's
+ *     mood goes through rpui_calm / rpui_lamp / rpui_glow (time-based, a turn limit; tests/a11y/flash-check.sh).
+ *     MOTION CALM (RP.keys.motion, PLAY F3) makes them still: a fixed pose / steady lamps, no scrolling scopes.
  *   - every page has the same skeleton: header 0-39, tabs 41-67, body 70-199, four values 204-277, soft keys 282-319.
  *
  * EVENT DISPATCH – the exact order of rp_ui_event() (UI-SEQ relies on it):
@@ -27,7 +30,8 @@
  *   4. HOME pressed opens the overview (held notes of the pads / TRIG / FILL are released first).
  *   5. PAGE FIRST – only on the SEQ and MATRIX pages: pads, encoders (1-4, A, B, DATA), DATA push, F1-F6 and notes go
  *      to the page's event() BEFORE any global meaning. If it returns 1 the event is done.
- *   6. GLOBAL KEYS: K1 SOUND, K2 GATE, K3 MATRIX, K4 KEYS, K5 FX, K6 SEQ, RETURN -> PLAY, LEFT / RIGHT = previous /
+ *   6. GLOBAL KEYS: K1 SOUND, K2 GATE, K3 MATRIX, K4 KEYS, K5 FX, K6 SEQ, RETURN -> PLAY (but first, if a step is
+ *      held / latched for locks, RETURN lets it go and stays), LEFT / RIGHT = previous /
  *      next tab (only when the page has tabs), PLAY (SHIFT + PLAY = continue), STOP, REC, OCT - / +, and a tap on the
  *      tab row or on the track badge in the header. No page can override these.
  *   7. The page's event() for everything still open (on SEQ / MATRIX: whatever step 5 did not already offer – ENTER,
@@ -51,30 +55,86 @@ static const int KPAGE[6] = { RPP_SOUND, RPP_GATE, RPP_MATRIX, RPP_KEYS, RPP_FX,
 #define RPC_FOCUS 0x6FE0FF     /* the FOCUS frame: a light cyan used for nothing else, clear on red and on black */
 #define RPC_REC   0xFF4A3A
 
-/* helpers shared with rp_ui_pages.c (declared there too; candidates for rp_ui.h, see notes/ui-core-contract.md) */
-unsigned rpui_ms(void);                 /* milliseconds of audio time: drives the toast and the blink, not the frame rate */
-int  rpui_blink(void);                  /* 1 / 0 at 1.25 Hz */
-int  rpui_steps(int slot, float turn);  /* whole detents out of fractional encoder turns; slot 0..7 keeps the remainder */
-void rpui_trig(int down);               /* play / release the selected track at its last note (the TRIG soft key) */
-void rpui_fill(int on);                 /* FILL held */
-void rpui_mute_toggle(int track);
-char *rpui_app(char *d, const char *s); /* append, returns the new end */
-
 static char     toast[32];
 static unsigned toast_until;
 static float    acc[8];
 static int      pad_note[8];            /* note + 1 a track pad is holding */
 static int      trig_note, trig_track;  /* note + 1 the TRIG key is holding */
 static int      fill_on;
-static int      cue_want = -1;          /* the pattern DATA asked for, until ST.pattern follows */
+static int      cue_want = -1;          /* the pattern DATA asked for, shown until the audio flow has seen the request */
+static unsigned cue_ms, cue_frame;      /* when it was asked for (audio time / draws) */
+#define CUE_GRACE_MS     250            /* after that the header shows only what ST.cued says (a dropped cue vanishes) */
+#define CUE_GRACE_FRAMES 15             /* … or after this many draws, should the audio clock stand still */
 static int      snd_idx[RP_TRACKS];     /* each track's place in the factory pool, -1 = not looked up yet */
 static float    turn_acc; static int turn_param = -1;
+static int      locks_shown;            /* this draw: a value column showed a track parameter while a step is held */
 
 /* ------------------------------------------------------------------------------------------------------------------ */
 char *rpui_app(char *d, const char *s) { while (*s) *d++ = *s++; *d = 0; return d; }
 
 unsigned rpui_ms(void) { float sr = RP_SR > 1000.0f ? RP_SR : 48000.0f; return (unsigned)(vibe_frames() * 1000u / (uint64_t)sr); }
-int rpui_blink(void) { return (int)((rpui_ms() / 400u) & 1u); }
+int rpui_blink(void) { return rpui_motion_calm() ? 1 : (int)((rpui_ms() / 400u) & 1u); }
+
+/* ---- calm motion (R02). One smoother for every "sound level -> light / mood" on the display and the pads.
+   Why a turn limit and not only a slow one-pole: a one-pole still ripples at the note rate (a 108 BPM 16th pattern
+   through a 200 ms filter is a visible 7 Hz shimmer). Limiting how often the OUTPUT may turn round bounds the flash
+   rate by construction: turns are >= CALM_TURN_MS apart, a bright-dark cycle is two turns, so <= 2 cycles a second.
+   The one-pole in front makes the movement itself slow and soft. tests/a11y/flash-check.sh measures the result. ---- */
+#define CALM_ATTACK_MS   180.0f
+#define CALM_RELEASE_MS  350.0f
+#define CALM_TURN_MS     300u          /* turns >= 300 ms apart: <= 1.67 cycles a second (limit 2), with a margin */
+#define CALM_HYST        0.03f
+#define STILL_ON         0.10f         /* MOTION CALM: "sounding" above this (smoothed) … */
+#define STILL_OFF        0.03f         /* … quiet below this */
+#define STILL_DWELL_MS   1000u         /* a still lamp / pose changes at most once a second … */
+#define STILL_QUIET_MS   1500u         /* … and goes dark only after this long below STILL_OFF */
+
+int rpui_motion_calm(void) { return RP.keys.motion == RP_MOTION_CALM; }
+
+void rpui_motion_toggle(void)
+{
+  RP.keys.motion = (uint8_t)(rpui_motion_calm() ? RP_MOTION_FULL : RP_MOTION_CALM);
+  rp_edit_touch_global();
+  rpui_toast(rpui_motion_calm() ? "MOTION: CALM" : "MOTION: FULL");
+}
+
+float rpui_calm(rpui_level *s, float in)
+{
+  unsigned now = rpui_ms(), dt;
+  float d;
+  int want;
+  if (!(in >= 0.0f)) in = 0.0f;          /* (NaN -> 0) */
+  if (in > 1.0f) in = 1.0f;
+  if (!s->init) { s->init = 1; s->x = s->y = in; s->t = s->t_turn = s->t_sw = now; s->dir = 0; s->on = in > STILL_ON; return in; }
+  dt = now - s->t; s->t = now;
+  if (dt > 2000u) dt = 2000u;            /* back on a page after a while: catch up, do not overflow */
+  if (dt) {
+    float tau = in > s->x ? CALM_ATTACK_MS : CALM_RELEASE_MS;
+    s->x += (in - s->x) * (1.0f - vd_exp2(-(float)dt / (tau * 0.693147f)));
+  }
+  d = s->x - s->y;
+  want = d > 0.0f ? 1 : (d < 0.0f ? -1 : 0);
+  if (!want) return s->y;
+  if (want == s->dir) s->y = s->x;                                   /* going on the same way: follow */
+  else if (now - s->t_turn >= CALM_TURN_MS && (d > CALM_HYST || d < -CALM_HYST || s->x < 0.005f)) {
+    s->dir = want; s->t_turn = now; s->y = s->x;                     /* a turn: allowed again only CALM_TURN_MS later */
+  }                                                                  /* else: hold (the peak stays a moment) */
+  return s->y;
+}
+
+float rpui_lamp(rpui_level *s, float level, float on_level)
+{
+  float y = rpui_calm(s, level);
+  unsigned now = rpui_ms();
+  if (!rpui_motion_calm()) return y;
+  if (y > STILL_OFF) s->t_sw = s->on ? now : s->t_sw;               /* while lit, every sound restarts the quiet clock */
+  if (!s->on && y > STILL_ON && now - s->t_sw >= STILL_DWELL_MS) { s->on = 1; s->t_sw = now; }
+  else if (s->on && y < STILL_OFF && now - s->t_sw >= STILL_QUIET_MS) { s->on = 0; s->t_sw = now; }
+  return s->on ? on_level : 0.0f;
+}
+
+static rpui_level glow_lv[RP_TRACKS];
+float rpui_glow(int track) { return rpui_lamp(&glow_lv[track & 7], ST.glow[track & 7], 0.7f); }
 
 int rpui_steps(int slot, float turn)
 {
@@ -116,7 +176,7 @@ void rpui_mute_toggle(int track)
 {
   char b[20], n[4], *p;
   RP.mute ^= (uint8_t)(1u << track);
-  rp_edit_touch();
+  rp_edit_touch_global();
   p = rpui_app(b, "T"); p = rpui_app(p, vg_itoa(track + 1, n)); rpui_app(p, (RP.mute >> track) & 1 ? " MUTED" : " ON");
   rpui_toast(b);
 }
@@ -191,7 +251,7 @@ void rpui_fx_turn(int fx, float detents)
   float v = turned(&RP_FX_PARAM[fx], 1000 + fx, RP.fx[fx], detents);
   if (v == RP.fx[fx]) return;
   RP.fx[fx] = v;
-  rp_edit_touch();
+  rp_edit_touch_global();
 }
 
 /* ---- widgets ----------------------------------------------------------------------------------------------------- */
@@ -261,8 +321,14 @@ void rpw_param(int col, int param)
 {
   char b[24]; int lk = 0; float v;
   if (param < 0 || param >= RP_P_COUNT) { rpw_empty(col); return; }
+  if (UI.held_step >= 0) locks_shown = 1;  /* this page's encoders write the held step's locks: the header says LOCK */
   v = rpui_param_get(param, &lk);
-  rp_param_format(param, v, b);
+  if (param == RP_MOD_RATE || param == RP_PULSE_RATE) {   /* their unit depends on the sound's RANGE / MODE */
+    float p[RP_P_COUNT];
+    memcpy(p, rp_snd(UI.track)->p, sizeof p);
+    p[param] = v;
+    rp_param_format_snd(param, p, b);
+  } else rp_param_format(param, v, b);
   rpw_value(col, RP_PARAM[param].abbr, b, v, RP_PARAM[param].bipolar, COLC[col & 3], lk);
 }
 
@@ -290,9 +356,13 @@ void rpw_softkeys(const char *const cap[6], unsigned lit_mask)
     vibe_label(VB_F1 + i, c);
     if (!c[0]) { vg_round(x, y, w, h, 5, RPC_CELL); continue; }
     vg_round(x, y, w, h, 5, lit ? RPC_CREAM : RPC_PANEL_DK);
-    if (lit) vg_circle((float)x + 9.0f, (float)y + 9.0f, 3.5f, RPC_BLACK);
-    else vg_rect(x + 6, y + h - 5, w - 12, 1, RPC_CREAM);
-    text_fit(c, x + w / 2, y + 7, w - 6, VG_MED, VG_SMALL, lit ? RPC_BLACK : RPC_CREAM);
+    if (lit) {                           /* the dot gets a column of its own (x+6..12); the caption fits beside it (x+18..68) */
+      vg_circle((float)x + 9.0f, (float)y + (float)h * 0.5f, 3.0f, RPC_BLACK);
+      text_fit(c, x + w / 2 + 6, y + 7, w - 24, VG_MED, VG_SMALL, RPC_BLACK);
+    } else {
+      vg_rect(x + 6, y + h - 5, w - 12, 1, RPC_CREAM);
+      text_fit(c, x + w / 2, y + 7, w - 6, VG_MED, VG_SMALL, RPC_CREAM);
+    }
     vf_key(VB_F1 + i, x, y, w, h);
   }
 }
@@ -366,20 +436,19 @@ static void draw_header(const rp_page *pg)
   vg_rect(HD_TRACK_X0 + 8, 17, 8, 2, RPC_BLACK);
   p = rpui_app(b, "T"); rpui_app(p, vg_itoa(t + 1, n));
   vg_text(b, HD_TRACK_X0 + 26, 6, VG_BIG, RPC_CREAM, VG_LEFT);
-  if (UI.held_step >= 0) {
-    p = rpui_app(b, "LOCK S"); rpui_app(p, vg_itoa(UI.held_step + 1, n));
-    vg_round(HD_TRACK_X0 + 52, 7, 92, 22, 3, RPC_LOCK);
-    vg_text(b, HD_TRACK_X0 + 98, 10, VG_BOLD, RPC_BLACK, VG_CENTER);
-  } else {
+  if (UI.held_step < 0) {
     int i = 0; const char *s = rp_snd(t)->name;
     for (; i < 11 && s[i]; i++) b[i] = s[i];
     b[i] = 0;
     while (i > 1 && vg_text_width(b, VG_MED) > HD_TRACK_X1 - HD_TRACK_X0 - 54) b[--i] = 0;
     vg_text(b, HD_TRACK_X0 + 54, 10, VG_MED, RPC_CREAM, VG_LEFT);
   }
-  /* the pattern; a cued one sits in a frame with an arrow and blinks gently until the sequencer follows */
-  cue = ST.cued >= 0 ? ST.cued : cue_want;
-  if (cue >= 0 && cue == ST.pattern && ST.cued < 0) cue = cue_want = -1;
+  /* the pattern; a cued one sits in a frame with an arrow and blinks gently while the sequencer holds it (ST.cued).
+     The request itself is shown only for a short grace period, until the audio flow has had the time to take it. */
+  if (cue_want >= 0 && (cue_want == ST.cued || cue_want == ST.pattern || rpui_ms() - cue_ms > CUE_GRACE_MS ||
+                        UI.frame - cue_frame > CUE_GRACE_FRAMES)) cue_want = -1;
+  cue = cue_want >= 0 ? cue_want : ST.cued;
+  if (cue == ST.pattern) cue = -1;
   if (cue >= 0) {
     pat_name(cue, b);
     vg_frame(258, 5, 50, 26, 1, RPC_CREAM);
@@ -393,8 +462,27 @@ static void draw_header(const rp_page *pg)
   if (ST.playing) vg_tri(393, 11, 393, 26, 407, 18.5f, RPC_GREEN); else vg_rect(394, 12, 13, 13, RPC_CREAM);
   if (RP.rec) vg_circle(421.0f, 18.5f, 6.5f, RPC_REC);
   else { vg_circle(421.0f, 18.5f, 6.5f, RPC_DIM); vg_circle(421.0f, 18.5f, 4.5f, RPC_BLACK); }
-  /* the mascot listens to the output */
-  { float m = ST.peak_l > ST.peak_r ? ST.peak_l : ST.peak_r; rpw_possum(442, 2, 32, m > 1.0f ? 1.0f : m < 0.0f ? 0.0f : m); }
+  /* the mascot listens to the output – calmly (R02): smoothed, or in MOTION CALM a still pose, idle or playing */
+  { static rpui_level lv; rpw_possum(442, 2, 32, rpui_lamp(&lv, ST.peak_l > ST.peak_r ? ST.peak_l : ST.peak_r, 0.45f)); }
+}
+
+/* a step held / latched for locks (UI.held_step): drawn after the page, which tells (locks_shown) whether its four
+   values really are that step's LOCKS here. Then a filled yellow "LOCK S5"; on a page whose encoders do something
+   else (SEQ STEP / PATTERN / SONG, ROUTER, FX …) an outlined "S5 HELD": the latch is still there, nothing locks (R07). */
+static void draw_hold_badge(void)
+{
+  char b[24], n[8];
+  if (UI.held_step < 0) return;
+  vg_itoa(UI.held_step + 1, n);
+  if (locks_shown) {
+    rpui_app(rpui_app(b, "LOCK S"), n);
+    vg_round(HD_TRACK_X0 + 52, 7, 92, 22, 3, RPC_LOCK);
+    vg_text(b, HD_TRACK_X0 + 98, 10, VG_BOLD, RPC_BLACK, VG_CENTER);
+  } else {
+    rpui_app(rpui_app(rpui_app(b, "S"), n), " HELD");
+    vg_frame(HD_TRACK_X0 + 52, 7, 92, 22, 2, RPC_LOCK);
+    vg_text(b, HD_TRACK_X0 + 98, 10, VG_BOLD, RPC_CREAM, VG_CENTER);
+  }
 }
 
 static void draw_tabs(const rp_page *pg)
@@ -435,17 +523,26 @@ static void draw_toast(void)
 static void default_pads(void)
 {
   for (int t = 0; t < RP_TRACKS; t++) {
-    float g = ST.glow[t]; int m = rp_track_muted(t);
-    if (!(g >= 0.0f)) g = 0.0f;
-    if (g > 1.0f) g = 1.0f;
+    float g = rpui_glow(t); int m = rp_track_muted(t);   /* smoothed / still (R02): a pad never flashes */
     vibe_led_pad(t, RPC_TRACK[t], (t == UI.track ? 0.4f : 0.2f) + (t == UI.track ? 0.6f : 0.8f) * g);
     vibe_led_pad(8 + t, m ? RPC_REC : RPC_WHITE, m ? 0.2f : 0.75f);   /* playing: bright white; muted: dim red */
   }
 }
 
+/* RP.view follows the UI (saved with the project); a change is a project edit, so the autosave stores it */
+static void view_sync(void)
+{
+  rp_view v;
+  int w = rpui_matrix_window(-1);
+  v.track = (uint8_t)(UI.track & 7); v.seq_follow = (uint8_t)(rpui_seq_follow(-1) ? 1 : 0);
+  v.mtx_row = (uint8_t)(w / 8); v.mtx_col = (uint8_t)(w % 8);
+  if (memcmp(&v, &RP.view, sizeof v)) { RP.view = v; rp_edit_touch_global(); }
+}
+
 void rp_ui_draw(uint16_t *fb)
 {
   const rp_page *pg = PG[UI.page];
+  view_sync();
   vg_begin(fb);
   for (int i = 0; i < 6; i++) {
     vibe_label(VB_K1 + i, KNAME[i]);
@@ -465,8 +562,10 @@ void rp_ui_draw(uint16_t *fb)
   draw_header(pg);
   vf_begin();
   draw_tabs(pg);
+  locks_shown = 0;
   if (pg->draw) pg->draw();
   vf_end(RPC_FOCUS);
+  draw_hold_badge();
   draw_toast();
 }
 
@@ -485,7 +584,9 @@ static int global_keys(const vibe_event *e)
   if (e->type != VIBE_EV_BUTTON) return 0;
   if (e->id >= VB_K1 && e->id <= VB_K6) { if (e->down) rpui_goto(KPAGE[e->id - VB_K1]); return 1; }
   switch (e->id) {
-    case VB_RETURN: if (e->down) rpui_goto(RPP_PLAY); return 1;
+    case VB_RETURN:                      /* a held / latched step is let go first (R01: the Box's way out of a LOCK) */
+      if (e->down) { if (UI.held_step >= 0) { UI.held_step = -1; rpui_toast("STEP RELEASED"); } else rpui_goto(RPP_PLAY); }
+      return 1;
     case VB_LEFT: case VB_RIGHT:
       if (pg->ntabs <= 0) return 0;
       if (e->down) rpui_set_tab(UI.tab[UI.page] + (e->id == VB_LEFT ? -1 : 1));
@@ -498,7 +599,7 @@ static int global_keys(const vibe_event *e)
         char b[16], n[8], *p; int o = RP.keys.octave + (e->id == VB_OCT_UP ? 1 : -1);
         if (o < -4) o = -4;
         if (o > 4) o = 4;
-        RP.keys.octave = (int8_t)o; rp_edit_touch();
+        RP.keys.octave = (int8_t)o; rp_edit_touch_global();
         p = rpui_app(b, "OCTAVE "); if (o > 0) p = rpui_app(p, "+"); rpui_app(p, vg_itoa(o, n));
         rpui_toast(b);
       }
@@ -532,7 +633,7 @@ static void turn_pattern(int steps)
   if (p < 0) p = 0;
   if (p >= RP_PATTERNS) p = RP_PATTERNS - 1;
   if (p == base) return;
-  cue_want = p;
+  cue_want = p; cue_ms = rpui_ms(); cue_frame = UI.frame;
   rp_edit_select_pattern(p, 0);
   pat_name(p, rpui_app(b, "PATTERN "));
   rpui_toast(b);
@@ -602,6 +703,9 @@ void rp_ui_init(void)
   for (int t = 0; t < RP_TRACKS; t++) { snd_idx[t] = -1; pad_note[t] = 0; }
   for (int i = 0; i < 8; i++) acc[i] = 0;
   toast[0] = 0; trig_note = 0; fill_on = 0; cue_want = -1; turn_param = -1; turn_acc = 0;
+  rpui_set_track(RP.view.track & 7);    /* come back where the player was (RP.view: loaded by rp_store_init) */
+  rpui_seq_follow(RP.view.seq_follow ? 1 : 0);
+  rpui_matrix_window((RP.view.mtx_row > 4 ? 4 : RP.view.mtx_row) * 8 + (RP.view.mtx_col > 4 ? 4 : RP.view.mtx_col));
   vf_mode(VF_ON_HOLD);                   /* DATA is the pattern here: ENTER held 0.6 s turns FOCUS on */
   vf_clicks(1);                          /* a click on a value, a soft key or a tab does what the control does */
   if (PG[UI.page]->enter) PG[UI.page]->enter();

@@ -90,6 +90,7 @@ void stub_seq_run(int frames)
     ST.src[t][RP_SRC_PRESSURE] = 0.0f;
     ST.src[t][RP_SRC_KEY] = (float)(ST.note[t] ? ST.note[t] - 60 : 0) / 48.0f;
     ST.src[t][RP_SRC_SVS] = s->p[RP_SVS_1 + stage[t] % n];
+    ST.svs_stage[t] = stage[t] % n;
     ST.src[t][RP_SRC_PRESET] = (float)s->preset_v[RP.keys.preset & 3] / 255.0f;
   }
 }

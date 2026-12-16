@@ -13,7 +13,8 @@
  *  - A pad toggles on RELEASE unless encoder 3 was turned while it was down (hold + turn = set the amount).
  *  - Accessibility: ON = a solid jack with a centre pin, OFF = a ring. The amount is a small bar that grows UP from a
  *    centre tick for + and DOWN for −, so sign and size read without colour. Jack colours follow the banana
- *    convention (blue = control voltage, orange = pulse); the scopes scroll, nothing flashes.
+ *    convention (blue = control voltage, orange = pulse); the scopes scroll in audio time while something plays
+ *    (still in silence and in MOTION CALM), the lamps go through rpui_lamp: nothing flashes.
  *  - SOURCES / SVS are ordinary track parameters and go through the core (rpw_param / rpui_param_turn), so they can
  *    be parameter-locked like everything else while a step is held.
  *  - Only RP is written here (control flow), always followed by rp_edit_touch(); ST is read only.
@@ -37,15 +38,16 @@ static int      svs_row;           /* SVS: 0 = stages 1-4 on the encoders, 1 = s
 static float    acc[6];            /* detent accumulators: encoders 1-4, A, B */
 
 #define HIST 104
-static float hist[2][HIST];        /* SOURCES: the pulser's and the random's last values, one per draw */
+#define HIST_MS 25u
+static float hist[2][HIST];        /* SOURCES: the pulser's and the random's last values, one every HIST_MS (audio time) */
 static int   hist_w, hist_track = -1;
-static int   svs_stage;            /* SVS: the stage taken to be active (see svs_active) */
+static unsigned hist_ms;           /* audio time of the last sample taken */
+static rpui_level lamp_lv[RP_SRC_COUNT];   /* the source lamps (pulser on ROUTER, envelope on SOURCES): calm (R02) */
 
 static char *cat(char *d, const char *s) { while (*s) *d++ = *s++; *d = 0; return d; }
 static char *cati(char *d, int v) { char b[16]; vg_itoa(v, b); return cat(d, b); }
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
 static int detents(int i, float v) { acc[i] += v; int n = (int)acc[i]; acc[i] -= (float)n; return n; }
-static float absf(float v) { return v < 0 ? -v : v; }
 
 /* ---- routes --------------------------------------------------------------------------------------------------- */
 static int  route_on(int s, int d) { return (rp_snd(UI.track)->mtx_on[s] >> d) & 1; }
@@ -78,6 +80,8 @@ static void cursor_to_window(void) { cs = clampi(cs, wr, wr + 3); cd = clampi(cd
 static void set_cursor(int s, int d) { cs = clampi(s, 0, RP_SRC_COUNT - 1); cd = clampi(d, 0, RP_DST_COUNT - 1); window_to_cursor(); }
 static void set_window(int r, int c) { wr = clampi(r, 0, 4); wc = clampi(c, 0, 4); cursor_to_window(); }
 
+int rpui_matrix_window(int v) { if (v >= 0) set_window(v / 8 % 8, v % 8); return wr * 8 + wc; }
+
 static void mtx_enter(void) { pad_held = pad_edited = 0; held_pad = -1; }
 
 /* ================================================================================================================
@@ -109,7 +113,7 @@ static void draw_router(void)
     vg_rect(10, y - 5, 4, 10, SRC_COL[s]);                                   /* the source's chip (= its pad colour) */
     vg_text(RP_SRC_NAME[s], 18, y - 8, s == cs ? VG_BOLD : VG_SMALL, s == cs ? RPC_CREAM : RPC_DIM, VG_LEFT);
     /* live: a lamp for the pulser, a bar for voltages (from the centre for the bipolar ones) */
-    if (s == RP_SRC_PULSER) rpw_led(82, y, 3, RPC_ORANGE, v);
+    if (s == RP_SRC_PULSER) rpw_led(82, y, 3, RPC_ORANGE, rpui_lamp(&lamp_lv[s], v, 0.7f));   /* calm: a fast pulser does not flash */
     else {
       vg_rect(69, y - 2, 27, 4, RPC_CELL);
       if (SRC_BIPOLAR[s]) {
@@ -235,14 +239,23 @@ static void draw_sources(void)
   int t = UI.track;
   const float *p = rp_snd(t)->p;
   char b[16];
-  if (hist_track != t) { memset(hist, 0, sizeof hist); hist_track = t; }
-  hist[0][hist_w] = ST.src[t][RP_SRC_PULSER]; hist[1][hist_w] = ST.src[t][RP_SRC_RANDOM];
-  hist_w = (hist_w + 1) % HIST;
+  /* the scopes scroll in AUDIO time (R13): one sample every HIST_MS whatever the frame rate (104 x 25 ms = 2.6 s across),
+     and only while something plays – in silence, and always in MOTION CALM, they stand still */
+  {
+    unsigned now = rpui_ms();
+    int live = !rpui_motion_calm() && (ST.playing || ST.gate[t]);
+    if (hist_track != t) { memset(hist, 0, sizeof hist); hist_track = t; hist_ms = now; }
+    if (!live || now - hist_ms > HIST * HIST_MS) hist_ms = now;   /* (re)start without a jump */
+    while (now - hist_ms >= HIST_MS) {
+      hist[0][hist_w] = ST.src[t][RP_SRC_PULSER]; hist[1][hist_w] = ST.src[t][RP_SRC_RANDOM];
+      hist_w = (hist_w + 1) % HIST; hist_ms += HIST_MS;
+    }
+  }
 
   rpw_panel(10, 72, 150, 126, "PULSER");
   scope(18, 99, 134, 66, hist[0], 0, RPC_ORANGE);
   draw_jack(26, 182, RPC_ORANGE, 1);
-  rp_param_format(RP_PULSE_RATE, p[RP_PULSE_RATE], b);
+  rp_param_format_snd(RP_PULSE_RATE, p, b);             /* Hz (FREE) or a division (SYNC) */
   const char *const *pm = RP_PARAM[RP_PULSE_MODE].choices;
   vg_text(pm ? pm[rp_param_choice(RP_PULSE_MODE, p[RP_PULSE_MODE])] : "", 38, 174, VG_SMALL, RPC_CREAM, VG_LEFT);
   vg_text(b, 152, 174, VG_SMALL, RPC_CREAM, VG_RIGHT);
@@ -264,7 +277,7 @@ static void draw_sources(void)
     if (i == sel) { vg_circle(341, (float)y, 8, RPC_SILVER); vg_circle(341, (float)y, 4, RPC_BLACK); vg_rect(352, y - 1, 8, 2, RPC_CREAM); }
     vg_text(WHO[i], 364, y - 8, i == sel ? VG_BOLD : VG_SMALL, RPC_CREAM, VG_LEFT);
   }
-  rpw_led(341, 182, 5, RPC_YELLOW, ST.src[t][RP_SRC_ENV]);
+  rpw_led(341, 182, 5, RPC_YELLOW, rpui_lamp(&lamp_lv[RP_SRC_ENV], ST.src[t][RP_SRC_ENV], 0.7f));   /* calm (R02) */
   vg_text("ENVELOPE", 354, 174, VG_SMALL, RPC_CREAM, VG_LEFT);
 }
 
@@ -273,22 +286,8 @@ static void draw_sources(void)
  * ==============================================================================================================*/
 static int svs_stages(void) { return 3 + rp_param_choice(RP_SVS_STAGES, rp_snd(UI.track)->p[RP_SVS_STAGES]); }
 
-/* ST carries the SVS's output but not which stage is up: take the stage whose slider matches the output, looking
-   first at the one after the last match, so equal sliders still step along (see notes/ui-seq-contract.md) */
-static int svs_active(void)
-{
-  const float *p = rp_snd(UI.track)->p;
-  float v = ST.src[UI.track][RP_SRC_SVS];
-  int n = svs_stages(), best = svs_stage % n;
-  float bd = absf(p[RP_SVS_1 + best] - v);
-  if (bd < 0.004f) return svs_stage = best;
-  for (int k = 1; k <= n; k++) {
-    int i = (svs_stage + k) % n;
-    float dd = absf(p[RP_SVS_1 + i] - v);
-    if (dd < bd - 0.0005f) { bd = dd; best = i; }
-  }
-  return svs_stage = best;
-}
+/* the stage that is up, as the voice reports it (ST.svs_stage) */
+static int svs_active(void) { return clampi(ST.svs_stage[UI.track], 0, svs_stages() - 1); }
 
 #define SVS_X(i) (22 + (i) * 54)
 

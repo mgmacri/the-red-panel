@@ -279,6 +279,37 @@ static void test_fold(void)
     o += snprintf(line + o, sizeof line - (size_t)o, "%.0f ", c);
   }
   CHECK(mono && pkmax <= 1.05, "fold on 8 harmonics (1/k): %sharmonics within 40 dB, peak %.3f", line, pkmax);
+  /* "More FOLD never sounds duller", between the quarter points too: a 33-point sweep. A symmetric folder fed with a
+     sparse spectrum cannot be perfectly monotonic (the harmonics of a folded sine are Bessel-like functions of the
+     drive, and so ripple); what is required is that no setting is audibly duller than a lower one: the spectral
+     centroid never more than 15 % and the energy above the 8th harmonic never more than 2.5 dB below the best seen at
+     any lower setting, and both clearly higher at the end. (The 259 resistor-ratio zigzag this folder replaced fell by
+     up to 37 % between two settings, e.g. a sine from 3.2 to 2.4 harmonics between FOLD 0.2 and 0.3.) */
+  for (int v = 0; v < 2; v++) {
+    in = base(110);
+    for (int k = 0; k < 8; k++) in.slider[k] = v ? 1.0f / (k + 1) : (k == 0);
+    double cmax = 0, amax = -999, cdrop = 0, adrop = 0, c0 = 0, a0 = 0, c1 = 0, a1 = 0, at_c = 0, at_a = 0;
+    for (int i = 0; i <= 32; i++) {
+      in.fold = i / 32.0f;
+      rp_osc_reset(0); render(0, &in, buf, 36000, 32);
+      double num = 0, tot = 0, hi = 0;
+      for (int k = 1; k < 200 && k * 110.0 < SR * 0.45; k++) {
+        double a = bin(buf + 24000, 12000, 110.0 * k, 0);
+        num += k * a * a; tot += a * a; if (k > 8) hi += a * a;
+      }
+      double c = num / tot, a8 = 10.0 * log10(hi / tot + 1e-15);
+      if (c > cmax) cmax = c;
+      if (a8 > amax) amax = a8;
+      if (1.0 - c / cmax > cdrop) { cdrop = 1.0 - c / cmax; at_c = in.fold; }
+      if (amax - a8 > adrop) { adrop = amax - a8; at_a = in.fold; }
+      if (i == 0) { c0 = c; a0 = a8; }
+      c1 = c; a1 = a8;
+    }
+    CHECK(cdrop < 0.15 && adrop < 2.5 && c1 > 2.0 * c0 && a1 > a0 + 60.0,
+          "fold sweep in 33 steps, %s: centroid %.2f -> %.2f harmonics, never more than %.0f %% below a lower setting "
+          "(at %.2f; < 15 %%), energy above H8 %.0f -> %.1f dB, never more than %.1f dB below (at %.2f; < 2.5)",
+          v ? "8 harmonics (1/k)" : "sine", c0, c1, 100.0 * cdrop, at_c, a0, a1, adrop, at_a);
+  }
   /* symmetry brings even harmonics */
   in = base(110); in.slider[0] = 1;
   in.fold = 0.5f; in.sym = 0.5f; rp_osc_reset(0); render(0, &in, buf, 48000, 32);

@@ -28,6 +28,7 @@ void  rp_seq_cmd(const rp_cmd *c)
   default: break;
   }
 }
+float rp_seq_beat_phase(void) { return ST.playing && ST.tick >= 0 ? (float)ST.tick / 96.0f : -1.0f; }   /* 1x only */
 void  rp_seq_block(int frames) { (void)frames; ST.bpm = rp_seq_bpm(); }
 int   rp_seq_run(int frames)
 {

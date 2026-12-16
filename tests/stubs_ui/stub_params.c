@@ -52,4 +52,5 @@ static void fmt(const rp_param_desc *d, float v, char *buf)
   vg_itoa(pc, p); strcpy(buf + strlen(buf), " %");
 }
 void rp_param_format(int param, float v, char *buf) { fmt(&RP_PARAM[param], v, buf); }
+void rp_param_format_snd(int param, const float *p, char *buf) { fmt(&RP_PARAM[param], p[param], buf); }
 

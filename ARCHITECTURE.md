@@ -23,7 +23,8 @@ red-panel/
   ARCHITECTURE.md            this file
   firmware/red-panel/        THE FIRMWARE (folder name = firmware id). Every *.c here is compiled and linked.
     rp.h                     THE CONTRACT: shared types, RP (project), ST (status), every module's API   [integrator]
-    rp_ui.h                  THE UI CONTRACT: palette, layout, widgets, pages                            [integrator]
+    rp_ui.h                  THE UI CONTRACT: palette, layout, widgets, pages, shared UI services        [integrator]
+    rp_map.h                 VOICE's private header: normalised <-> natural-unit mappings (rp_params.c)  [VOICE]
     rp_core.c                RP, ST, the command ring                                                    [integrator]
     rp_osc.c                 harmonic osc + mod osc + wavefolder + wood                                  [OSC]
     rp_lpg.c                 vactrol low pass gate                                                       [LPG]
@@ -31,15 +32,23 @@ red-panel/
     rp_voice.c rp_mod.c rp_keys.c rp_params.c rp_factory.c   voice glue, mod sources, keyboard, tables   [VOICE]
     rp_seq.c rp_edit.c       sequencer engine + editing API                                              [SEQ]
     main.c rp_store.c rp_daw.c   the four callbacks, storage, DAW parameters                             [PLATFORM]
-    rp_ui.c rp_ui_pages.c rp_mascot.h   UI core, widgets, PLAY/SOUND/GATE/KEYS/FX pages                  [UI-CORE]
+    rp_ui.c rp_ui_pages.c    UI core, widgets, PLAY/SOUND/GATE/KEYS/FX pages                             [UI-CORE]
     rp_ui_seq.c rp_ui_matrix.c   SEQ and MATRIX pages                                                    [UI-SEQ]
+    rp_mascot.c              the opossum (rpw_possum); art/render.js replays its drawing block as SVG    [ART]
     firmware.json icon.png
   sdk -> ../sdk              the VIBE FM SDK (read sdk/AGENTS.md, sdk/UI-GUIDE.md, sdk/sdk/include/*.h; NEVER edit it)
-  tests/native/              native unit tests (host clang + the SDK's own vd_* maths)
-  tests/scripts/             wasmtest scripts (scripted performances → WAV + PNG)
+  tests/native/              native unit tests (host clang + the SDK's own vd_* maths) + their stubs
+  tests/stubs/               PLATFORM's stand-ins for every other module (skeleton build, test_store)
+  tests/stubs_ui/            UI-CORE's private-build stubs (toy engine)
+  tests/stubs_uiseq/         UI-SEQ's native page test (test.sh) + private-build stubs
+  tests/stubs_art/           ART's mascot test (test_art.c) + a sheet-drawing test firmware
+  tests/scripts/             wasmtest scripts (scripted performances -> WAV + PNG, optional "expect")
   tools/build.sh             build [check|emu]
+  tools/test.sh              EVERY test in one go: native tests, wasm32 warning check, build + vibe-check, scripts
+  tools/private-build.sh     a private wasm of a subset of files (+ stubs)
+  art/                       the icon / mascot sources and previews (art/test.sh = the mascot test)
   docs/                      SRS, operator manual, ADRs, playbook artefacts
-  notes/                     one file per agent: contract issues, decisions, what is left
+  notes/                     one file per agent: contract issues, decisions, what is left (integration.md: the integrator)
 ```
 
 ## Hard rules (from the SDK – the build or `vibe-check` fails otherwise)

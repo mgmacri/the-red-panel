@@ -79,6 +79,12 @@ static struct {
   int      h_play, h_was;
   float    h_bpm;
   double   h_beat;
+  int      h_loop;                 /* the host loops: h_ls .. h_le (base ticks); h_lec = the first tick at / past h_le */
+  double   h_ls, h_le;
+  int64_t  h_lec;
+  /* step 1 with a negative micro timing: ep[t] = pattern + 1 whose step 1 already fired early for the track's next
+     round (0 = none). At a round's first tick a step 1 that did not fire early fires late, clamped to that tick. */
+  uint8_t  ep[RP_TRACKS];
   float    bpm;
   uint32_t rng;
   seq_ev   q[QN];
@@ -172,7 +178,7 @@ static void counts_reset(void)
 static void rewind_pos(void)
 {
   S.mpos = 0;
-  for (int t = 0; t < RP_TRACKS; t++) S.tpos[t] = 0;
+  for (int t = 0; t < RP_TRACKS; t++) { S.tpos[t] = 0; S.ep[t] = 0; }
   counts_reset();
 }
 
@@ -235,20 +241,29 @@ static void fire(const rp_pattern *p, int t, int s, int flags, uint32_t per, uin
   else S.rt_iv[t] = 0;
 }
 
-/* does step s fire at `rel` base ticks from its place on the grid? (rel < 0: early, by a negative micro timing) */
-static void step_try(const rp_pattern *p, int t, uint32_t s, int rel, uint32_t per, uint32_t swing, uint32_t loopno)
+/* where step s sounds, in base ticks from its place on the grid (micro timing + swing) */
+static int step_off(const rp_step *sp, uint32_t s, uint32_t per, uint32_t swing)
 {
-  const rp_step *sp = &p->seq[t].step[s];
-  int flags = sp->flags;
-  if (!(flags & (RP_ST_TRIG | RP_ST_LOCK))) return;
   int micro = sp->micro, stepw = (int)(TPS * per);
   if (micro < -23) micro = -23;
   if (micro > 23) micro = 23;
   int off = micro * (int)per;
   if (s & 1) off += (int)((swing * 48u * per + 50u) / 100u);      /* swing: the off-beat 1/16 comes late */
   if (off > stepw - 1) off = stepw - 1;                          /* never past the next step's place */
-  if (off != rel) return;
+  return off;
+}
+static uint32_t swing_of(const rp_pattern *p) { return p->swing < 50 ? 0u : (p->swing > 80 ? 30u : (uint32_t)p->swing - 50u); }
+
+/* does step s fire at `rel` base ticks from its place on the grid? (rel < 0: early, by a negative micro timing)
+   Returns 1 when it was due (whether its condition let it sound or not). */
+static int step_try(const rp_pattern *p, int t, uint32_t s, int rel, uint32_t per, uint32_t swing, uint32_t loopno)
+{
+  const rp_step *sp = &p->seq[t].step[s];
+  int flags = sp->flags;
+  if (!(flags & (RP_ST_TRIG | RP_ST_LOCK))) return 0;
+  if (step_off(sp, s, per, swing) != rel) return 0;
   fire(p, t, (int)s, flags, per, loopno);
+  return 1;
 }
 
 /* ---- the end of the pattern: what comes next ------------------------------------------------------------------- */
@@ -302,6 +317,19 @@ static int do_wrap(void)
   return 1;
 }
 
+/* r base ticks before the master wrap: the early trig of step 1 of track t in pattern np (what wrap_plan says plays
+   next: the same pattern, a cued one or the next song row's) – with that pattern's speed, swing and the row's mutes */
+static void early_next(int t, int np, int row, int restart, uint32_t r)
+{
+  const rp_pattern *q = &RP.pat[np < 0 ? 0 : (np >= RP_PATTERNS ? RP_PATTERNS - 1 : np)];
+  uint32_t per = per_of(q->per_track ? q->seq[t].scale : q->scale);
+  if (r > 23u * per) return;
+  int si = S.in_song, sr = S.s_row;
+  if (row >= 0) { S.in_song = 1; S.s_row = row; }
+  if (step_try(q, t, 0, -(int)r, per, swing_of(q), restart ? 0 : S.loops[t] + 1)) S.ep[t] = (uint8_t)(np + 1);
+  S.in_song = si; S.s_row = sr;
+}
+
 /* ---- one base tick ---------------------------------------------------------------------------------------------- */
 static void tick(void)
 {
@@ -324,9 +352,14 @@ static void tick(void)
   }
   int pt = p->per_track != 0;
   uint32_t mper = per_of(p->scale);
-  uint32_t swing = p->swing < 50 ? 0u : (p->swing > 80 ? 30u : (uint32_t)p->swing - 50u);
+  uint32_t swing = swing_of(p);
   uint32_t rm = mlen - S.mpos;                       /* base ticks until the master starts over */
-  int plan_known = 0, plan_same = 0, plan_restart = 0;
+  uint32_t lim = 0xFFFFFFFFu;                        /* base ticks until the host's loop end: no place there is reached */
+  if (S.h_play && S.h_loop && S.abs_next < S.h_lec) {
+    int64_t l = S.h_lec - S.abs_next;
+    lim = l > 0x7FFFFFFF ? 0xFFFFFFFFu : (uint32_t)l;
+  }
+  int plan_known = 0, np = -1, nrow = -1, nrestart = 0;
 
   for (int t = 0; t < RP_TRACKS; t++) {
     uint32_t per = mper, tlen = mlen;
@@ -338,16 +371,24 @@ static void tick(void)
     uint32_t r = tlen - pos;                         /* base ticks until this track starts over */
     int by_master = rm <= r;
     if (by_master) r = rm;
+    if (pos == 0) {                                  /* the track's round begins: its early step 1, if that did not fire */
+      const rp_step *s0 = &p->seq[t].step[0];
+      if (S.ep[t] != (uint8_t)(ST.pattern + 1) && (s0->flags & (RP_ST_TRIG | RP_ST_LOCK)) && step_off(s0, 0, per, swing) < 0)
+        fire(p, t, 0, s0->flags, per, S.loops[t]);  /* (PLAY, a cue taken late, a relocation): late, never lost */
+      S.ep[t] = 0;
+    }
     step_try(p, t, c, (int)d, per, swing, S.loops[t]);
     uint32_t g = stepw - d;                          /* base ticks to the next step's place */
-    if (g <= 23u * per) {                            /* close enough for an early (negative micro) trig */
-      if (r > g) step_try(p, t, c + 1, -(int)g, per, swing, S.loops[t]);
-      else if (!by_master) step_try(p, t, 0, -(int)r, per, swing, S.loops[t] + 1);
-      else {                                         /* step 1 of the next round – if it is still this pattern then */
-        if (!plan_known) { int row; plan_same = wrap_plan(&row, &plan_restart) == ST.pattern; plan_known = 1; }
-        if (plan_same) step_try(p, t, 0, -(int)r, per, swing, plan_restart ? 0 : S.loops[t] + 1);
+    if (r <= g) {                                    /* the next place is step 1 of the track's next round */
+      if (r >= lim) {}                               /* the host loops back before it */
+      else if (!by_master) {
+        if (r <= 23u * per && step_try(p, t, 0, -(int)r, per, swing, S.loops[t] + 1)) S.ep[t] = (uint8_t)(ST.pattern + 1);
+      } else {                                       /* the master wraps: step 1 of whatever plays then (cue, next row) */
+        if (!plan_known) { np = wrap_plan(&nrow, &nrestart); plan_known = 1; }
+        if (np >= 0) early_next(t, np, nrow, nrestart, r);
       }
-    }
+    } else if (g <= 23u * per && g < lim)            /* close enough for an early (negative micro) trig */
+      step_try(p, t, c + 1, -(int)g, per, swing, S.loops[t]);
     ST.step[t] = (int32_t)c;
     S.tpos[t] = pos + 1;
   }
@@ -360,16 +401,15 @@ static void tick(void)
 }
 
 /* ---- the host's position ---------------------------------------------------------------------------------------- */
-/* put the engine where the song is at `hb` base ticks since the song's start, as if it had played from there */
-static void locate(double hb)
+static int64_t ceil_tick(double x) { int64_t a = (int64_t)(x - 1e-6); if ((double)a < x - 1e-6) a++; return a; }
+
+/* put the engine at song position a (base ticks), its tick due in `rem` frames, as if it had played from there */
+static void locate_at(int64_t a, double rem)
 {
-  double len = ticklen();
-  int64_t a;
-  if (hb < 0.0) a = 0;                               /* a count-in: wait for beat 0 */
-  else { a = (int64_t)(hb - 1e-6); if ((double)a < hb - 1e-6) a++; }
   S.abs_next = a;
-  S.rem = ((double)a - hb) * len;
+  S.rem = rem;
   S.clock = 1;
+  for (int t = 0; t < RP_TRACKS; t++) S.ep[t] = 0;
   uint64_t pos = (uint64_t)a;
   uint32_t mloops;
   int n = song_len();
@@ -411,6 +451,25 @@ static void locate(double hb)
   }
 }
 
+/* put the engine where the song is at `hb` base ticks since the song's start (now) */
+static void locate(double hb)
+{
+  double len = ticklen();
+  int64_t a = hb < 0.0 ? 0 : ceil_tick(hb);          /* hb < 0: a count-in, wait for beat 0 */
+  locate_at(a, ((double)a - hb) * len);
+}
+
+/* The host loops and the next tick to run is the first one at / past its loop end: the host is back at the loop start
+   by then. Go there on the exact frame where the host passes the loop end – no tick beyond it runs, the step on the
+   loop start fires on its frame. Notes ring on (their offs keep counting), as on any pass through the pattern. */
+static void loop_wrap(void)
+{
+  double len = ticklen();
+  double at = S.rem - ((double)S.abs_next - S.h_le) * len;   /* frames from now to the loop end */
+  int64_t a = ceil_tick(S.h_ls);
+  locate_at(a, at + ((double)a - S.h_ls) * len);
+}
+
 static double host_ticks(void)
 {
   double b = S.h_beat;
@@ -438,11 +497,19 @@ void rp_seq_block(int frames)
   int play = ti && ti->has && ti->playing;
   S.h_play = play;
   if (play) { S.h_bpm = ti->bpm; S.h_beat = ti->beat; }
+  /* the host's loop, in base ticks (ignored unless sane: finite, start >= 0, at least a few base ticks long) */
+  S.h_loop = 0;
+  if (play && ti->loop) {
+    double a = ti->loop_start * BASE_PER_QN, b = ti->loop_end * BASE_PER_QN;
+    if (a >= 0.0 && b - a >= 6.0 && b < 1.0e15) { S.h_loop = 1; S.h_ls = a; S.h_le = b; S.h_lec = ceil_tick(b); }
+  }
   if (play && !S.h_was) host_start();                /* the host starts: start in its place */
   else if (!play && S.h_was) {                       /* the host stops */
     if (S.playing) { flush(); S.direct = 1; stop_now(); S.direct = 0; }
   } else if (play && S.playing) {
     double len = ticklen(), hb = host_ticks();
+    /* a host that cuts its block at the loop end is back at the start before our loop-end tick ran: wrap now */
+    if (S.h_loop && S.abs_next == S.h_lec && hb < ((double)S.abs_next - S.rem / len) - 0.5 * (S.h_le - S.h_ls)) loop_wrap();
     double err = ((double)S.abs_next - S.rem / len) - hb;
     if (err < 0.0) err = -err;
     if (err >= 4.0) host_start();                    /* a jump or a loop: relocate */
@@ -472,6 +539,7 @@ int rp_seq_run(int frames)
   if (!clock_needed()) { S.clock = 0; return frames; }
   if (!S.clock) { S.clock = 1; S.rem = 0.0; }
   for (int guard = 0; guard < 64; guard++) {
+    if (S.h_play && S.h_loop && S.playing && S.abs_next == S.h_lec) loop_wrap();   /* never runs a tick past the loop end */
     double x = S.rem - 0.5;
     int off = 0;
     if (x > 0.0) { off = x > 1.0e6 ? frames : (int)x; if ((double)off < x) off++; }
@@ -489,6 +557,18 @@ int rp_seq_run(int frames)
 }
 
 float rp_seq_bpm(void) { return S.bpm; }
+
+/* The musical position for the metronome: base ticks are real time whatever the scale (576 per quarter), so the
+   quarters come from the master position, not from ST.tick (which counts the master's own, scaled ticks). S.mpos is
+   the next base tick to run and S.rem the frames until it, both seen from the end of the span last handed out. */
+float rp_seq_beat_phase(void)
+{
+  if (!S.playing) return -1.0f;
+  double len = S.sr * 60.0 / ((double)(S.bpm > 0.0f ? S.bpm : 120.0f) * BASE_PER_QN);
+  double pos = (double)S.mpos - S.rem / len;
+  if (pos < 0.0) pos = 0.0;
+  return (float)(pos / BASE_PER_QN);
+}
 
 /* ---- commands ----------------------------------------------------------------------------------------------------- */
 static void song_begin(void)                         /* PLAY from the top: the song starts at its cursor row */

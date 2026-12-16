@@ -1,0 +1,216 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * THE RED PANEL – tools/render/render.c: an offline renderer for sound design QA (host only, not firmware).
+ *
+ * Links the REAL modules (voice, mod, keys, osc, lpg, seq, edit, spring, comp, params, factory, core) with the SDK's
+ * native vd_* maths, and renders exactly what main.c renders: voices -> spring(send) -> levelling amplifier -> master
+ * -> soft clip. Writes raw little-endian float32 files that tools/render/analyse.py reads (and turns into WAVs).
+ *
+ *   build:  sh tools/render/build.sh            (-> build/render/render)
+ *   render sound <idx> <note> <vel> <hold_s> <total_s> <out.f32> [pressure 0..1] [seed]
+ *          one factory sound on track 1, dry (voice output only), stereo interleaved.
+ *   render demo <seconds> <prefix> [pattern] [fill_from_s]
+ *          the pattern through the real sequencer and FX chain from rp_factory_load():
+ *            <prefix>.mix.f32   stereo, the final output (after soft clip)
+ *            <prefix>.pre.f32   stereo, before the soft clip (after the master gain)
+ *            <prefix>.gr.f32    the leveller's gain reduction in dB, one value per 32-frame chunk
+ *            <prefix>.dry.f32   stereo, the voices before any effect
+ *            <prefix>.trkN.f32  stereo, track N alone (solo), dry, N = 0..7
+ *            <prefix>.send.f32  mono, the spring send bus
+ *          FX="4:0.45,5:0.07" overrides effect settings (enum rp_fx order) for the run
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include "rp.h"
+
+static vibe_transport_info tr;                     /* no host transport: the sequencer runs on its own clock */
+const vibe_transport_info *vibe_transport(void) { return &tr; }
+
+#define SR 48000.0f
+static float cl[RP_MAX_CHUNK], cr[RP_MAX_CHUNK], cs[RP_MAX_CHUNK];
+
+static float soft_clip(float x)                    /* main.c's, with libm */
+{
+  float a = fabsf(x);
+  if (a <= 0.9f) return x;
+  a = 0.9f + 0.1f * tanhf((a - 0.9f) / 0.1f);
+  if (a > 1.0f) a = 1.0f;
+  return x < 0.0f ? -a : a;
+}
+
+static void boot(void)
+{
+  RP_SR = SR;
+  rp_core_init();
+  rp_voice_init(SR); rp_keys_init(SR); rp_seq_init(SR); rp_spring_init(SR); rp_comp_init(SR);
+}
+
+static FILE *fo(const char *prefix, const char *suf)
+{
+  char n[512]; snprintf(n, sizeof n, "%s%s", prefix, suf);
+  FILE *f = fopen(n, "wb"); if (!f) { perror(n); exit(1); }
+  return f;
+}
+
+/* experiments without recompiling: OVR="fold=0.3,wood=0.6"  ROUTES="ENV:LPG:100,PRESS:FOLD:40" (replaces the ON routes)
+   PRIOR=n plays n notes before the measured one (0.5 s apart; the random source has moved on) */
+static void overrides(rp_sound *s)
+{
+  const char *o = getenv("OVR");
+  while (o && *o) {
+    char key[32]; int k = 0; while (*o && *o != '=' && k < 31) key[k++] = *o++; key[k] = 0;
+    if (*o != '=') break;
+    float v = strtof(o + 1, (char **)&o);
+    int found = 0;
+    for (int i = 0; i < RP_P_COUNT; i++) if (!strcmp(RP_PARAM[i].id, key)) { s->p[i] = v; found = 1; }
+    if (!found) { fprintf(stderr, "unknown param %s\n", key); exit(2); }
+    if (*o == ',') o++;
+  }
+  const char *r = getenv("ROUTES");
+  if (r) {
+    memset(s->mtx_on, 0, sizeof s->mtx_on);
+    while (*r) {
+      char a[16], b[16]; int amt, n = 0;
+      if (sscanf(r, "%15[^:]:%15[^:]:%d%n", a, b, &amt, &n) != 3) break;
+      int si = -1, di = -1;
+      for (int i = 0; i < RP_SRC_COUNT; i++) if (!strcmp(RP_SRC_NAME[i], a)) si = i;
+      for (int i = 0; i < RP_DST_COUNT; i++) if (!strcmp(RP_DST_NAME[i], b)) di = i;
+      if (si < 0 || di < 0) { fprintf(stderr, "bad route %s:%s\n", a, b); exit(2); }
+      s->mtx_on[si] |= (uint8_t)(1u << di); s->mtx_amt[si][di] = (int8_t)amt;
+      r += n; if (*r == ',') r++;
+    }
+  }
+}
+
+static void chunk_dry(void)
+{
+  memset(cl, 0, sizeof cl); memset(cr, 0, sizeof cr); memset(cs, 0, sizeof cs);
+  rp_voice_render(cl, cr, cs, 32, 108.0f);
+}
+
+static int do_sound(int argc, char **argv)
+{
+  if (argc < 8) { fprintf(stderr, "render sound <idx> <note> <vel> <hold_s> <total_s> <out.f32> [pressure] [seed]\n"); return 2; }
+  int idx = atoi(argv[2]), note = atoi(argv[3]);
+  float vel = (float)atof(argv[4]), hold = (float)atof(argv[5]), total = (float)atof(argv[6]);
+  float press = argc > 8 ? (float)atof(argv[8]) : 0.0f;
+  boot();
+  for (int t = 0; t < RP_TRACKS; t++) rp_voice_all_off(t);
+  rp_factory_sound(idx, &RP.pat[0].sound[0]);
+  for (int t = 1; t < RP_TRACKS; t++) RP.pat[0].sound[t].p[RP_LEVEL] = 0.0f;
+  overrides(&RP.pat[0].sound[0]);
+  int prior = getenv("PRIOR") ? atoi(getenv("PRIOR")) : 0;
+  for (int k = 0; k < prior; k++) {
+    rp_voice_note_on(0, note, vel, 0, 0);
+    for (int i = 0; i < 1500; i++) { if (i == 300) rp_voice_note_off(0, -1); chunk_dry(); }
+  }
+  FILE *f = fopen(argv[7], "wb"); if (!f) { perror(argv[7]); return 1; }
+  /* let the idle voices settle, then the note */
+  for (int i = 0; i < 10; i++) chunk_dry();
+  rp_voice_pressure(0, press);
+  rp_voice_note_on(0, note, vel, 0, 0);
+  long n = (long)(total * SR), off = (long)(hold * SR);
+  for (long i = 0; i < n; i += 32) {
+    if (i <= off && off < i + 32) rp_voice_note_off(0, -1);
+    memset(cl, 0, sizeof cl); memset(cr, 0, sizeof cr); memset(cs, 0, sizeof cs);
+    rp_voice_render(cl, cr, cs, 32, 108.0f);
+    for (int k = 0; k < 32; k++) { float lr[2] = { cl[k], cr[k] }; fwrite(lr, 4, 2, f); }
+  }
+  fclose(f);
+  return 0;
+}
+
+/* one pass of the pattern; solo < 0: everything with FX, else that track alone, dry */
+static void demo_pass(float seconds, int pattern, int solo, float fill_from, FILE *mix, FILE *pre, FILE *gr, FILE *dry, FILE *snd)
+{
+  boot();
+  RP.solo = solo >= 0 ? (uint8_t)(1u << solo) : 0;
+  for (const char *f = getenv("FX"); f && *f;) {     /* FX="4:0.45,5:0.07" – try other effect settings (enum rp_fx) */
+    char *e; long i = strtol(f, &e, 10); if (*e != ':') break;
+    float v = strtof(e + 1, &e); if (i >= 0 && i < RP_FX_COUNT) RP.fx[i] = v;
+    f = *e == ',' ? e + 1 : e; if (!*e) break;
+  }
+  if (pattern) rp_send(RP_CMD_PATTERN, 0, pattern, 1, 0.0f);
+  rp_send(RP_CMD_PLAY, 0, 0, 0, 0.0f);
+  long total = (long)(seconds * SR), pos = 0;
+  float master = 0.0f, k_smooth = expf(-1.0f / (0.02f * SR));
+  int filled = 0;
+  while (pos < total) {
+    if (fill_from > 0.0f && !filled && pos >= (long)(fill_from * SR)) { rp_send(RP_CMD_FILL, 0, 1, 0, 0.0f); filled = 1; }
+    rp_cmd c;
+    while (rp_cmd_pop(&c)) {
+      if (c.type == RP_CMD_STOP) { rp_seq_cmd(&c); rp_voice_all_off(-1); }
+      else if (c.type == RP_CMD_NOTE_ON || c.type == RP_CMD_NOTE_OFF) rp_keys_cmd(&c);
+      else rp_seq_cmd(&c);
+    }
+    int frames = 128;
+    rp_seq_block(frames);
+    int p = 0;
+    while (p < frames) {
+      int want = frames - p; if (want > RP_MAX_CHUNK) want = RP_MAX_CHUNK;
+      int span = rp_seq_run(want); if (span < 1) span = 1; else if (span > want) span = want;
+      for (int done = 0; done < span;) {
+        float bpm = rp_seq_bpm();
+        int n = rp_keys_run(span - done, bpm); if (n < 1) n = 1; else if (n > span - done) n = span - done;
+        memset(cl, 0, sizeof cl); memset(cr, 0, sizeof cr); memset(cs, 0, sizeof cs);
+        rp_voice_render(cl, cr, cs, n, bpm);
+        if (dry) for (int k = 0; k < n; k++) { float lr[2] = { cl[k], cr[k] }; fwrite(lr, 4, 2, dry); }
+        if (snd) fwrite(cs, 4, (size_t)n, snd);
+        if (solo < 0) {
+          rp_spring_process(cs, cl, cr, n);
+          rp_comp_process(cl, cr, n);
+          float m = RP.fx[RP_FX_MASTER]; float tgt = m * m;
+          for (int k = 0; k < n; k++) {
+            master = tgt + (master - tgt) * k_smooth;
+            float l = cl[k] * master, r = cr[k] * master;
+            float a[2] = { l, r }, b[2] = { soft_clip(l), soft_clip(r) };
+            fwrite(a, 4, 2, pre); fwrite(b, 4, 2, mix);
+          }
+          float g = rp_comp_gr_db(); fwrite(&g, 4, 1, gr);
+        }
+        done += n;
+      }
+      p += span;
+    }
+    pos += frames;
+  }
+}
+
+static int do_demo(int argc, char **argv)
+{
+  if (argc < 4) { fprintf(stderr, "render demo <seconds> <prefix> [pattern] [fill_from_s]\n"); return 2; }
+  float secs = (float)atof(argv[2]);
+  const char *px = argv[3];
+  int pat = argc > 4 ? atoi(argv[4]) : 0;
+  float fill = argc > 5 ? (float)atof(argv[5]) : 0.0f;
+  FILE *mix = fo(px, ".mix.f32"), *pre = fo(px, ".pre.f32"), *gr = fo(px, ".gr.f32"), *dry = fo(px, ".dry.f32"), *snd = fo(px, ".send.f32");
+  demo_pass(secs, pat, -1, fill, mix, pre, gr, dry, snd);
+  fclose(mix); fclose(pre); fclose(gr); fclose(dry); fclose(snd);
+  for (int t = 0; t < RP_TRACKS; t++) {
+    char s[16]; snprintf(s, sizeof s, ".trk%d.f32", t);
+    FILE *f = fo(px, s);
+    demo_pass(secs, pat, t, fill, 0, 0, 0, f, 0);
+    fclose(f);
+  }
+  return 0;
+}
+
+static int do_list(void)
+{
+  boot();
+  for (int i = 0; i < rp_factory_sound_count(); i++) {
+    rp_sound s; rp_factory_sound(i, &s);
+    printf("%d\t%s\t%d\n", i, rp_factory_sound_name(i), (int)((s.p[RP_TUNE] - 0.5f) * 48.0f + (s.p[RP_TUNE] < 0.5f ? -0.5f : 0.5f)));
+  }
+  return 0;
+}
+
+int main(int argc, char **argv)
+{
+  if (argc > 1 && !strcmp(argv[1], "sound")) return do_sound(argc, argv);
+  if (argc > 1 && !strcmp(argv[1], "demo")) return do_demo(argc, argv);
+  if (argc > 1 && !strcmp(argv[1], "list")) return do_list();
+  fprintf(stderr, "render list | sound … | demo …  (see the header of tools/render/render.c)\n");
+  return 2;
+}

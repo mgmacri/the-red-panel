@@ -105,7 +105,8 @@ static void random_project(void)
   RP.song_len = (uint8_t)rndi(0, 64); RP.song_loop = 1; RP.song_mode = 1; RP.tempo_per_pattern = 1;
   RP.mute = 0x5A; RP.solo = 0x04; RP.rec = 0; RP.metronome = 1; RP.bpm = 97.5f;
   for (int i = 0; i < RP_FX_COUNT; i++) RP.fx[i] = rndf();
-  RP.keys = (rp_keys_cfg){ 1, RP_ARP_RANDOM, 6, 3, 77, 1, -3, 7, 2, 1, { 0, 0 } };
+  RP.keys = (rp_keys_cfg){ 1, RP_ARP_RANDOM, 6, 3, 77, 1, -3, 7, 2, 1, RP_MIDI_MULTI, { 0 } };
+  RP.view = (rp_view){ 5, 1, 4, 2 };
   ST.pattern = 17;
 }
 
@@ -122,7 +123,8 @@ static int valid_project(const char *what)
   const rp_keys_cfg *k = &RP.keys;
   V(k->arp_on <= 1); V(k->arp_mode < RP_ARP_MODES); V(k->arp_rate <= 7); V(k->arp_octaves >= 1 && k->arp_octaves <= 4);
   V(k->arp_gate >= 5 && k->arp_gate <= 100); V(k->hold <= 1); V(k->octave >= -4 && k->octave <= 4);
-  V(k->transpose >= -12 && k->transpose <= 12); V(k->preset <= 3); V(k->legato <= 1);
+  V(k->transpose >= -12 && k->transpose <= 12); V(k->preset <= 3); V(k->legato <= 1); V(k->midi_mode <= RP_MIDI_MULTI);
+  V(RP.view.track < RP_TRACKS); V(RP.view.seq_follow <= 1); V(RP.view.mtx_row <= 4); V(RP.view.mtx_col <= 4);
   V(ST.pattern >= 0 && ST.pattern < RP_PATTERNS);
   for (int n = 0; n < RP_PATTERNS; n++) {
     const rp_pattern *p = &RP.pat[n];
@@ -195,6 +197,30 @@ int main(void)
   for (int i = 0; i < 400; i++) rp_store_tick();
   CHECK(writes > w0, "no autosave while the host's audio clock stands still");
 
+  /* 3b. dirty means UNSAVED: it stays set until a walk has completed; an edit arriving during a walk (to a file the
+         walk already passed) and a refused write both bring another walk */
+  boot(); now_frames = 1000;
+  RP.pat[1].seq[0].step[0].note = 11; ST.pattern = 1; rp_edit_touch(); rp_store_tick();
+  CHECK(rp_edit_dirty(), "the project must stay dirty until it is saved");
+  w0 = writes;
+  for (int i = 0; i < 400 && writes == w0; i++) { now_frames += 2000; rp_store_tick(); }       /* the walk's first write: p01 */
+  CHECK(writes == w0 + 1 && rp_edit_dirty(), "mid-walk: one file written, still dirty");
+  ST.pattern = 0; RP.pat[0].seq[0].step[0].note = 22; rp_edit_touch(); ST.pattern = 1;        /* p00: behind the walk */
+  for (int i = 0; i < 30; i++) { now_frames += 2000; rp_store_tick(); }                         /* the walk ends, 1.2 s */
+  CHECK(rp_edit_dirty(), "an edit during the walk was forgotten when the walk ended");
+  for (int i = 0; i < 200; i++) { now_frames += 2000; rp_store_tick(); }
+  CHECK(!rp_edit_dirty(), "a completed autosave must leave the project clean");
+  boot(); CHECK(RP.pat[0].seq[0].step[0].note == 22 && RP.pat[1].seq[0].step[0].note == 11, "the edit made during a walk was not saved");
+  now_frames = 1000; RP.bpm = 77.0f; rp_edit_touch_global(); write_fails = 1;
+  for (int i = 0; i < 200; i++) { now_frames += 2000; rp_store_tick(); }
+  CHECK(rp_edit_dirty(), "a refused autosave must leave the project dirty");
+  write_fails = 0;
+  for (int i = 0; i < 200; i++) { now_frames += 2000; rp_store_tick(); }
+  CHECK(!rp_edit_dirty(), "the autosave did not try again after a refused write");
+  boot(); CHECK(RP.bpm == 77.0f, "the retried autosave did not store the tempo");
+  { int used = RP.pat[1].used; ST.pattern = 1; RP.pat[1].used = 0; rp_edit_touch_global();
+    CHECK(RP.pat[1].used == 0, "rp_edit_touch_global marked the open pattern used"); RP.pat[1].used = (uint8_t)used; }
+
   /* 4. a pattern that falls out of use loses its file on the next save; a full card reports failure */
   boot(); RP.pat[40].used = 0; deletes = 0;
   CHECK(rp_store_save() == 0 && deletes == 1 && !find("rp/p40.bin"), "the unused pattern's file was not deleted");
@@ -210,6 +236,10 @@ int main(void)
       memcpy(F, GOOD, sizeof F); find("rp/head.bin")->len = n; rp_core_init();
       CHECK(rp_store_load() == -1, "a head cut to %d bytes was accepted", n);
       CHECK(!memcmp(&FACTORY, &RP, sizeof RP), "a head cut to %d bytes changed the project", n);
+    }
+    for (int n = full - 4; n < full; n++) {                       /* cut inside the view block, frame put right: only the view is lost */
+      memcpy(F, GOOD, sizeof F); file_t *h = find("rp/head.bin"); h->len = n; fix_frame(h); rp_core_init();
+      CHECK(rp_store_load() == 0 && RP.mute == 0x5A && RP.view.track == 0, "a head cut inside its view block (%d bytes)", n);
     } }
   { memcpy(F, GOOD, sizeof F); file_t *p = find("rp/p17.bin"); p->len -= 100; rp_core_init();
     CHECK(rp_store_load() == 0, "a damaged pattern must not reject the whole project");
@@ -225,6 +255,23 @@ int main(void)
     CHECK(rp_store_load() == 0 && !memcmp(&FACTORY.pat[5], &RP.pat[5], sizeof(rp_pattern)), "a pattern of a newer version was loaded");
     memcpy(F, GOOD, sizeof F); find("rp/p05.bin")->data[6] = 1; rp_core_init();
     CHECK(rp_store_load() == 0 && !memcmp(&FACTORY.pat[5], &RP.pat[5], sizeof(rp_pattern)), "a file of the wrong kind was loaded as a pattern"); }
+
+  /* 6b. the head's later additions: the MIDI mode (a keyboard byte that used to be 0) and the trailing view block.
+         A head from before them loads (OMNI, a fresh view); one from a newer firmware with a longer view block too. */
+  { memcpy(F, GOOD, sizeof F); boot();
+    static rp_project want; memcpy(&want, &RP, sizeof RP);
+    CHECK(RP.keys.midi_mode == RP_MIDI_MULTI && RP.view.track == 5 && RP.view.seq_follow == 1 && RP.view.mtx_row == 4 && RP.view.mtx_col == 2,
+          "midi mode / view did not round trip");
+    file_t *h = find("rp/head.bin"); const int keys10 = 16 + 4 + 4 + RP_FX_COUNT * 4 + 10;
+    CHECK(h->data[h->len - 5] == 4 && h->data[keys10] == RP_MIDI_MULTI, "head layout: view block last, midi mode at keys byte 10");
+    h->len -= 5; h->data[keys10] = 0; fix_frame(h);                                             /* = a head written before */
+    boot();
+    want.keys.midi_mode = RP_MIDI_OMNI; memset(&want.view, 0, sizeof want.view);
+    { int d = first_diff(&want, &RP, sizeof RP); CHECK(d < 0, "an old head (no view block) loads differently at byte %d", d); }
+    memcpy(F, GOOD, sizeof F); h = find("rp/head.bin");
+    h->data[h->len - 5] = 9; for (int i = 0; i < 5; i++) h->data[h->len++] = 0xEE; fix_frame(h);   /* a newer, longer view block */
+    boot(); CHECK(RP.view.track == 5 && RP.view.mtx_col == 2 && RP.keys.midi_mode == RP_MIDI_MULTI, "a longer view block was not read");
+    valid_project("longer view block"); }
 
   /* 7. valid checksum, impossible values: all clamped */
   { memcpy(F, GOOD, sizeof F);

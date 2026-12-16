@@ -26,3 +26,7 @@ static int event(const vibe_event *e)
 }
 const rp_page RP_PG_MATRIX = { "MATRIX", NOTABS, 2, 0, draw, event, 0, HELP, 1 };
 const rp_page RP_PG_SEQ    = { "SEQ", NOTABS, 2, 0, draw, event, 0, HELP, 1 };
+/* the pages' parts of RP.view (rp_ui.h) */
+static int follow, window;
+int rpui_seq_follow(int v) { if (v >= 0) follow = v ? 1 : 0; return follow; }
+int rpui_matrix_window(int v) { if (v >= 0) window = v; return window; }

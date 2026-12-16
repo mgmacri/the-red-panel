@@ -11,6 +11,8 @@ typedef struct {
   int      softkeys; unsigned lit; char cap[6][8];
   int      texts;
   uint32_t pad_rgb[16]; float pad_lv[16]; unsigned pads_set;
+  unsigned ms;                  /* rpui_ms(): the test moves the clock */
+  int      glow_calls;          /* rpui_glow() was asked (a pad / lamp follows the sound only through it) */
 } nat_state;
 extern nat_state NAT;
 #endif
