@@ -1,7 +1,7 @@
 # THE RED PANEL – architecture brief (read this first)
 
 A native Vibe (VIBE FM SDK, plain C → one `.wasm`): a **West Coast** instrument in the Buchla / Verbos / Make Noise
-tradition. Named after Buchla's red-panel modules. Two-day hackathon; the VIBE Box Challenge deadline is 18 Dec 2026.
+tradition. Named after Buchla's red-panel modules. Two-day hackathon build (16–18 Dec 2026); the VIBE Box Challenge deadline is 27 Dec 2026 (owner, from the contest page).
 
 ## Product in one paragraph
 

@@ -12,7 +12,7 @@
 | Fixed point | When | Source |
 |---|---|---|
 | Start | 16 Dec 2026 | Owner |
-| Challenge deadline | 18 Dec 2026 23:59 CET (to be confirmed: the SDK README says 15 December – OI-06) | Owner's brief |
+| Challenge deadline | 27 Dec 2026 (owner, from the contest page; the brief said 18 Dec, the SDK README 15 Dec – OI-06 closed) | Owner |
 | Internal "ready to submit" | 18 Dec 2026 12:00 CET | This plan: half a day of margin for the owner |
 | Owner's time | A few short approval moments, not continuous | Owner's brief |
 

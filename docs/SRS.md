@@ -125,7 +125,7 @@ used. See NFR-COMP-003.
 | A-3 | No VIBE hardware is available. Hardware behaviour is inferred from `vibe-check` and the SDK documents | CPU and touch behaviour on the device stay unverified (OI-10) |
 | A-4 | The reference video for the low pass gate cannot be reached from the build environment | The match is judged by the owner's ears (OI-01) |
 | A-5 | The owner is reachable for a small number of approvals but is not watching the build | Agents proceed on documented defaults (section 11) |
-| A-6 | The challenge deadline is 18 Dec 2026 23:59 CET | The SDK README names 15 December: the owner confirms (OI-06) |
+| A-6 | The challenge deadline is 27 Dec 2026 (owner, from the contest page https://thefirmwarehub.com/lab/#contest; the SDK README says 15 December and the brief said 18 December, both superseded) | OI-06 closed on the owner's word; the page itself could not be read from the build environment |
 | A-7 | Only the owner can submit to the hub and publish a video | The swarm prepares everything else (F5.4.3, F5.4.4) |
 | A-8 | Numbers marked † are targets set by this SRS, not taken from the contract | Module notes may refine them; the integrator updates the story |
 
@@ -3483,7 +3483,7 @@ Then THE RED PANEL starts and plays
 ```gherkin
 Given a release that passed the quality gate
 When the owner submits it at the hub with the owner's own account
-Then the submission is in before 18 Dec 2026 23:59 CET
+Then the submission is in before the challenge deadline, 27 Dec 2026
   And `fmhub.json` links the video
   And the integrator has handed the owner one short checklist: zip, icon, description, video link, licence
 ```
@@ -3493,7 +3493,7 @@ Then the submission is in before 18 Dec 2026 23:59 CET
 | Task | What | Domain | Owner | Verification | Status |
 |---|---|---|---|---|---|
 | T5.4.3.1.a | Write `fmhub.json` | PLATFORM | INTEGRATOR | inspection | ready |
-| T5.4.3.1.b | Confirm the deadline: the SDK README says 15 December, the brief says 18 December (OI-06) | PLATFORM | OWNER | inspection | ready |
+| T5.4.3.1.b | Confirm the deadline: the owner states 27 December from the contest page (OI-06) | PLATFORM | OWNER | inspection | done |
 | T5.4.3.1.c | Prepare the one-page submission checklist for the owner | PLATFORM | INTEGRATOR | inspection | ready |
 | T5.4.3.1.d | Submit at thefirmwarehub.com (owner's account) | PLATFORM | OWNER | demo | ready |
 
@@ -3762,7 +3762,7 @@ Things the swarm cannot close alone. The first table is open (16 Dec 2026, 23 is
 | OI-03 | **Look and mascot likeness.** Is the screen "Buchla enough"? Is the opossum right? Screenshots: `build/out/fix1`, `build/out/fix2`, the `ui-tour.json` set. | Brief lines B05 and B06 ask for a look; only the owner approves it. | Approve one screenshot per page and the mascot, or name changes. | Owner | S2.3.2.1, S2.4.1.1 |
 | OI-04 | **Hub submission** needs the owner's account. `fmhub.json` is not written (T5.4.3.1.a). | No submission, no entry to the challenge. | The owner submits, using the checklist (T5.4.3.1.c). | Owner | S5.4.3.1 |
 | OI-05 | **60-second video** needs screen and sound capture and publishing. | The challenge asks for it. | Record and cut it. The shot list and a scripted performance can be prepared (T5.4.4.1.a). | Owner; integrator prepares | S5.4.4.1 |
-| OI-06 | **Deadline.** The brief says 18 Dec 2026 23:59 CET. The SDK README says "by 15 December". If the README is right, the date has passed (today is 16 Dec). | Decides how much risk the last work may take. | Confirm the date. Until then plan for 18 Dec. | Owner | S5.4.3.1, R-10 |
+| OI-06 | **Deadline.** CLOSED 2026-12-16: the owner states the challenge runs to 27 Dec 2026 (contest page); the SDK README (15 Dec) and the original brief (18 Dec) are superseded. The page was not readable from the build environment. | Nine days of margin: room for listening-driven tuning before submission. | None. | Owner | S5.4.3.1, R-10 |
 | OI-10 | **No hardware.** CPU on the Cortex-A53 and touch on the VIBE Box are unverified. `vibe-check` on the build machine (Node / V8): mean 2.9 - 3.1 %, 99.9th percentile 5.9 - 10.7 %, peak 24 - 89 % of a 128-frame block; the spring costs 521 instructions per sample, above the design target. | The host numbers may not carry over to the device. | Run on a device, or get the maintainers' CPU budget. | Owner / SDK maintainers | S5.2.2.1, R-01 |
 | OI-12 | **Lettering in the icon.** The icon carries a small "THE RED PANEL". The house rule says little or no text. | A rule is bent. | Look at the icon at tile size; keep or redraw. | Owner | S5.4.1.1 |
 | OI-13 | **The mascot may distract.** The header possum is drawn on every page, not only on PLAY (the old default said "PLAY only"). MOTION CALM exists and the flash check passes. | Accessibility: motion beside work. NFR-A11Y-010. | Say whether the header possum stays on every page, or only on PLAY, or follows MOTION. | Owner | S2.4.1.1, S2.3.4.2 |
