@@ -14,7 +14,7 @@ ln -sfn "$HERE/firmware/red-panel" "$LINK/red-panel"
 (cd "$SDK" && sh tools/build.sh "$LINK/red-panel")
 mkdir -p "$HERE/build"
 cp "$SDK/build/red-panel.wasm" "$SDK/build/red-panel.zip" "$HERE/build/"
-[ -f "$SDK/build/red-panel.json" ] && cp "$SDK/build/red-panel.json" "$HERE/build/"
+for x in json png; do [ -f "$SDK/build/red-panel.$x" ] && cp "$SDK/build/red-panel.$x" "$HERE/build/"; done
 if [ "${1:-}" = check ] || [ "${1:-}" = emu ]; then node "$SDK/tools/vibe-check.mjs" "$HERE/build/red-panel.wasm"; fi
 if [ "${1:-}" = emu ]; then cd "$SDK" && exec python3 tools/emulator.py; fi
 exit 0

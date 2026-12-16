@@ -1,0 +1,351 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * THE RED PANEL – test_lpg.c: native tests of the vactrol low pass gate (rp_lpg.c).
+ *   sh tests/native/run.sh tests/native/test_lpg.c firmware/red-panel/rp_lpg.c
+ * Tests what matters musically: silence when closed, the fast strike, how long it rings per DECAY setting, brightness
+ * falling before loudness, the tail slowing down, the vactrol's memory, the three modes, resonance, and robustness. */
+#define _POSIX_C_SOURCE 200809L
+#define _DEFAULT_SOURCE
+#include "rp.h"
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
+
+float RP_SR = 48000.0f;   /* normally rp_core.c's */
+
+static int fails;
+#define CHECK(c, ...) do { if (c) printf("  ok    "); else { printf("  FAIL  "); fails++; } printf(__VA_ARGS__); printf("\n"); } while (0)
+
+/* ---------- signal helpers ---------- */
+static uint32_t rs = 0x1234567u;
+static float frand(void) { rs ^= rs << 13; rs ^= rs >> 17; rs ^= rs << 5; return (float)(int32_t)rs * (1.0f / 2147483648.0f); }
+static double sph;
+static float saw(double f, double sr) { sph += f / sr; if (sph >= 1) sph -= 1; return (float)(2 * sph - 1); }
+
+#define MAXN (96000 * 12)
+static float sig[MAXN];
+
+/* render n samples of track 0: a saw (f0 > 0) or white noise (f0 == 0), scaled by amp. The control follows fn(). */
+typedef void (*ctl_fn)(int n, double sr, rp_lpg_in *in);
+static int g_mode; static float g_decay, g_reso, g_cv, g_hold_s, g_strike;
+static void ctl_strike(int n, double sr, rp_lpg_in *in)
+{ in->mode = g_mode; in->decay = g_decay; in->reso = g_reso; in->cv = g_cv; in->strike = n == 0 ? g_strike : 0; (void)sr; }
+static void ctl_hold(int n, double sr, rp_lpg_in *in)     /* cv = 1 for g_hold_s, then 0 */
+{ in->mode = g_mode; in->decay = g_decay; in->reso = g_reso; in->cv = n < (int)(g_hold_s * sr) ? 1.0f : 0.0f; in->strike = 0; }
+
+static void render(double sr, int n, double f0, float amp, ctl_fn fn, int chunk)
+{
+  sph = 0;
+  for (int p = 0; p < n; p += chunk) {
+    int c = n - p < chunk ? n - p : chunk;
+    rp_lpg_in in; fn(p, sr, &in);
+    for (int i = 0; i < c; i++) sig[p + i] = amp * (f0 > 0 ? saw(f0, sr) : frand());
+    rp_lpg_render(0, &in, sig + p, c);
+  }
+}
+static void fresh(double sr) { RP_SR = (float)sr; rp_lpg_init((float)sr); rs = 0x1234567u; }
+
+/* RMS envelope in windows of w samples; returns the number of windows */
+static double env[MAXN / 16];
+static int envelope(int n, int w) { int ne = 0; for (int p = 0; p + w <= n; p += w) { double a = 0; for (int i = 0; i < w; i++) a += (double)sig[p + i] * sig[p + i]; env[ne++] = sqrt(a / w); } return ne; }
+static double db(double v) { return 20.0 * log10(v + 1e-30); }
+/* first time (s) after the peak at which the envelope is `down` dB under it; -1 = never */
+static double t_down(int ne, int w, double sr, double down)
+{
+  int ip = 0; for (int i = 1; i < ne; i++) if (env[i] > env[ip]) ip = i;
+  for (int i = ip; i < ne; i++) if (db(env[i] / env[ip]) < -down) return (i + 0.5) * w / sr;
+  return -1;
+}
+
+/* ---------- spectrum ---------- */
+#define FN 1024
+static void fft(double *re, double *im, int n)
+{
+  for (int i = 1, j = 0; i < n; i++) { int b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { double t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+  for (int len = 2; len <= n; len <<= 1) {
+    double a = -2 * M_PI / len;
+    for (int i = 0; i < n; i += len) for (int k = 0; k < len / 2; k++) {
+      double wr = cos(a * k), wi = sin(a * k), xr = re[i + k + len / 2] * wr - im[i + k + len / 2] * wi, xi = re[i + k + len / 2] * wi + im[i + k + len / 2] * wr;
+      re[i + k + len / 2] = re[i + k] - xr; im[i + k + len / 2] = im[i + k] - xi; re[i + k] += xr; im[i + k] += xi;
+    }
+  }
+}
+static double mag[FN / 2];
+static void spectrum(int at, int add)    /* |X| of FN samples from `at` (Hann); add = accumulate power into mag */
+{
+  static double re[FN], im[FN];
+  for (int i = 0; i < FN; i++) { re[i] = sig[at + i] * (0.5 - 0.5 * cos(2 * M_PI * i / FN)); im[i] = 0; }
+  fft(re, im, FN);
+  for (int i = 0; i < FN / 2; i++) { double p = re[i] * re[i] + im[i] * im[i]; mag[i] = add ? mag[i] + p : p; }
+}
+static double centroid(int at, double sr)   /* Hz, amplitude-weighted */
+{
+  spectrum(at, 0);
+  double a = 0, b = 0; for (int i = 1; i < FN / 2; i++) { double m = sqrt(mag[i]); a += m * i; b += m; }
+  return b > 0 ? a / b * sr / FN : 0;
+}
+
+/* ---------- the tests ---------- */
+static double t60_of(double sr, int mode, float decay, double f0)
+{
+  fresh(sr); g_mode = mode; g_decay = decay; g_reso = 0; g_cv = 0; g_strike = 1;
+  int n = (int)(sr * 8), w = (int)(sr / f0 + 0.5);
+  render(sr, n, f0, 1.0f, ctl_strike, 32);
+  return t_down(envelope(n, w), w, sr, 60);
+}
+
+static void test_closed(void)
+{
+  printf("closed is silent\n");
+  static const char *nm[3] = { "LOWPASS", "COMBO", "GATE" };
+  for (int mode = 0; mode < 3; mode++) {
+    double sr = 48000; fresh(sr); g_mode = mode; g_decay = 0.5f; g_reso = 0.3f; g_cv = 0; g_strike = 0;
+    render(sr, 48000, 110, 1.0f, ctl_strike, 32);
+    int ne = envelope(48000, 4800); double never = db(env[ne - 1] / 0.577);
+    g_strike = 1; fresh(sr); render(sr, 48000 * 4, 110, 1.0f, ctl_strike, 32);
+    ne = envelope(48000 * 4, 4800); double after = db(env[ne - 1] / 0.577);
+    CHECK(never <= -70 && after <= -70, "%-7s never opened %.0f dB, 4 s after a strike (decay 0.5) %.0f dB  (<= -70)", nm[mode], never, after);
+  }
+  /* the slowest setting, a held note: closed 12 s after the release */
+  double sr = 48000; fresh(sr); g_mode = 1; g_decay = 1.0f; g_reso = 0; g_hold_s = 0.5f;
+  render(sr, 48000 * 12, 110, 1.0f, ctl_hold, 32);
+  int ne = envelope(48000 * 12, 4800);
+  CHECK(db(env[ne - 1] / 0.577) <= -70, "COMBO   decay 1.0, 11.5 s after a held note: %.0f dB  (<= -70)", db(env[ne - 1] / 0.577));
+}
+
+static void test_attack(void)
+{
+  printf("the strike is fast\n");
+  for (int src = 0; src < 2; src++) for (int k = 0; k < 2; k++) {
+    double sr = 48000; fresh(sr); g_mode = 1; g_decay = 0.7f; g_reso = 0; g_cv = 0; g_strike = 1; g_hold_s = 1;
+    int n = 48000, w = 12;                                        /* 0.25 ms windows, smoothed over 1 ms below */
+    render(sr, n, src ? 0 : 2000, 1.0f, k ? ctl_hold : ctl_strike, 32);
+    int ne = envelope(n, w);
+    for (int i = 0; i + 3 < ne; i++) env[i] = sqrt((env[i] * env[i] + env[i + 1] * env[i + 1] + env[i + 2] * env[i + 2] + env[i + 3] * env[i + 3]) / 4);
+    ne -= 3;
+    int ip = 0; for (int i = 1; i < ne; i++) if (env[i] > env[ip]) ip = i;
+    double ref = env[ip];
+    if (k) { ref = 0; for (int i = 80; i < 400; i++) ref += env[i] * env[i] / 320; ref = sqrt(ref); }   /* held: the level it settles at (20..100 ms) */
+    double t90 = -1; for (int i = 0; i < ne; i++) if (env[i] >= 0.9 * ref) { t90 = (i + 2) * w / sr * 1000; break; }
+    CHECK(t90 >= 0 && t90 <= 5.0, "%s, %s: 90 %% of the peak after %.2f ms  (<= 5)", src ? "noise" : "2 kHz saw", k ? "cv step" : "strike", t90);
+  }
+}
+
+static void test_t60(void)
+{
+  printf("ring time against DECAY (COMBO, 220 Hz saw, strike 1.0, 48 kHz)\n");
+  double prev = 0, t[5]; int mono = 1;
+  for (int i = 0; i < 5; i++) { t[i] = t60_of(48000, 1, i * 0.25f, 220); if (t[i] <= prev) mono = 0; prev = t[i]; printf("        decay %.2f  T60 %7.1f ms\n", i * 0.25, t[i] * 1000); }
+  CHECK(mono, "T60 rises with decay");
+  CHECK(t[0] >= 0.025 && t[0] <= 0.060, "decay 0.0: %.0f ms  (tight, 25..60)", t[0] * 1000);
+  CHECK(t[2] >= 0.250 && t[2] <= 0.400, "decay 0.5: %.0f ms  (classic, 250..400)", t[2] * 1000);
+  CHECK(t[4] >= 1.5 && t[4] <= 2.5, "decay 1.0: %.2f s  (slow, 1.5..2.5)", t[4]);
+  for (int mode = 0; mode < 3; mode += 2) {
+    double a = t60_of(48000, mode, 0, 220), b = t60_of(48000, mode, 0.5f, 220), c = t60_of(48000, mode, 1, 220);
+    CHECK(a < b && b < c && a > 0, "%s: T60 %.0f / %.0f / %.0f ms at decay 0 / 0.5 / 1", mode ? "GATE   " : "LOWPASS", a * 1000, b * 1000, c * 1000);
+  }
+  printf("        by pitch (COMBO, decay 0.5): 55 Hz %.0f ms, 110 Hz %.0f ms, 440 Hz %.0f ms, 1760 Hz %.0f ms\n",
+         t60_of(48000, 1, .5f, 55) * 1000, t60_of(48000, 1, .5f, 110) * 1000, t60_of(48000, 1, .5f, 440) * 1000, t60_of(48000, 1, .5f, 1760) * 1000);
+}
+
+static void test_bongo(void)
+{
+  printf("the bongo: brightness falls before loudness, and the tail slows down (COMBO, decay 0.8)\n");
+  double sr = 48000, f0 = 220; fresh(sr); g_mode = 1; g_decay = 0.8f; g_reso = 0; g_cv = 0; g_strike = 1;
+  int n = 48000 * 6, w = (int)(sr / f0 + 0.5);
+  render(sr, n, f0, 1.0f, ctl_strike, 32);
+  int ne = envelope(n, w);
+  double t6 = t_down(ne, w, sr, 6), t10 = t_down(ne, w, sr, 10), t20 = t_down(ne, w, sr, 20), t40 = t_down(ne, w, sr, 40), t50 = t_down(ne, w, sr, 50);
+  /* the centroid every 20 ms from 10 ms to the -40 dB point */
+  double c0 = centroid((int)(0.010 * sr), sr), prev = c0, thalf = -1; int falls = 1, frames = 0;
+  for (double t = 0.030; t < t40; t += 0.020, frames++) {
+    double c = centroid((int)(t * sr), sr);
+    if (c > prev * 1.02) falls = 0;
+    if (thalf < 0 && c < 0.5 * c0) thalf = t;
+    prev = c;
+  }
+  CHECK(falls && prev < 0.25 * c0, "the centroid falls all through the tail: %.0f Hz at 10 ms -> %.0f Hz at -40 dB (%d frames)", c0, prev, frames);
+  CHECK(thalf > 0 && thalf < t6, "the centroid has halved after %.0f ms, the level (-6 dB) only after %.0f ms", thalf * 1000, t6 * 1000);
+  double tau_a = (t20 - t10) / log(pow(10, 0.5)), tau_b = (t50 - t40) / log(pow(10, 0.5));
+  CHECK(tau_b > 1.25 * tau_a, "not one exponential: time constant %.0f ms from -10 to -20 dB, %.0f ms from -40 to -50 dB", tau_a * 1000, tau_b * 1000);
+}
+
+static void test_memory(void)
+{
+  printf("memory: lit longer, lets go slower\n");
+  double sr = 48000; int w = 218, n = 48000 * 6; double t[3];
+  for (int k = 0; k < 3; k++) {
+    fresh(sr); g_mode = 1; g_decay = 0.5f; g_reso = 0; g_cv = 0; g_strike = 1; g_hold_s = k == 1 ? 0.02f : 0.5f;
+    render(sr, n, 220, 1.0f, k ? ctl_hold : ctl_strike, 32);
+    int ne = envelope(n, w), i0 = k ? (int)(g_hold_s * sr / w) : 0; double ref = k ? env[i0 - 1] : 0;
+    if (!k) { for (int i = 0; i < ne; i++) if (env[i] > ref) { ref = env[i]; i0 = i; } }
+    t[k] = -1; for (int i = i0; i < ne; i++) if (db(env[i] / ref) < -40) { t[k] = (i - i0) * w / sr; break; }
+  }
+  CHECK(t[2] > 1.3 * t[0] && t[2] > 1.3 * t[1] && t[0] > 0, "time to -40 dB: bare strike %.0f ms, 20 ms gate %.0f ms, 500 ms gate %.0f ms", t[0] * 1000, t[1] * 1000, t[2] * 1000);
+}
+
+static void test_modes(void)
+{
+  printf("the three modes (220 Hz saw, decay 1.0)\n");
+  double sr = 48000, c[3][2], lv[3][2];
+  for (int mode = 0; mode < 3; mode++) {
+    fresh(sr); g_mode = mode; g_decay = 1.0f; g_reso = 0; g_cv = 0; g_strike = 1;
+    render(sr, 48000 * 2, 220, 1.0f, ctl_strike, 32);
+    int a = (int)(0.02 * sr), b = (int)(0.60 * sr);
+    c[mode][0] = centroid(a, sr); c[mode][1] = centroid(b, sr);
+    for (int k = 0; k < 2; k++) { double s = 0; int at = k ? b : a; for (int i = 0; i < FN; i++) s += (double)sig[at + i] * sig[at + i]; lv[mode][k] = db(sqrt(s / FN)); }
+    printf("        mode %d: centroid %5.0f -> %5.0f Hz, level %.1f -> %.1f dB (20 ms -> 600 ms)\n", mode, c[mode][0], c[mode][1], lv[mode][0], lv[mode][1]);
+  }
+  double r_lp = c[0][0] / c[0][1], r_gate = c[2][0] / c[2][1];
+  CHECK(r_gate < 1.75 && r_lp > 4 * r_gate, "GATE keeps its brightness (x%.2f), LOWPASS does not (x%.1f)", r_gate, r_lp);
+  CHECK(lv[2][0] - lv[2][1] > 15, "GATE is a VCA: the level falls %.0f dB in that time", lv[2][0] - lv[2][1]);
+  CHECK(lv[0][0] - lv[0][1] < lv[1][0] - lv[1][1], "LOWPASS loses less level (%.1f dB) than COMBO (%.1f dB)", lv[0][0] - lv[0][1], lv[1][0] - lv[1][1]);
+  /* fully open: flat to the top */
+  fresh(sr); g_mode = 0; g_cv = 1.0f; g_strike = 0; g_reso = 0;
+  render(sr, 48000, 0, 0.5f, ctl_strike, 32);
+  for (int i = 0; i < FN / 2; i++) mag[i] = 0;
+  for (int at = 24000; at + FN <= 48000; at += FN / 2) spectrum(at, 1);
+  double lo = 0, hi = 0; for (int i = 4; i < 24; i++) lo += mag[i]; for (int i = 300; i < 320; i++) hi += mag[i];   /* ~0.6 kHz, ~14.5 kHz */
+  CHECK(10 * log10(hi / lo) > -3.0, "LOWPASS open (cv 1): 14.5 kHz is %.1f dB re. 0.6 kHz  (> -3: cutoff > 20 kHz)", 10 * log10(hi / lo));
+  /* a mode switch while it sounds does not click */
+  fresh(sr); double worst = 0; float last = 0; sph = 0;
+  for (int p = 0; p < 48000; p += 32) {
+    rp_lpg_in in = { (p / 4800) % 3, 0.35f, 0, 0.5f, 0.2f };
+    for (int i = 0; i < 32; i++) sig[p + i] = (float)sin(2 * M_PI * 110.0 * (p + i) / sr);
+    rp_lpg_render(0, &in, sig + p, 32);
+    for (int i = 0; i < 32; i++) { if (p > 480 && fabs(sig[p + i] - last) > worst) worst = fabs(sig[p + i] - last); last = sig[p + i]; }
+  }
+  CHECK(worst < 0.03, "switching the mode under a 110 Hz sine: largest sample step %.4f  (a sine at full level steps 0.0144)", worst);
+}
+
+static void test_reso(void)
+{
+  printf("resonance\n");
+  double sr = 48000, pk[3], lo[3]; int pb[3];
+  for (int k = 0; k < 3; k++) {
+    fresh(sr); g_mode = 0; g_decay = 0.5f; g_reso = k * 0.5f; g_cv = 0.4f; g_strike = 0;   /* cutoff = 4104 Hz */
+    render(sr, 48000 * 2, 0, 0.1f, ctl_strike, 32);
+    for (int i = 0; i < FN / 2; i++) mag[i] = 0;
+    for (int at = 24000; at + FN <= 96000; at += FN / 2) spectrum(at, 1);
+    pb[k] = 1; for (int i = 2; i < FN / 2; i++) if (mag[i] > mag[pb[k]]) pb[k] = i;
+    lo[k] = 0; for (int i = 4; i < 14; i++) lo[k] += mag[i] / 10;
+    pk[k] = 0; for (int i = 86; i <= 90; i++) pk[k] += mag[i] / 5;                        /* around 4100 Hz */
+  }
+  double p0 = 10 * log10(pk[0] / lo[0]), p1 = 10 * log10(pk[1] / lo[1]), p2 = 10 * log10(pk[2] / lo[2]);
+  CHECK(p0 < 0 && p1 > p0 + 6 && p2 > p1 + 6, "the peak at the cutoff re. the passband: reso 0 %.1f dB, 0.5 %+.1f dB, 1.0 %+.1f dB", p0, p1, p2);
+  CHECK(fabs(pb[2] * sr / FN - 4104) < 4104 * 0.1, "reso 1.0: the loudest bin is at %.0f Hz (cutoff 4104 Hz)", pb[2] * sr / FN);
+  static const double srs[3] = { 44100, 48000, 96000 };
+  for (int s = 0; s < 3; s++) for (int mode = 0; mode < 3; mode++) {
+    fresh(srs[s]); double worst = 0; int bad = 0, n = (int)(srs[s] * 10);
+    for (int p = 0; p < n; p += 32) {
+      float buf[32]; double t = p / srs[s];
+      rp_lpg_in in = { mode, (float)(0.5 + 0.5 * sin(t * 1.7)) * 1.2f, (p % 9600) == 0 ? 1.5f : 0, 0.5f, 1.0f };
+      for (int i = 0; i < 32; i++) buf[i] = frand();
+      rp_lpg_render(0, &in, buf, 32);
+      for (int i = 0; i < 32; i++) { if (!isfinite(buf[i])) bad = 1; else if (fabs(buf[i]) > worst) worst = fabs(buf[i]); }
+    }
+    CHECK(!bad && worst <= 2.0, "reso 1.0, full-scale white noise, 10 s, %.0f Hz, mode %d: peak %.2f  (bounded, <= 2)", srs[s], mode, worst);
+  }
+  /* reso 1 does not sing on its own: a strike with no input stays silent, and a ring after a click dies */
+  fresh(sr); g_mode = 0; g_decay = 1; g_reso = 1; g_cv = 0.3f; g_strike = 0; double e = 0;
+  for (int p = 0; p < 96000; p += 32) { float buf[32] = { 0 }; rp_lpg_in in; ctl_strike(1, sr, &in); if (p == 960) buf[0] = 1; rp_lpg_render(0, &in, buf, 32); if (p >= 96000 - 4800) for (int i = 0; i < 32; i++) e += (double)buf[i] * buf[i]; }
+  CHECK(db(sqrt(e / 4800)) < -90, "reso 1.0: 2 s after a click the ring is at %.0f dB  (no self-oscillation)", db(sqrt(e / 4800)));
+}
+
+static void test_rates(void)
+{
+  printf("the same timing at every sample rate\n");
+  double a = t60_of(44100, 1, 0.5f, 220), b = t60_of(48000, 1, 0.5f, 220), c = t60_of(96000, 1, 0.5f, 220);
+  CHECK(fabs(a / c - 1) < 0.1 && fabs(b / c - 1) < 0.1, "T60 at decay 0.5: 44.1k %.1f ms, 48k %.1f ms, 96k %.1f ms  (within 10 %%)", a * 1000, b * 1000, c * 1000);
+  a = t60_of(44100, 1, 0.0f, 220); c = t60_of(96000, 1, 0.0f, 220);
+  CHECK(fabs(a - c) < 0.006, "T60 at decay 0.0: 44.1k %.1f ms, 96k %.1f ms  (within one 4.5 ms window)", a * 1000, c * 1000);
+  a = t60_of(44100, 0, 1.0f, 220); c = t60_of(96000, 0, 1.0f, 220);
+  CHECK(fabs(a / c - 1) < 0.1, "LOWPASS T60 at decay 1.0: 44.1k %.0f ms, 96k %.0f ms", a * 1000, c * 1000);
+}
+
+static float keep[3][22400];
+static void ctl_steps(int n, double sr, rp_lpg_in *in)    /* everything changes only on multiples of 224 = lcm(7, 32) */
+{ int k = n / 2240; in->mode = 1; in->decay = 0.4f; in->reso = 0.6f; in->cv = (k & 1) ? 0.35f : 0.05f; in->strike = (n % 4480) == 0 ? 0.8f : 0; (void)sr; }
+static void test_chunks(void)
+{
+  printf("the chunk size does not matter\n");
+  static const int cs[3] = { 1, 7, 32 }; double sr = 48000, peak = 0, d = 0;
+  for (int k = 0; k < 3; k++) {       /* a strike alone, nothing ramps: the same to rounding */
+    fresh(sr); g_mode = 1; g_decay = 0.5f; g_reso = 0; g_cv = 0; g_strike = 1;
+    render(sr, 22400, 220, 1.0f, ctl_strike, cs[k]);
+    for (int i = 0; i < 22400; i++) keep[k][i] = sig[i];
+  }
+  for (int i = 0; i < 22400; i++) { if (fabs(keep[2][i]) > peak) peak = fabs(keep[2][i]); for (int k = 0; k < 2; k++) if (fabs(keep[k][i] - keep[2][i]) > d) d = fabs(keep[k][i] - keep[2][i]); }
+  CHECK(d < 1e-4 * peak, "strike only: largest difference between chunks of 1, 7 and 32 = %.2g of the peak", d / peak);
+  double e[3] = { 0, 0, 0 }, de = 0;
+  for (int k = 0; k < 3; k++) {       /* cv steps + resonance: the smoothing of cv and damping runs per sample, not per chunk */
+    fresh(sr);
+    render(sr, 22400, 220, 1.0f, ctl_steps, cs[k]);
+    for (int i = 0; i < 22400; i++) { keep[k][i] = sig[i]; e[k] += (double)sig[i] * sig[i]; }
+  }
+  for (int k = 0; k < 2; k++) { double s = 0; for (int i = 0; i < 22400; i++) s += (double)(keep[k][i] - keep[2][i]) * (keep[k][i] - keep[2][i]); if (s / e[2] > de) de = s / e[2]; }
+  CHECK(10 * log10(de + 1e-30) < -80, "cv steps + strikes + reso: the difference is %.0f dB under the signal", 10 * log10(de + 1e-30));
+}
+
+static void test_torture(void)
+{
+  printf("torture\n");
+  static const double srs[3] = { 44100, 48000, 96000 }; int bad = 0; double worst = 0; long total = 0;
+  for (int s = 0; s < 3; s++) {
+    fresh(srs[s]);
+    for (int it = 0; it < 60000; it++) {
+      int t = (int)(rs % RP_TRACKS), c = 1 + (int)((rs >> 8) % 32); float buf[32];
+      rp_lpg_in in = { (int)((rs >> 16) % 5) - 1, frand() * 2.5f, (rs & 0x70) == 0 ? frand() * 3 : 0, frand() * 1.5f, frand() * 1.5f };
+      if ((it % 5000) == 4999) { in.cv = NAN; in.decay = NAN; in.reso = INFINITY; in.strike = INFINITY; }
+      if ((it % 7000) == 6999) rp_lpg_reset(t);
+      int kind = (it / 1500) % 4;
+      for (int i = 0; i < c; i++) buf[i] = kind == 0 ? frand() : kind == 1 ? (i & 1 ? 1.0f : -1.0f) : kind == 2 ? 0.0f : frand() * 1e-30f;
+      (void)frand();
+      rp_lpg_render(t, &in, buf, c);
+      for (int i = 0; i < c; i++) { if (!isfinite(buf[i])) bad++; else if (fabs(buf[i]) > worst) worst = fabs(buf[i]); }
+      float g = rp_lpg_glow(t); if (!(g >= 0 && g <= 1)) bad++;
+      total += c;
+    }
+  }
+  CHECK(bad == 0 && worst <= 2.0, "%ld samples of random parameters (out of range, NaN, inf), sizes 1..32, 8 tracks: %d bad, peak %.2f", total, bad, worst);
+  /* silence in, tails out: no denormals left behind (they would show as a slow benchmark, here we look at the values) */
+  fresh(48000); g_mode = 1; g_decay = 0; g_reso = 0.9f; g_cv = 0; g_strike = 1; int den = 0;
+  for (int p = 0; p < 480000; p += 32) { float buf[32] = { 0 }; rp_lpg_in in; ctl_strike(p, 48000, &in); rp_lpg_render(0, &in, buf, 32); for (int i = 0; i < 32; i++) if (buf[i] != 0 && fabs(buf[i]) < 1.2e-38) den++; }
+  CHECK(den == 0 && rp_lpg_glow(0) == 0, "10 s of silence after a strike: %d denormal outputs, glow %.3g", den, rp_lpg_glow(0));
+  CHECK(rp_lpg_glow(-1) == 0 && rp_lpg_glow(99) == 0, "a track out of range is ignored");
+  { float b[4] = { 0 }; rp_lpg_in in = { 1, 1, 1, 0.5f, 0 }; rp_lpg_render(-1, &in, b, 4); rp_lpg_render(8, &in, b, 4); rp_lpg_render(0, &in, b, 0); rp_lpg_reset(-3); }
+  /* glow follows the lamp */
+  fresh(48000); float b[32] = { 0 }; rp_lpg_in in = { 1, 0, 1.0f, 0.5f, 0 }; float gmax = 0;
+  for (int p = 0; p < 480; p += 32) { rp_lpg_render(3, &in, b, 32); in.strike = 0; if (rp_lpg_glow(3) > gmax) gmax = rp_lpg_glow(3); }
+  for (int p = 0; p < 48000; p += 32) rp_lpg_render(3, &in, b, 32);
+  CHECK(gmax > 0.8f && rp_lpg_glow(3) < 0.02f && rp_lpg_glow(2) == 0, "glow: %.2f just after a strike, %.3f a second later, other tracks dark", gmax, rp_lpg_glow(3));
+}
+
+static void bench(void)
+{
+  printf("benchmark (this build has ASan + UBSan on: see notes/lpg.md for the plain -O2 number)\n");
+  fresh(48000); int n = 48000 * 20; double acc = 0; sph = 0;
+  for (int i = 0; i < 32 * 1024; i++) sig[i] = saw(110, 48000);
+  struct timespec a, b; clock_gettime(CLOCK_MONOTONIC, &a);
+  for (int p = 0; p < n; p += 32) {
+    float buf[32]; rp_lpg_in in = { 1, 0.1f, (p % 12000) == 0 ? 1.0f : 0, 0.6f, 0.4f };
+    for (int i = 0; i < 32; i++) buf[i] = sig[(p + i) & 32767];
+    rp_lpg_render((p >> 5) & 7, &in, buf, 32);
+    acc += buf[31];
+  }
+  clock_gettime(CLOCK_MONOTONIC, &b);
+  double ns = ((b.tv_sec - a.tv_sec) * 1e9 + (b.tv_nsec - a.tv_nsec)) / n;
+  printf("        %.1f ns per sample per voice = %.2f %% of one core for 8 voices at 48 kHz  (checksum %.3f)\n", ns, ns * 8 * 48000 / 1e9 * 100, acc);
+}
+
+int main(int argc, char **argv)
+{
+  if (argc > 1) { bench(); return 0; }
+  test_closed(); test_attack(); test_t60(); test_bongo(); test_memory(); test_modes(); test_reso(); test_rates(); test_chunks(); test_torture();
+  bench();
+  if (fails) { printf("FAIL %d check(s)\n", fails); return 1; }
+  printf("PASS\n"); return 0;
+}

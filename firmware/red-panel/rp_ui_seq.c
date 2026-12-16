@@ -1,0 +1,905 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * THE RED PANEL – rp_ui_seq.c: the SEQ page (K6). Tabs GRID · STEP · PATTERN · SONG.
+ *
+ * What it models: the way an Elektron-style step sequencer is worked (inspiration only: Digitakt) – sixteen trig keys
+ * showing one of four pages of a 64-step track, HOLD a trig key and turn a knob to "parameter lock" that step, trig
+ * conditions, micro timing, pattern banks with cueing, mutes, and a song made of rows (pattern × repeats, mutes).
+ *
+ * How:
+ *  - One edit target for GRID and STEP: the step HELD on a pad, else the step ENTER has latched, else the cursor (A).
+ *    UI.held_step is published to the core, so every page's four values write LOCKS while a step is held / latched.
+ *  - A pad toggles on RELEASE, and only if nothing was edited meanwhile: holding a trig to lock it must not delete it.
+ *  - Everything the pads do is also on A / B / DATA push / ENTER / soft keys (the VIBE Box has no pads) and on touch.
+ *  - Accessibility: a note trig, a trigless lock trig, a locked trig and a conditional trig differ in SHAPE (block,
+ *    hollow frame, corner flag, centre hole), never in colour alone. The playhead moves; the only blink is the cued
+ *    pattern, a gentle two-level pulse well under 2 Hz. Geometry is shared between draw and touch (the GX / GY macros).
+ *  - This page only writes RP (control flow) and always calls rp_edit_touch() afterwards; ST is read only.
+ */
+#include "rp_ui.h"
+
+enum { T_GRID, T_STEP, T_PAT, T_SONG };
+static const char *const TABS[] = { "GRID", "STEP", "PATTERN", "SONG" };
+
+/* two services of the core (rp_ui.c) and one of the sequencer (rp_seq.c) that are not in the headers yet –
+   see notes/ui-seq-contract.md */
+int  rpui_blink(void);             /* 1 / 0 at 1.25 Hz, from audio time (not the frame rate) */
+void rpui_fill(int on);            /* FILL held; the core lets it go when the page changes or HOME opens */
+const char *rp_retrig_name(int r); /* "OFF", "1/8" … for rp_step.retrig */
+
+/* ---- page state ---------------------------------------------------------------------------------------------- */
+static int      cur;               /* the cursor step 0..63 (A) */
+static int      latched;           /* ENTER holds the cursor step for lock editing */
+static uint16_t pad_held;          /* trig pads physically down */
+static uint16_t pad_edited;        /* … whose step was edited while down (so the release does not toggle it) */
+static uint8_t  pad_step[16];      /* the step each pad was pressed for (the page may change under a held pad) */
+static int      follow;            /* the pad page follows the playhead */
+static int      step_row;          /* STEP: 0 = NOTE VEL LEN MICRO, 1 = COND RETRIG SLIDE ACCENT */
+static int      bank;              /* PATTERN: the bank the pads show */
+static int      now_mode;          /* PATTERN: 1 = change at once, 0 = cue for the pattern's end */
+static int      mute_mode;         /* PATTERN: the pads are mutes */
+static int      song_cur, song_top;
+static float    acc[8];            /* encoder detent accumulators: 0-3 = encoders 1-4, 4 = A, 5 = B, 6 = DATA */
+
+/* the four sound parameters GRID offers for locking straight from the grid (all others: any other page, step latched) */
+static const uint8_t GRID_PARAM[4] = { RP_FOLD, RP_SCAN_CENTER, RP_FM, RP_LPG_DECAY };
+
+/* ---- small helpers ------------------------------------------------------------------------------------------- */
+static char *cat(char *d, const char *s) { while (*s) *d++ = *s++; *d = 0; return d; }
+static char *cati(char *d, int v) { char b[16]; vg_itoa(v, b); return cat(d, b); }
+static char *cat2(char *d, int v) { if (v < 10) d = cat(d, "0"); return cati(d, v); }
+static int clampi(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
+static int detents(int i, float v) { acc[i] += v; int n = (int)acc[i]; acc[i] -= (float)n; return n; }
+
+static void note_name(int n, char *b)
+{
+  static const char *const N[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+  cati(cat(b, N[n % 12]), n / 12 - 1);   /* 60 = C4 */
+}
+static void pat_name(int p, char *b) { b[0] = (char)('A' + p / 16); b[1] = 0; cat2(b + 1, p % 16 + 1); }
+static void len_text(int len, char *b)
+{
+  static const char *const Q[4] = { "", ".25", ".5", ".75" };
+  if (len >= 255) { cat(b, "INF"); return; }
+  cat(cati(b, len / 4), Q[len & 3]);
+}
+static const char *const SCALE_NAME[7] = { "1/8x", "1/4x", "1/2x", "3/4x", "1x", "3/2x", "2x" };
+
+static int track_len(int t)
+{
+  const rp_pattern *p = rp_pat();
+  return clampi(p->per_track ? p->seq[t].length : p->length, 1, RP_STEPS);
+}
+static rp_step *step_at(int s) { return &rp_pat()->seq[UI.track].step[s]; }
+static int edit_step(void) { return UI.held_step >= 0 ? UI.held_step : cur; }
+
+/* something was edited on the held step: its pad's release must not toggle the trig away */
+static void mark_edited(void)
+{
+  for (int i = 0; i < 16; i++) if (((pad_held >> i) & 1) && pad_step[i] == UI.held_step) pad_edited |= (uint16_t)(1u << i);
+}
+
+/* on -> off takes the step's locks with it, a lock trig goes the same way (rp_edit.c) */
+static void toggle_step(int s) { rp_edit_step_toggle(UI.track, s); rp_edit_touch(); }
+
+/* place a note trig if the step is off (dialling a note in = putting it there) */
+static void ensure_trig(int s)
+{
+  rp_step *st = step_at(s);
+  if (st->flags & RP_ST_TRIG) return;
+  if (!(st->flags & RP_ST_LOCK)) { rp_edit_step_toggle(UI.track, s); return; }
+  /* a lock trig becomes a note trig and keeps its locks: the note goes in before the trig is switched on */
+  if (!st->vel) {
+    int n = ST.note[UI.track];
+    st->note = (uint8_t)(n > 0 && n < 128 ? n : 60); st->vel = 100; st->len = 4;
+  }
+  st->flags = (uint8_t)((st->flags | RP_ST_TRIG) & ~RP_ST_LOCK);
+}
+static void set_note(int s, int note)
+{
+  ensure_trig(s);
+  rp_step *st = step_at(s);
+  st->note = (uint8_t)clampi(note, 0, 127);
+  if (!st->vel) st->vel = 100;
+  if (!st->len) st->len = 4;
+  rp_edit_touch(); mark_edited();
+}
+/* turning NOTE on a step without a note puts one there first (the track's last note); the next detent moves it */
+static void turn_note(int s, int d)
+{
+  if (!d) return;
+  if (!(step_at(s)->flags & RP_ST_TRIG)) { ensure_trig(s); rp_edit_touch(); mark_edited(); return; }
+  set_note(s, step_at(s)->note + d * (UI.shift ? 12 : 1));
+}
+static void preview(int s)
+{
+  const rp_step *st = step_at(s);
+  rp_send(RP_CMD_PREVIEW, UI.track, st->note, s, (float)(st->vel ? st->vel : 100) / 127.0f);
+}
+
+static void move_cursor(int d)
+{
+  if (!d) return;
+  cur = clampi(cur + d, 0, track_len(UI.track) - 1);
+  if (latched) UI.held_step = cur;
+  if (cur / 16 != UI.seq_page) { UI.seq_page = cur / 16; follow = 0; }
+}
+static void release_hold(void) { latched = 0; pad_held = 0; pad_edited = 0; UI.held_step = -1; }
+
+static void seq_enter(void)
+{
+  /* a pad still held when the page was left can not be seen coming up: it stays as a latch (that is how a step is
+     taken to the other pages for locking), ENTER / RELEASE ends it */
+  if (pad_held) { pad_held = 0; pad_edited = 0; latched = UI.held_step >= 0; if (latched) cur = UI.held_step; }
+  bank = clampi(ST.pattern / 16, 0, RP_BANKS - 1);
+}
+
+/* ================================================================================================================
+ * drawing
+ * ==============================================================================================================*/
+
+/* one step as a glyph. The states differ in shape:
+   off = recessed cell · note trig = solid block · lock trig = hollow frame · + locks = corner flag ·
+   conditional = centre hole · accent = full height with a cap · slide = a tail to the next step */
+static void draw_step(int x, int y, int w, int h, int t, int s, int in_len)
+{
+  const rp_track_seq *q = &rp_pat()->seq[t];
+  const rp_step *st = &q->step[s];
+  uint32_t col = in_len ? RPC_TRACK[t] : vg_mix(RPC_TRACK[t], RPC_BG, 0.65f);
+  int big = h >= 16;
+  vg_round(x, y, w, h, big ? 2 : 1, in_len ? ((s & 3) == 0 ? 0x4A1D19 : RPC_CELL) : 0x200B0A);
+  if (st->flags & RP_ST_TRIG) {
+    int top = (big && !(st->flags & RP_ST_ACCENT)) ? 5 : 1;
+    vg_round(x + 1, y + top, w - 2, h - top - 1, big ? 2 : 1, col);
+    if (!big) return;
+    if (st->flags & RP_ST_ACCENT) vg_rect(x + 1, y + 1, w - 2, 3, RPC_CREAM);
+    if (st->cond != RP_C_NONE) { vg_circle((float)x + (float)w * 0.5f, (float)(y + h - 7), 3.5f, RPC_BLACK); }
+    if (st->flags & RP_ST_SLIDE) vg_rect(x + w / 2, y + h - 3, w / 2 + 2, 2, RPC_CREAM);
+    if (rp_edit_step_has_locks(t, s)) {
+      float fx = (float)(x + w), fy = (float)(y + top);
+      vg_tri(fx - 9, fy - 1, fx + 1, fy - 1, fx + 1, fy + 9, RPC_BLACK);
+      vg_tri(fx - 6, fy, fx, fy, fx, fy + 6, RPC_LOCK);
+    }
+  } else if (st->flags & RP_ST_LOCK) {
+    if (big) vg_frame(x + 2, y + 6, w - 4, h - 9, 2, in_len ? RPC_LOCK : vg_mix(RPC_LOCK, RPC_BG, 0.65f));
+    else vg_frame(x, y + 2, w, h - 4, 1, RPC_LOCK);
+  }
+}
+
+/* the big grid: 4 rows of 16; shared with touch */
+#define GX(i)  (30 + (i) * 18 + ((i) / 4) * 3)
+#define GY(r)  (77 + (r) * 26)
+#define GW     16
+#define GH     21
+/* the overview of all eight tracks */
+#define OX(i)  (358 + (i) * 7 + ((i) / 4))
+#define OY(t)  (77 + (t) * 13)
+
+static void step_summary(int s, char *b)
+{
+  const rp_step *st = step_at(s);
+  char *d = cat2(cat(b, "STEP "), s + 1);
+  if (st->flags & RP_ST_TRIG) {
+    char n[8]; note_name(st->note, n);
+    d = cati(cat(cat(cat(d, "  "), n), "  V"), st->vel);
+    if (st->cond != RP_C_NONE) d = cat(cat(d, "  "), rp_cond_name(st->cond));
+  } else if (st->flags & RP_ST_LOCK) d = cat(d, "  LOCK TRIG");
+  else d = cat(d, "  OFF");
+  if (rp_edit_step_has_locks(UI.track, s)) d = cat(d, "  +LOCKS");
+}
+
+static void draw_status_line(void)
+{
+  char b[64]; int x = 10, s = edit_step();
+  if (UI.held_step >= 0) {
+    vg_round(x, 182, 40, 16, 3, RPC_LOCK);
+    vg_text("HOLD", x + 20, 183, VG_BOLD, RPC_BLACK, VG_CENTER);
+    x += 46;
+  }
+  step_summary(s, b);
+  vg_text(b, x, 183, VG_SMALL, RPC_CREAM, VG_LEFT);
+  const rp_pattern *p = rp_pat();
+  char *d = cati(cat(b, "LEN "), track_len(UI.track));
+  d = cat(cat(d, "  "), SCALE_NAME[clampi(p->per_track ? p->seq[UI.track].scale : p->scale, 0, 6)]);
+  if (follow) d = cat(d, "  FOLLOW");
+  vg_text(b, 470, 183, VG_SMALL, RPC_DIM, VG_RIGHT);
+}
+
+static void draw_grid(void)
+{
+  int t = UI.track, len = track_len(t), ph = ST.step[t];
+  char b[8];
+  for (int r = 0; r < 4; r++) {
+    int y = GY(r), act = r == UI.seq_page;
+    if (act) {                                    /* the row the pads show: framed, its number reversed */
+      vg_frame(GX(0) - 4, y - 5, GX(15) + GW + 8 - GX(0), GH + 9, 1, RPC_CREAM);
+      vg_round(8, y + 2, 17, 16, 3, RPC_CREAM);
+    }
+    uint32_t ink = act ? RPC_BLACK : (r * 16 < len ? RPC_CREAM : vg_mix(RPC_DIM, RPC_BG, 0.45f));
+    vg_text(vg_itoa(r * 16 + 1, b), 16, y + 3, VG_SMALL, ink, VG_CENTER);
+    for (int i = 0; i < 16; i++) {
+      int s = r * 16 + i, x = GX(i);
+      draw_step(x, y, GW, GH, t, s, s < len);
+      if (s == UI.held_step) vg_frame(x - 2, y - 2, GW + 4, GH + 4, 2, RPC_LOCK);
+      if (s == cur) vg_rect(x, y + GH + 1, GW, 2, RPC_CREAM);                 /* the cursor: a bar under the step */
+      if (s == ph) {                                                          /* the playhead: a pointer above + a thin frame */
+        float cx = (float)x + GW * 0.5f;
+        vg_tri(cx - 4, (float)y - 4, cx + 4, (float)y - 4, cx, (float)y + 1, RPC_CREAM);
+        vg_frame(x - 1, y - 1, GW + 2, GH + 2, 1, RPC_CREAM);
+      }
+    }
+  }
+  /* all eight tracks, the 16 steps the pads show */
+  for (int k = 0; k < RP_TRACKS; k++) {
+    int y = OY(k), muted = rp_track_muted(k), l = track_len(k);
+    if (k == t) vg_round(340, y - 1, 13, 12, 2, RPC_CREAM);
+    vg_text(vg_itoa(k + 1, b), 346, y - 3, VG_SMALL, k == t ? RPC_BLACK : (muted ? RPC_DIM : RPC_TRACK[k]), VG_CENTER);
+    if (muted) vg_rect(340, y + 5, 13, 1, k == t ? RPC_BLACK : RPC_CREAM);                 /* struck through = muted */
+    for (int i = 0; i < 16; i++) {
+      int s = UI.seq_page * 16 + i;
+      draw_step(OX(i), y, 5, 10, k, s, s < l && !muted);
+      if (s == ST.step[k]) vg_rect(OX(i), y + 10, 5, 2, RPC_CREAM);
+    }
+  }
+  draw_status_line();
+}
+
+static void draw_step_tab(void)
+{
+  int t = UI.track, s = edit_step(), len = track_len(t), pg = s / 16;
+  const rp_step *st = step_at(s);
+  char b[48], n[16];
+  /* the step's page as a strip, for context */
+  for (int i = 0; i < 16; i++) {
+    int k = pg * 16 + i, x = 12 + i * 28 + (i / 4) * 4;
+    draw_step(x, 74, 24, 18, t, k, k < len);
+    if (k == s) vg_frame(x - 2, 72, 28, 22, 2, UI.held_step >= 0 ? RPC_LOCK : RPC_CREAM);
+    if (k == ST.step[t]) vg_rect(x, 94, 24, 2, RPC_CREAM);
+  }
+  /* identity */
+  rpw_panel(10, 100, 222, 98, "STEP");
+  cat2(b, s + 1);
+  vg_text(b, 22, 122, VG_BIG, RPC_CREAM, VG_LEFT);
+  const char *type = (st->flags & RP_ST_TRIG) ? "NOTE TRIG" : ((st->flags & RP_ST_LOCK) ? "LOCK TRIG" : "OFF");
+  draw_step(58, 123, 16, 21, t, s, 1);
+  vg_text(type, 82, 120, VG_BOLD, RPC_CREAM, VG_LEFT);
+  if (UI.held_step >= 0) { vg_round(180, 120, 44, 16, 3, RPC_LOCK); vg_text("HOLD", 202, 121, VG_BOLD, RPC_BLACK, VG_CENTER); }
+  note_name(st->note, n);
+  cati(cat(cat(b, n), "  VEL "), st->vel);
+  vg_text((st->flags & RP_ST_TRIG) ? b : "-", 82, 135, VG_SMALL, RPC_CREAM, VG_LEFT);
+  /* both rows of values in words: the one on the encoders is marked */
+  char *d;
+  if (st->flags & RP_ST_TRIG) len_text(st->len, n); else cat(n, "-");
+  d = cat(cat(b, "LEN "), n); d = cat(d, "  MICRO ");
+  if (st->micro > 0) d = cat(d, "+");
+  d = cati(d, st->micro);
+  vg_text("1", 24, 156, VG_BOLD, RPC_CREAM, VG_LEFT);
+  vg_text(b, 38, 156, step_row == 0 ? VG_BOLD : VG_SMALL, RPC_CREAM, VG_LEFT);
+  d = cat(cat(b, "COND "), rp_cond_name(st->cond));
+  d = cat(cat(d, "  RTG "), rp_retrig_name(st->retrig));
+  if (st->flags & RP_ST_SLIDE) d = cat(d, "  SLIDE");
+  if (st->flags & RP_ST_ACCENT) d = cat(d, "  ACC");
+  vg_text("2", 24, 174, VG_BOLD, RPC_CREAM, VG_LEFT);
+  vg_text(b, 38, 174, step_row == 1 ? VG_BOLD : VG_SMALL, RPC_CREAM, VG_LEFT);
+  vg_tri(15, step_row ? 177 : 159, 15, step_row ? 189 : 171, 21, step_row ? 183 : 165, RPC_CREAM);   /* the row on the encoders */
+  /* the step's parameter locks */
+  const rp_track_seq *q = &rp_pat()->seq[t];
+  int nl = 0;
+  rpw_panel(240, 100, 230, 98, "LOCKS");
+  for (int l = 0; l < RP_LOCK_LANES; l++) {
+    int p = q->lock_param[l];
+    if (p >= RP_P_COUNT || !q->lock_val[l][s]) continue;
+    int x = 250 + (nl / 4) * 112, y = 121 + (nl % 4) * 18;
+    rp_param_format(p, (float)(q->lock_val[l][s] - 1) / 254.0f, n);
+    vg_rect(x, y + 4, 3, 9, RPC_LOCK);
+    vg_text(RP_PARAM[p].abbr, x + 7, y, VG_SMALL, RPC_CREAM, VG_LEFT);
+    vg_text(n, x + 104, y, VG_BOLD, RPC_LOCK, VG_RIGHT);
+    nl++;
+  }
+  if (!nl) {
+    vg_text("no parameter locks", 355, 132, VG_SMALL, RPC_CREAM, VG_CENTER);
+    vg_text("hold the step, turn a value", 355, 152, VG_SMALL, RPC_CREAM, VG_CENTER);
+  }
+}
+
+/* PATTERN: the 4 x 4 mirror of the pads; shared with touch */
+#define PX(i)  (10 + ((i) % 4) * 52)
+#define PY(i)  (73 + ((i) / 4) * 32)
+#define PW     48
+#define PH     28
+#define MUTE_X(t) (243 + (t) * 28)
+#define MUTE_Y    187
+
+static float cue_pulse(void) { return rpui_blink() ? 1.0f : 0.45f; }   /* two levels at the core's 1.25 Hz, never dark */
+
+static void draw_pattern_tab(void)
+{
+  const rp_pattern *p = rp_pat();
+  char b[48], n[16];
+  for (int i = 0; i < 16; i++) {
+    int x = PX(i), y = PY(i);
+    if (!mute_mode) {
+      int pt = bank * 16 + i, used = RP.pat[pt].used, playing = pt == ST.pattern, cued = pt == ST.cued;
+      pat_name(pt, n);
+      if (playing) {
+        vg_round(x, y, PW, PH, 4, RPC_CREAM);
+        vg_tri((float)x + 5, (float)y + 8, (float)x + 5, (float)y + 20, (float)x + 13, (float)y + 14, RPC_BLACK);
+        vg_text(n, x + 30, y + 6, VG_BOLD, RPC_BLACK, VG_CENTER);
+      } else {
+        if (used) vg_round(x, y, PW, PH, 4, RPC_PANEL);
+        else { vg_round(x, y, PW, PH, 4, RPC_CELL); vg_frame(x, y, PW, PH, 1, RPC_PANEL_DK); }
+        vg_text(n, x + (cued ? 30 : PW / 2), y + 6, VG_BOLD, used || cued ? RPC_CREAM : RPC_DIM, VG_CENTER);
+        if (cued) {                                 /* queued: a frame + a pointer; only the pointer's fill pulses, gently */
+          vg_frame(x, y, PW, PH, 2, RPC_LOCK);
+          vg_tri((float)x + 5, (float)y + 8, (float)x + 5, (float)y + 20, (float)x + 13, (float)y + 14, RPC_LOCK);
+          if (cue_pulse() < 1.0f)
+            vg_tri((float)x + 7, (float)y + 11, (float)x + 7, (float)y + 17, (float)x + 10, (float)y + 14, used ? RPC_PANEL : RPC_CELL);
+        }
+      }
+    } else if (i < 8) {                             /* mutes: plays = solid, muted = hollow + M, solo = cream + S */
+      int solo = (RP.solo >> i) & 1, muted = rp_track_muted(i);
+      vg_itoa(i + 1, n);
+      cat(cat(b, n), solo ? " S" : " M");
+      if (solo) { vg_round(x, y, PW, PH, 4, RPC_CREAM); vg_text(b, x + PW / 2, y + 6, VG_BOLD, RPC_BLACK, VG_CENTER); }
+      else if (muted) {
+        vg_round(x, y, PW, PH, 4, RPC_CELL); vg_frame(x, y, PW, PH, 2, RPC_DIM);
+        vg_text(b, x + PW / 2, y + 6, VG_BOLD, RPC_DIM, VG_CENTER);
+      }
+      else { vg_round(x, y, PW, PH, 4, RPC_TRACK[i]); vg_text(n, x + PW / 2, y + 6, VG_BOLD, RPC_BLACK, VG_CENTER); }
+    } else {                                        /* the lower eight pads choose the track */
+      int t = i - 8;
+      vg_round(x, y, PW, PH, 4, RPC_CELL);
+      vg_frame(x, y, PW, PH, t == UI.track ? 2 : 1, t == UI.track ? RPC_CREAM : RPC_PANEL_DK);
+      cati(cat(b, "TRK "), t + 1);
+      vg_text(b, x + PW / 2, y + 6, VG_SMALL, t == UI.track ? RPC_CREAM : RPC_DIM, VG_CENTER);
+    }
+  }
+  /* what is going on */
+  rpw_panel(226, 72, 244, 126, mute_mode ? "PADS: MUTES  (SHIFT = SOLO)" : "PADS: PATTERNS");
+  pat_name(ST.pattern, n);
+  vg_text(n, 238, 94, VG_BIG, RPC_CREAM, VG_LEFT);
+  vg_text(p->name[0] ? p->name : "(no name)", 290, 99, VG_MED, RPC_CREAM, VG_LEFT);
+  vg_text(ST.playing ? "PLAYING" : "STOPPED", 460, 99, VG_SMALL, RPC_CREAM, VG_RIGHT);
+  if (ST.cued >= 0) { pat_name(ST.cued, n); cat(cat(b, "NEXT  "), n); }
+  else cat(b, now_mode ? "CHANGE: AT ONCE" : "CHANGE: AT THE PATTERN'S END");
+  vg_text(b, 238, 120, ST.cued >= 0 ? VG_BOLD : VG_SMALL, RPC_CREAM, VG_LEFT);
+  cat(cat(b, "TEMPO: "), RP.tempo_per_pattern ? "THIS PATTERN'S OWN" : "THE PROJECT'S");
+  vg_text(b, 238, 134, VG_SMALL, RPC_CREAM, VG_LEFT);
+  cat(cat(b, "LENGTH + SCALE: "), p->per_track ? "PER TRACK" : "ALL TRACKS");
+  vg_text(b, 238, 148, VG_SMALL, RPC_CREAM, VG_LEFT);
+  /* the mutes, always visible (tap to toggle): solid = plays, ring = muted, S = solo */
+  for (int t = 0; t < RP_TRACKS; t++) {
+    float cx = (float)MUTE_X(t), cy = (float)MUTE_Y;
+    if (rp_track_muted(t)) { vg_circle(cx, cy, 7, RPC_DIM); vg_circle(cx, cy, 5, RPC_PANEL_DK); }
+    else vg_circle(cx, cy, 7, RPC_TRACK[t]);
+    vg_text(((RP.solo >> t) & 1) ? "S" : vg_itoa(t + 1, n), MUTE_X(t), MUTE_Y - 24, t == UI.track ? VG_BOLD : VG_SMALL, RPC_CREAM,
+            VG_CENTER);
+    if (t == UI.track) vg_rect(MUTE_X(t) - 7, MUTE_Y + 9, 14, 2, RPC_CREAM);
+  }
+}
+
+/* SONG: the row list; shared with touch */
+#define SONG_VIS   6
+#define SONG_Y(i)  (72 + (i) * 21)
+#define SONG_MX(t) (158 + (t) * 16)
+
+static int song_rows(void) { return clampi(RP.song_len, 0, RP_SONG_ROWS); }
+
+static void draw_song_tab(void)
+{
+  int n = song_rows(), past_end = 0;
+  char b[32], s[16];
+  song_cur = clampi(song_cur, 0, n < RP_SONG_ROWS ? n : n - 1);
+  if (song_cur < song_top) song_top = song_cur;
+  if (song_cur >= song_top + SONG_VIS) song_top = song_cur - SONG_VIS + 1;
+  for (int i = 0; i < song_top && i < n; i++) if (RP.song[i].flags & 1) past_end = 1;
+  for (int i = 0; i < SONG_VIS; i++) {
+    int r = song_top + i, y = SONG_Y(i);
+    if (r > n || r >= RP_SONG_ROWS) break;
+    int sel = r == song_cur, play = r == ST.song_row && RP.song_mode;
+    vg_round(10, y, 322, 19, 3, sel ? RPC_PANEL_DK : RPC_CELL);
+    if (sel) vg_frame(10, y, 322, 19, 1, RPC_CREAM);
+    if (r == n) { vg_text("+  end of the song  (INSERT adds a row)", 36, y + 2, VG_SMALL, RPC_DIM, VG_LEFT); break; }
+    const rp_song_row *w = &RP.song[r];
+    uint32_t ink = past_end ? RPC_DIM : RPC_CREAM;
+    if (play) vg_tri(15, (float)y + 4, 15, (float)y + 15, 24, (float)y + 9.5f, RPC_ORANGE);
+    cat2(b, r + 1);
+    vg_text(b, 30, y + 2, VG_SMALL, RPC_DIM, VG_LEFT);
+    pat_name(w->pattern, s);
+    vg_text(s, 58, y + 2, VG_BOLD, ink, VG_LEFT);
+    if (play) { char *d = cati(b, ST.song_rep + 1); cati(cat(d, "/"), w->repeats); }
+    else cati(cat(b, "x"), w->repeats);
+    vg_text(b, 100, y + 2, VG_SMALL, ink, VG_LEFT);
+    for (int t = 0; t < RP_TRACKS; t++) {           /* solid = plays, ring = muted in this row */
+      float cx = (float)SONG_MX(t), cy = (float)y + 9.5f;
+      if ((w->mutes >> t) & 1) { vg_circle(cx, cy, 5, RPC_DIM); vg_circle(cx, cy, 3.2f, sel ? RPC_PANEL_DK : RPC_CELL); }
+      else vg_circle(cx, cy, 5, past_end ? vg_mix(RPC_TRACK[t], RPC_BG, 0.6f) : RPC_TRACK[t]);
+      if (sel && t == UI.track) vg_rect(SONG_MX(t) - 5, y + 16, 10, 2, RPC_CREAM);
+    }
+    if (w->flags & 1) {
+      vg_round(290, y + 2, 36, 15, 3, RPC_CREAM); vg_text("END", 308, y + 2, VG_BOLD, RPC_BLACK, VG_CENTER);
+      past_end = 1;
+    }
+  }
+  rpw_panel(340, 72, 130, 126, "SONG");
+  rpw_led(354, 103, 5, RPC_ORANGE, RP.song_mode ? 1.0f : 0.0f);
+  vg_text(RP.song_mode ? "SONG PLAYS" : "PATTERN PLAYS", 366, 95, VG_SMALL, RPC_CREAM, VG_LEFT);
+  rpw_led(354, 121, 5, RPC_BLUE, RP.song_loop ? 1.0f : 0.0f);
+  vg_text(RP.song_loop ? "LOOPS" : "STOPS AT END", 366, 113, VG_SMALL, RPC_CREAM, VG_LEFT);
+  cati(cat(cati(cat(b, "ROW "), n ? clampi(song_cur + 1, 1, n) : 0), " OF "), n);
+  vg_text(b, 350, 135, VG_SMALL, RPC_CREAM, VG_LEFT);
+  if (ST.song_row >= 0 && RP.song_mode) {
+    cati(cat(cati(cat(b, "NOW ROW "), ST.song_row + 1), " REP "), ST.song_rep + 1);
+    vg_text(b, 350, 153, VG_BOLD, RPC_CREAM, VG_LEFT);
+  }
+  vg_text("PADS 1-8: MUTES", 350, 174, VG_SMALL, RPC_CREAM, VG_LEFT);
+}
+
+/* ---- the four values ------------------------------------------------------------------------------------------ */
+static void values_step(void)
+{
+  const rp_step *st = step_at(edit_step());
+  char b[16];
+  uint32_t c = RPC_TRACK[UI.track];
+  if (!step_row) {
+    if (st->flags & RP_ST_TRIG) {
+      note_name(st->note, b);          rpw_value(0, "NOTE", b, (float)st->note / 127.0f, 0, c, 0);
+      vg_itoa(st->vel, b);             rpw_value(1, "VEL", b, (float)st->vel / 127.0f, 0, c, 0);
+      len_text(st->len, b);            rpw_value(2, "LEN", b, st->len >= 64 ? 1.0f : (float)st->len / 64.0f, 0, c, 0);
+    } else {                           /* no note here: turning NOTE (or B) places one */
+      rpw_value(0, "NOTE", "-", 0.0f, 0, c, 0); rpw_value(1, "VEL", "-", 0.0f, 0, c, 0); rpw_value(2, "LEN", "-", 0.0f, 0, c, 0);
+    }
+    char *d = b; if (st->micro > 0) d = cat(d, "+");
+    cat(cati(d, st->micro), "/24");    rpw_value(3, "MICRO", b, 0.5f + (float)st->micro / 46.0f, 1, c, 0);
+  } else {
+    rpw_value(0, "COND", rp_cond_name(st->cond), (float)st->cond / (float)(RP_C_COUNT - 1), 0, c, 0);
+    rpw_value(1, "RETRIG", rp_retrig_name(st->retrig), (float)st->retrig / 8.0f, 0, c, 0);
+    rpw_value(2, "SLIDE", (st->flags & RP_ST_SLIDE) ? "ON" : "OFF", (st->flags & RP_ST_SLIDE) ? 1.0f : 0.0f, 0, c, 0);
+    rpw_value(3, "ACCENT", (st->flags & RP_ST_ACCENT) ? "ON" : "OFF", (st->flags & RP_ST_ACCENT) ? 1.0f : 0.0f, 0, c, 0);
+  }
+}
+
+/* PATTERN: with PER TRACK on, LENGTH / SCALE are the selected track's own – SHIFT reaches the master's */
+static int pat_edit_track(void) { return rp_pat()->per_track && !UI.shift; }
+
+static void values_pattern(void)
+{
+  const rp_pattern *p = rp_pat();
+  char b[16], l[12];
+  int tr = pat_edit_track(), len = tr ? p->seq[UI.track].length : p->length, sc = clampi(tr ? p->seq[UI.track].scale : p->scale, 0, 6);
+  uint32_t c = tr ? RPC_TRACK[UI.track] : RPC_CREAM;
+  if (tr) cat(cati(cat(l, "T"), UI.track + 1), " LEN"); else cat(l, p->per_track ? "M.LEN" : "LENGTH");
+  rpw_value(0, l, vg_itoa(len, b), (float)len / 64.0f, 0, c, 0);
+  if (tr) cat(cati(cat(l, "T"), UI.track + 1), " SCL"); else cat(l, p->per_track ? "M.SCALE" : "SCALE");
+  rpw_value(1, l, SCALE_NAME[sc], (float)sc / 6.0f, 0, c, 0);
+  cat(cati(b, p->swing), "%");
+  rpw_value(2, "SWING", b, (float)(p->swing - 50) / 30.0f, 0, RPC_CREAM, 0);
+  float bpm = RP.tempo_per_pattern ? p->bpm : RP.bpm;
+  rpw_value(3, RP.tempo_per_pattern ? "PAT BPM" : "TEMPO", vg_ftoa(bpm, 1, b), (bpm - 30.0f) / 270.0f, 0, RPC_CREAM, 0);
+}
+
+static void values_song(void)
+{
+  char b[16];
+  int n = song_rows();
+  if (song_cur < n) {
+    const rp_song_row *w = &RP.song[song_cur];
+    pat_name(w->pattern, b);
+    rpw_value(0, "PATTERN", b, (float)w->pattern / 63.0f, 0, RPC_CREAM, 0);
+    cati(cat(b, "x"), w->repeats);
+    rpw_value(1, "REPEATS", b, (float)w->repeats / 64.0f, 0, RPC_CREAM, 0);
+    int m = (w->mutes >> UI.track) & 1;
+    cat(cati(cat(b, "T"), UI.track + 1), m ? " MUTE" : " PLAYS");
+    rpw_value(2, "MUTES", b, m ? 0.0f : 1.0f, 0, RPC_TRACK[UI.track], 0);
+  } else { rpw_empty(0); rpw_empty(1); rpw_empty(2); }
+  cati(cat(cati(b, song_cur + 1), "/"), n);
+  rpw_value(3, "ROW", song_cur >= n ? "END" : b, n ? (float)song_cur / (float)n : 0.0f, 0, RPC_CREAM, 0);
+}
+
+static void seq_draw(void)
+{
+  int tab = UI.tab[RPP_SEQ];
+  const char *cap[6]; unsigned lit = 0;
+  char c0[8], c1[8];
+  if (UI.held_step < 0) latched = 0;                                       /* the core may have let it go */
+  if (follow && ST.playing && ST.step[UI.track] >= 0 && !pad_held && !latched) UI.seq_page = clampi(ST.step[UI.track] / 16, 0, 3);
+  if (cur >= track_len(UI.track)) cur = track_len(UI.track) - 1;
+
+  if (tab == T_GRID) {
+    draw_grid();
+    for (int i = 0; i < 4; i++) rpw_param(i, GRID_PARAM[i]);
+    cati(cat(c0, "PAGE "), UI.seq_page + 1);
+    cap[0] = UI.shift ? "FOLLOW" : c0; cap[1] = "FILL";
+    if (UI.held_step >= 0) { cap[2] = "CPY STP"; cap[3] = "PST STP"; cap[4] = "LOCK-"; cap[5] = "LET GO"; }
+    else if (UI.shift) { cap[2] = "CPY PAT"; cap[3] = "PST PAT"; cap[4] = "CLR PAT"; cap[5] = "TRACK-"; }
+    else { cap[2] = "COPY"; cap[3] = "PASTE"; cap[4] = "CLEAR"; cap[5] = "TRACK+"; }
+    lit = (follow ? 1u : 0u) | (ST.fill ? 2u : 0u);
+  } else if (tab == T_STEP) {
+    draw_step_tab();
+    values_step();
+    cap[0] = step_row ? "ROW 2" : "ROW 1"; cap[1] = "PREVIEW"; cap[2] = "LOCK-"; cap[3] = "TRIG"; cap[4] = "STEP-"; cap[5] = "STEP+";
+    lit = step_row ? 1u : 0u;
+  } else if (tab == T_PAT) {
+    draw_pattern_tab();
+    values_pattern();
+    cat(cat(c1, "BANK "), bank == 0 ? "A" : bank == 1 ? "B" : bank == 2 ? "C" : "D");
+    cap[0] = c1; cap[1] = now_mode ? "NOW" : "CUE"; cap[2] = "MUTES"; cap[3] = "METRO"; cap[4] = "PAT BPM"; cap[5] = "PER TRK";
+    lit = (now_mode ? 2u : 0u) | (mute_mode ? 4u : 0u) | (RP.metronome ? 8u : 0u) | (RP.tempo_per_pattern ? 16u : 0u) |
+          (rp_pat()->per_track ? 32u : 0u);
+  } else {
+    draw_song_tab();
+    values_song();
+    cap[0] = "SONG"; cap[1] = "LOOP"; cap[2] = "INSERT"; cap[3] = "DELETE"; cap[4] = "END"; cap[5] = "GO";
+    lit = (RP.song_mode ? 1u : 0u) | (RP.song_loop ? 2u : 0u) | ((song_cur < song_rows() && (RP.song[song_cur].flags & 1)) ? 16u : 0u);
+  }
+  rpw_softkeys(cap, lit);
+}
+
+/* ================================================================================================================
+ * events
+ * ==============================================================================================================*/
+
+/* the 16 trig keys (GRID and STEP) */
+static int ev_trig_pad(const vibe_event *e)
+{
+  uint16_t bit = (uint16_t)(1u << e->id);
+  if (e->down) {
+    int s = UI.seq_page * 16 + e->id;
+    pad_step[e->id] = (uint8_t)s;
+    pad_held |= bit; pad_edited &= (uint16_t)~bit;
+    latched = 0; cur = s; UI.held_step = s;
+    return 1;
+  }
+  if (!(pad_held & bit)) return 1;
+  pad_held &= (uint16_t)~bit;
+  if (!(pad_edited & bit)) toggle_step(pad_step[e->id]);
+  UI.held_step = -1;                                             /* another pad still down keeps the hold */
+  for (int i = 0; i < 16; i++) if ((pad_held >> i) & 1) UI.held_step = pad_step[i];
+  return 1;
+}
+
+static void step_turn(int col, float v)
+{
+  int s = edit_step(), d = detents(col, v);
+  rp_step *st = step_at(s);
+  if (!d) return;
+  if (!step_row) {
+    if (col == 0) { turn_note(s, d); return; }
+    if (col < 3 && !(st->flags & RP_ST_TRIG)) return;                       /* velocity and length belong to a note */
+    if (col == 1) st->vel = (uint8_t)clampi(st->vel + d * (UI.shift ? 10 : 1), 1, 127);
+    if (col == 2) st->len = (uint8_t)clampi((st->len ? st->len : 4) + d * (UI.shift ? 4 : 1), 1, 255);
+    if (col == 3) st->micro = (int8_t)clampi(st->micro + d, -23, 23);
+  } else {
+    if (col == 0) st->cond = (uint8_t)clampi(st->cond + d, 0, RP_C_COUNT - 1);
+    if (col == 1) st->retrig = (uint8_t)clampi(st->retrig + d, 0, 8);
+    if (col == 2) st->flags = (uint8_t)(d > 0 ? st->flags | RP_ST_SLIDE : st->flags & ~RP_ST_SLIDE);
+    if (col == 3) st->flags = (uint8_t)(d > 0 ? st->flags | RP_ST_ACCENT : st->flags & ~RP_ST_ACCENT);
+  }
+  rp_edit_touch(); mark_edited();
+}
+
+static void cycle_trig(int s)
+{
+  rp_step *st = step_at(s);
+  if (st->flags & RP_ST_TRIG) st->flags = (uint8_t)((st->flags & ~RP_ST_TRIG) | RP_ST_LOCK);       /* note -> lock */
+  else if (st->flags & RP_ST_LOCK) st->flags &= (uint8_t)~RP_ST_LOCK;                              /* lock -> off */
+  else ensure_trig(s);                                                                             /* off -> note */
+  rp_edit_touch(); mark_edited();
+}
+
+static void clear_locks(int s) { rp_edit_lock_clear(UI.track, s, -1); rp_edit_touch(); mark_edited(); rpui_toast("LOCKS CLEARED"); }
+
+static int ev_grid_step(const vibe_event *e, int tab)
+{
+  if (e->type == VIBE_EV_PAD) return e->id < 16 ? ev_trig_pad(e) : 0;
+  if (e->type == VIBE_EV_NOTE) {
+    if (UI.held_step < 0 || !e->down) return 0;                 /* not holding: the note plays as always */
+    set_note(UI.held_step, e->id);
+    step_at(UI.held_step)->vel = (uint8_t)clampi((int)(e->value * 127.0f + 0.5f), 1, 127);
+    preview(UI.held_step);
+    return 1;
+  }
+  if (e->type == VIBE_EV_ENCODER) {
+    if (e->id == VE_A) {
+      int d = detents(4, e->value);
+      if (!UI.shift) { move_cursor(d); return 1; }
+      for (; d > 0; d--) rp_edit_track_shift(UI.track, 1);        /* SHIFT + A: rotate the whole track */
+      for (; d < 0; d++) rp_edit_track_shift(UI.track, -1);
+      rp_edit_touch();
+      return 1;
+    }
+    if (e->id == VE_B) { turn_note(edit_step(), detents(5, e->value)); return 1; }
+    if (e->id <= VE_4) {
+      if (tab == T_GRID) { rpui_param_turn(GRID_PARAM[e->id], e->value); if (UI.held_step >= 0) mark_edited(); }
+      else step_turn(e->id, e->value);
+      return 1;
+    }
+    return 0;                                                   /* DATA: the pattern (global) */
+  }
+  if (e->type == VIBE_EV_TOUCH) {
+    if (e->id != VIBE_TOUCH_DOWN) return 0;
+    int x = VIBE_TOUCH_X(e), y = VIBE_TOUCH_Y(e);
+    if (tab == T_GRID) {
+      for (int r = 0; r < 4; r++) for (int i = 0; i < 16; i++)
+        if (x >= GX(i) - 1 && x < GX(i) + GW + 1 && y >= GY(r) - 2 && y < GY(r) + GH + 3) {
+          cur = r * 16 + i; if (latched) UI.held_step = cur;
+          toggle_step(cur); return 1;
+        }
+      if (x >= 338 && y >= OY(0) - 1 && y < OY(RP_TRACKS)) { rpui_set_track(clampi((y - OY(0) + 1) / 13, 0, RP_TRACKS - 1)); return 1; }
+    } else if (y >= 70 && y < 98) {                             /* the strip: choose the step */
+      int pg = edit_step() / 16;
+      for (int i = 0; i < 16; i++) {
+        int sx = 12 + i * 28 + (i / 4) * 4;
+        if (x >= sx - 2 && x < sx + 26) { move_cursor(pg * 16 + i - cur); return 1; }
+      }
+    }
+    return 0;
+  }
+  if (e->type != VIBE_EV_BUTTON) return 0;
+  if (e->id == VB_F2 && tab == T_GRID) { rpui_fill(e->down); return 1; }
+  if (!e->down) return e->id <= VB_F6;
+  int s = edit_step(), t = UI.track;
+  switch (e->id) {
+  case VB_DATA_PUSH: toggle_step(s); mark_edited(); return 1;
+  case VB_ENTER:
+    if (pad_held) return 1;
+    latched = !latched; UI.held_step = latched ? cur : -1;
+    rpui_toast(latched ? "STEP HELD: VALUES LOCK" : "STEP RELEASED");
+    return 1;
+  default: break;
+  }
+  if (tab == T_GRID) switch (e->id) {
+  case VB_F1:
+    if (UI.shift) { follow = !follow; rpui_toast(follow ? "FOLLOW ON" : "FOLLOW OFF"); }
+    else { int pages = (track_len(t) + 15) / 16; UI.seq_page = (UI.seq_page + 1) % pages; follow = 0; }
+    return 1;
+  case VB_F3:
+    if (UI.held_step >= 0) { rp_edit_copy_step(t, s); mark_edited(); rpui_toast("STEP COPIED"); }
+    else if (UI.shift) { rp_edit_copy_pattern(); rpui_toast("PATTERN COPIED"); }
+    else { rp_edit_copy_track(t); rpui_toast("TRACK COPIED"); }
+    return 1;
+  case VB_F4:
+    if (UI.held_step >= 0) { rp_edit_paste_step(t, s); mark_edited(); rpui_toast("STEP PASTED"); }
+    else if (UI.shift) { rp_edit_paste_pattern(); rpui_toast("PATTERN PASTED"); }
+    else { rp_edit_paste_track(t); rpui_toast("TRACK PASTED"); }
+    rp_edit_touch();
+    return 1;
+  case VB_F5:
+    if (UI.held_step >= 0) { clear_locks(s); return 1; }
+    if (UI.shift) { rp_edit_pattern_clear(); rpui_toast("PATTERN CLEARED"); }
+    else { rp_edit_track_clear(t); rpui_toast("TRACK CLEARED"); }
+    rp_edit_touch();
+    return 1;
+  case VB_F6:
+    if (UI.held_step >= 0) { release_hold(); return 1; }
+    rpui_set_track((t + (UI.shift ? RP_TRACKS - 1 : 1)) % RP_TRACKS);
+    return 1;
+  default: return 0;
+  }
+  switch (e->id) {
+  case VB_F1: step_row = !step_row; return 1;
+  case VB_F2: preview(s); return 1;
+  case VB_F3: clear_locks(s); return 1;
+  case VB_F4: cycle_trig(s); return 1;
+  case VB_F5: move_cursor(-1); return 1;
+  case VB_F6: move_cursor(1); return 1;
+  default: return 0;
+  }
+}
+
+static void toggle_mute(int t, int solo)
+{
+  if (solo) RP.solo ^= (uint8_t)(1u << t); else RP.mute ^= (uint8_t)(1u << t);
+  rp_edit_touch();
+}
+
+static int ev_pattern(const vibe_event *e)
+{
+  rp_pattern *p = rp_pat();
+  if (e->type == VIBE_EV_PAD) {
+    if (!e->down || e->id > 15) return 1;
+    if (!mute_mode) rp_edit_select_pattern(bank * 16 + e->id, now_mode);
+    else if (e->id < 8) toggle_mute(e->id, UI.shift);
+    else rpui_set_track(e->id - 8);
+    return 1;
+  }
+  if (e->type == VIBE_EV_ENCODER && e->id <= VE_4) {
+    int d = detents(e->id, e->value), tr = pat_edit_track();
+    if (e->id == VE_4) {                                         /* tempo: whole bpm, SHIFT tenths; fractional turns count */
+      float *bpm = RP.tempo_per_pattern ? &p->bpm : &RP.bpm, v = *bpm + (UI.shift ? 0.1f : 1.0f) * (float)d;
+      *bpm = v < 30.0f ? 30.0f : (v > 300.0f ? 300.0f : v);
+    }
+    if (!d) return 1;
+    if (e->id == VE_1) {
+      uint8_t *l = tr ? &p->seq[UI.track].length : &p->length;
+      *l = (uint8_t)clampi(*l + d * (UI.shift && !p->per_track ? 16 : 1), 1, RP_STEPS);
+    }
+    if (e->id == VE_2) { uint8_t *s = tr ? &p->seq[UI.track].scale : &p->scale; *s = (uint8_t)clampi(*s + d, 0, 6); }
+    if (e->id == VE_3) p->swing = (uint8_t)clampi(p->swing + d, 50, 80);
+    rp_edit_touch();
+    return 1;
+  }
+  if (e->type == VIBE_EV_TOUCH && e->id == VIBE_TOUCH_DOWN) {
+    int x = VIBE_TOUCH_X(e), y = VIBE_TOUCH_Y(e);
+    for (int i = 0; i < 16; i++) if (x >= PX(i) && x < PX(i) + PW && y >= PY(i) && y < PY(i) + PH) {
+      if (!mute_mode) rp_edit_select_pattern(bank * 16 + i, now_mode);
+      else if (i < 8) toggle_mute(i, UI.shift);
+      else rpui_set_track(i - 8);
+      return 1;
+    }
+    if (y >= MUTE_Y - 24 && y < MUTE_Y + 12 && x >= MUTE_X(0) - 14 && x < MUTE_X(7) + 14) {
+      toggle_mute(clampi((x - MUTE_X(0) + 14) / 28, 0, 7), UI.shift);
+      return 1;
+    }
+    return 0;
+  }
+  if (e->type != VIBE_EV_BUTTON) return 0;
+  if (!e->down) return e->id <= VB_F6;
+  switch (e->id) {
+  case VB_F1: bank = (bank + (UI.shift ? RP_BANKS - 1 : 1)) % RP_BANKS; return 1;
+  case VB_F2: now_mode = !now_mode; return 1;
+  case VB_F3: mute_mode = !mute_mode; return 1;
+  case VB_F4: RP.metronome = !RP.metronome; rp_edit_touch(); return 1;
+  case VB_F5:
+    RP.tempo_per_pattern = !RP.tempo_per_pattern;
+    if (RP.tempo_per_pattern && p->bpm < 30.0f) p->bpm = RP.bpm;   /* a pattern that never had a tempo starts from the project's */
+    rp_edit_touch(); return 1;
+  case VB_F6:
+    p->per_track = !p->per_track;
+    if (p->per_track) for (int t = 0; t < RP_TRACKS; t++)
+      if (!p->seq[t].length) { p->seq[t].length = p->length; p->seq[t].scale = p->scale; }
+    rp_edit_touch(); return 1;
+  case VB_DATA_PUSH:
+    if (!mute_mode) return 0;
+    toggle_mute(UI.track, UI.shift); return 1;                  /* the mutes without pads: A = track, DATA push = mute */
+  default: return 0;
+  }
+}
+
+static void song_new_row(int r)
+{
+  int n = song_rows();
+  if (n >= RP_SONG_ROWS) { rpui_toast("SONG FULL"); return; }
+  r = clampi(r, 0, n);
+  rp_edit_song_insert(r);
+  /* what a fresh row holds is not in the contract: make it the pattern in front of you, once, nothing muted */
+  RP.song[r].pattern = (uint8_t)clampi(ST.pattern, 0, RP_PATTERNS - 1);
+  RP.song[r].repeats = 1; RP.song[r].mutes = 0; RP.song[r].flags = 0;
+  song_cur = r;
+  rp_edit_touch();
+}
+
+static int ev_song(const vibe_event *e)
+{
+  int n = song_rows();
+  rp_song_row *w = song_cur < n ? &RP.song[song_cur] : 0;
+  if (e->type == VIBE_EV_PAD) {
+    if (!e->down || e->id > 15) return 1;
+    if (e->id < 8) { if (w) { w->mutes ^= (uint8_t)(1u << e->id); rp_edit_touch(); } }
+    else if (song_top + e->id - 8 <= n) song_cur = song_top + e->id - 8;     /* the lower eight: pick a visible row */
+    return 1;
+  }
+  if (e->type == VIBE_EV_ENCODER) {
+    if (e->id == VE_DATA || e->id == VE_4) {
+      song_cur = clampi(song_cur + detents(e->id == VE_DATA ? 6 : 3, e->value), 0, n < RP_SONG_ROWS ? n : n - 1);
+      return 1;
+    }
+    if (e->id > VE_4) return 0;
+    int d = detents(e->id, e->value);
+    if (!d || !w) return 1;
+    if (e->id == VE_1) w->pattern = (uint8_t)clampi(w->pattern + d * (UI.shift ? 16 : 1), 0, RP_PATTERNS - 1);
+    if (e->id == VE_2) w->repeats = (uint8_t)clampi(w->repeats + d, 1, 64);
+    if (e->id == VE_3) w->mutes = (uint8_t)(d > 0 ? w->mutes & ~(1u << UI.track) : w->mutes | (1u << UI.track));   /* right = plays */
+    rp_edit_touch();
+    return 1;
+  }
+  if (e->type == VIBE_EV_TOUCH && e->id == VIBE_TOUCH_DOWN) {
+    int x = VIBE_TOUCH_X(e), y = VIBE_TOUCH_Y(e);
+    if (x < 10 || x >= 332 || y < SONG_Y(0) || y >= SONG_Y(SONG_VIS)) return 0;
+    int r = song_top + (y - SONG_Y(0)) / 21;
+    if (r > n) return 1;
+    if (r == song_cur && r < n && x >= SONG_MX(0) - 8 && x < SONG_MX(7) + 8) {     /* a mute dot of the selected row */
+      RP.song[r].mutes ^= (uint8_t)(1u << ((x - SONG_MX(0) + 8) / 16));
+      rp_edit_touch();
+    }
+    song_cur = r;
+    return 1;
+  }
+  if (e->type != VIBE_EV_BUTTON) return 0;
+  if (!e->down) return e->id <= VB_F6;
+  switch (e->id) {
+  case VB_F1:
+    RP.song_mode = !RP.song_mode; rp_edit_touch();
+    rpui_toast(RP.song_mode ? "PLAY RUNS THE SONG" : "PLAY LOOPS THE PATTERN");
+    return 1;
+  case VB_F2: RP.song_loop = !RP.song_loop; rp_edit_touch(); return 1;
+  case VB_F3: song_new_row(n ? song_cur + 1 : 0); return 1;
+  case VB_F4:
+    if (w) { rp_edit_song_delete(song_cur); rp_edit_touch(); if (song_cur > 0 && song_cur >= song_rows()) song_cur--; }
+    return 1;
+  case VB_F5:
+    if (w) {                                                    /* one END at most */
+      int was = w->flags & 1;
+      for (int i = 0; i < n; i++) RP.song[i].flags &= (uint8_t)~1u;
+      if (!was) w->flags |= 1;
+      rp_edit_touch();
+    }
+    return 1;
+  case VB_F6: case VB_DATA_PUSH: case VB_ENTER:
+    if (!w) return 1;
+    if (!RP.song_mode) { RP.song_mode = 1; rp_edit_touch(); }
+    rp_send(RP_CMD_SONG_ROW, 0, song_cur, 0, 0.0f);
+    rpui_toast("SONG GOES TO THIS ROW");
+    return 1;
+  default: return 0;
+  }
+}
+
+static int seq_event(const vibe_event *e)
+{
+  int tab = UI.tab[RPP_SEQ];
+  /* a trig pad that went down on GRID / STEP comes up there, whatever tab is open by now */
+  if (e->type == VIBE_EV_PAD && !e->down && e->id < 16 && ((pad_held >> e->id) & 1)) return ev_trig_pad(e);
+  if (tab == T_GRID || tab == T_STEP) return ev_grid_step(e, tab);
+  if (tab == T_PAT) return ev_pattern(e);
+  return ev_song(e);
+}
+
+/* ---- the pad lights ------------------------------------------------------------------------------------------- */
+static void seq_pads(void)
+{
+  int tab = UI.tab[RPP_SEQ], t = UI.track;
+  if (tab == T_GRID || tab == T_STEP) {
+    int len = track_len(t);
+    for (int i = 0; i < 16; i++) {
+      int s = UI.seq_page * 16 + i;
+      const rp_step *st = step_at(s);
+      uint32_t c = RPC_TRACK[t]; float lv = s < len ? 0.04f : 0.0f;
+      if (st->flags & RP_ST_TRIG) lv = rp_edit_step_has_locks(t, s) ? 0.85f : 0.6f;
+      else if (st->flags & RP_ST_LOCK) { c = RPC_LOCK; lv = 0.45f; }
+      if ((st->flags & RP_ST_TRIG) && rp_edit_step_has_locks(t, s)) c = vg_mix(c, RPC_LOCK, 0.5f);
+      if (s == cur && lv < 0.2f) { c = RPC_CREAM; lv = 0.2f; }
+      if (s == UI.held_step) { c = RPC_LOCK; lv = 1.0f; }
+      if (s == ST.step[t]) { c = RPC_WHITE; lv = 1.0f; }                      /* the playhead runs across */
+      vibe_led_pad(i, c, lv);
+    }
+  } else if (tab == T_PAT && !mute_mode) {
+    for (int i = 0; i < 16; i++) {
+      int p = bank * 16 + i;
+      if (p == ST.pattern) vibe_led_pad(i, RPC_WHITE, 1.0f);
+      else if (p == ST.cued) vibe_led_pad(i, RPC_LOCK, cue_pulse());
+      else vibe_led_pad(i, RPC_PANEL_HI, RP.pat[p].used ? 0.4f : 0.0f);
+    }
+  } else if (tab == T_PAT) {
+    for (int i = 0; i < 8; i++) {
+      if ((RP.solo >> i) & 1) vibe_led_pad(i, RPC_WHITE, 1.0f);
+      else vibe_led_pad(i, RPC_TRACK[i], rp_track_muted(i) ? 0.06f : 0.35f + 0.65f * ST.glow[i]);
+      vibe_led_pad(8 + i, RPC_TRACK[i], i == t ? 1.0f : 0.15f);
+    }
+  } else {
+    int n = song_rows();
+    for (int i = 0; i < 8; i++) {
+      int m = song_cur < n ? (RP.song[song_cur].mutes >> i) & 1 : 1;
+      vibe_led_pad(i, RPC_TRACK[i], m ? 0.06f : 0.8f);
+      int r = song_top + i;
+      if (r > n) vibe_led_pad(8 + i, 0, 0.0f);
+      else if (r == song_cur) vibe_led_pad(8 + i, RPC_WHITE, 1.0f);
+      else vibe_led_pad(8 + i, r == ST.song_row ? RPC_ORANGE : RPC_PANEL_HI, r == n ? 0.08f : (r == ST.song_row ? 0.8f : 0.3f));
+    }
+  }
+}
+
+static const char *const HELP[] = {     /* 11 rows at most: vg_controls then keeps one wide column */
+  "PADS", "GRID / STEP: the 16 trigs of the page, tap = on / off",
+  "HOLD A PAD", "the four values and the keys LOCK that step",
+  "A  /  B", "cursor step (SHIFT: rotate the track)  /  the step's note",
+  "DATA PUSH", "the cursor step on / off   (SONG: go to the row)",
+  "ENTER", "hold / let go the cursor step: lock it on any page",
+  "ENCODER 1-4", "the four values above the soft keys",
+  "F1-F6", "as captioned; with SHIFT: pattern instead of track",
+  "PATTERN", "pads = the bank's 16 patterns, or mutes (SHIFT = solo)",
+  "SONG", "DATA = row, pads 1-8 = the row's mutes, 9-16 = rows",
+  "DATA", "the pattern (cued), everywhere but SONG",
+  "TOUCH", "tap a step, a track, a pattern, a mute, a song row",
+};
+
+const rp_page RP_PG_SEQ = { "SEQ", TABS, 4, seq_enter, seq_draw, seq_event, seq_pads, HELP, (int)(sizeof HELP / sizeof HELP[0] / 2) };

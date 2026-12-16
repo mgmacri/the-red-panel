@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# THE RED PANEL – CI: native unit tests (ASan/UBSan), the wasm build, vibe-check and the scripted performances.
+# Everything is in tools/test.sh; this file only prepares the machine. The SDK is not vendored: it is cloned at a pinned commit.
+name: ci
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+env:
+  SDK_REPO: https://github.com/Vibe-FM-SDK/vibe-fm-sdk
+  SDK_COMMIT: bf4b58f
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The VIBE FM SDK (pinned)
+        run: |
+          rm -rf sdk
+          git clone "$SDK_REPO" sdk
+          git -C sdk checkout "$SDK_COMMIT"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Zig 0.13.0 (the pip wheel + a wrapper named zig)
+        run: |
+          pip install ziglang==0.13.0
+          mkdir -p "$HOME/bin"
+          printf '#!/bin/sh\nexec python3 -m ziglang "$@"\n' > "$HOME/bin/zig"
+          chmod +x "$HOME/bin/zig"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+          echo "ZIG=$HOME/bin/zig" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Test (native, build, vibe-check, scripts)
+        run: sh tools/test.sh
+
+      - name: The firmware
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: red-panel
+          path: |
+            build/red-panel.zip
+            build/red-panel.wasm
+          if-no-files-found: error
+
+      - name: What the tests heard and saw (WAV, PNG, logs)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-output
+          path: |
+            build/wasmtest
+            build/test-logs
+          if-no-files-found: ignore

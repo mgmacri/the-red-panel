@@ -1,0 +1,16 @@
+{ "about": "Boot: a picture of the start page, then one second of keys on the selected track. It must sound at once (house rule 1).",
+  "seconds": 3,
+  "expect": { "min_rms": 0.002, "shots": ["boot", "boot-keys"] },
+  "steps": [
+    { "t": 0.10, "shot": "boot" },
+    { "t": 0.30, "ev": [2, 0, 1, 0.9] },
+    { "t": 0.50, "ev": [2, 0, 0, 0] },
+    { "t": 0.55, "ev": [2, 7, 1, 0.7] },
+    { "t": 0.75, "ev": [2, 7, 0, 0] },
+    { "t": 0.80, "ev": [2, 12, 1, 0.8] },
+    { "t": 0.90, "shot": "boot-keys" },
+    { "t": 1.00, "ev": [2, 12, 0, 0] },
+    { "t": 1.05, "ev": [2, 15, 1, 1.0] },
+    { "t": 1.10, "ev": [2, 19, 1, 0.5] },
+    { "t": 1.30, "ev": [2, 15, 0, 0] },
+    { "t": 1.30, "ev": [2, 19, 0, 0] } ] }

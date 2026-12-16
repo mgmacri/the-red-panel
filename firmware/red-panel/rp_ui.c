@@ -1,0 +1,608 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * THE RED PANEL – rp_ui.c: the UI core. Shared UI state, the global controls, the header, the tab row, the widgets,
+ * FOCUS, touch, the HOME overview, the toast and the default pad lights. The pages live in rp_ui_pages.c (PLAY, SOUND,
+ * GATE, KEYS, FX) and in UI-SEQ's files (MATRIX, SEQ); the mascot (rpw_possum) is the ART module's.
+ *
+ * What it models: a Buchla-style panel on the 480 x 320 display – deep red fields on a warm black ground, cream
+ * silk-screen lettering and thin cream rules, Easel-style slider caps. Flat colours only (cheap to draw: every frame
+ * is one vg_clear plus a few hundred rectangles; there is no per-pixel loop here).
+ *
+ * ACCESSIBILITY (a requirement, not a nicety):
+ *   - colour is never the only carrier: a locked value has a frame AND an "L" tag, the open tab is inverted AND
+ *     underlined, a lit soft key is inverted AND has a dot, a muted track loses its cap to an X and is struck through, play / stop / rec are a
+ *     triangle / square / disc, a cued pattern has a frame and an arrow.
+ *   - all lettering is cream or white on red / black, or black on cream (contrast >= 4.5 : 1). No text sits on a
+ *     track colour.
+ *   - the only thing that blinks is the cued pattern in the header: 1.25 Hz, a 40 x 24 px field. Nothing flashes.
+ *   - nothing moves while nothing sounds (every animation is driven by ST: lamps, bars, the mascot).
+ *   - every page has the same skeleton: header 0-39, tabs 41-67, body 70-199, four values 204-277, soft keys 282-319.
+ *
+ * EVENT DISPATCH – the exact order of rp_ui_event() (UI-SEQ relies on it):
+ *   0. Events that are not BUTTON / ENCODER / PAD / TOUCH / NOTE are not the UI's: return 0.
+ *   1. FOCUS (vf_event). While FOCUS is on it takes DATA, ENTER / DATA push, RETURN; a click on a value cell, a soft
+ *      key or a tab is taken here too (a tab arrives as VF_PRESS and opens it). Taken -> return 1.
+ *   2. SHIFT is tracked in UI.shift (always, return 1).
+ *   3. While the HOME overview is open: HOME or RETURN closes it; notes pass (return 0, main.c plays them); everything
+ *      else is swallowed (return 1).
+ *   4. HOME pressed opens the overview (held notes of the pads / TRIG / FILL are released first).
+ *   5. PAGE FIRST – only on the SEQ and MATRIX pages: pads, encoders (1-4, A, B, DATA), DATA push, F1-F6 and notes go
+ *      to the page's event() BEFORE any global meaning. If it returns 1 the event is done.
+ *   6. GLOBAL KEYS: K1 SOUND, K2 GATE, K3 MATRIX, K4 KEYS, K5 FX, K6 SEQ, RETURN -> PLAY, LEFT / RIGHT = previous /
+ *      next tab (only when the page has tabs), PLAY (SHIFT + PLAY = continue), STOP, REC, OCT - / +, and a tap on the
+ *      tab row or on the track badge in the header. No page can override these.
+ *   7. The page's event() for everything still open (on SEQ / MATRIX: whatever step 5 did not already offer – ENTER,
+ *      MENU, touches in the body, LEFT / RIGHT on a page without tabs …).
+ *   8. GLOBAL DEFAULTS: encoder A = track, B = the track's sound from the factory pool, DATA = pattern (cued), pads
+ *      1-8 play the tracks, pads 9-16 toggle the mutes. Every remaining button / encoder / pad / touch returns 1;
+ *      a note returns 0 (main.c plays it on rp_ui_track()).
+ * Pages get button releases too. A page that starts something on "down" (a held note) must end it on "up"; the core
+ * ends its own held things (pad notes, TRIG, FILL) whenever the page changes or the overview opens.
+ */
+#include "rp_ui.h"
+
+rp_ui_state UI;
+const uint32_t RPC_TRACK[RP_TRACKS] = { RPC_BLUE, RPC_PANEL_HI, RPC_ORANGE, RPC_YELLOW, RPC_GREEN, RPC_VIOLET, RPC_WHITE, RPC_SILVER };
+
+static const rp_page *const PG[RPP_COUNT] = { &RP_PG_PLAY, &RP_PG_SOUND, &RP_PG_GATE, &RP_PG_MATRIX, &RP_PG_KEYS, &RP_PG_FX, &RP_PG_SEQ };
+static const char *const KNAME[6] = { "SOUND", "GATE", "MATRIX", "KEYS", "FX", "SEQ" };
+static const int KPAGE[6] = { RPP_SOUND, RPP_GATE, RPP_MATRIX, RPP_KEYS, RPP_FX, RPP_SEQ };
+
+#define FO_TAB    100          /* FOCUS ids of the tabs */
+#define RPC_FOCUS 0x6FE0FF     /* the FOCUS frame: a light cyan used for nothing else, clear on red and on black */
+#define RPC_REC   0xFF4A3A
+
+/* helpers shared with rp_ui_pages.c (declared there too; candidates for rp_ui.h, see notes/ui-core-contract.md) */
+unsigned rpui_ms(void);                 /* milliseconds of audio time: drives the toast and the blink, not the frame rate */
+int  rpui_blink(void);                  /* 1 / 0 at 1.25 Hz */
+int  rpui_steps(int slot, float turn);  /* whole detents out of fractional encoder turns; slot 0..7 keeps the remainder */
+void rpui_trig(int down);               /* play / release the selected track at its last note (the TRIG soft key) */
+void rpui_fill(int on);                 /* FILL held */
+void rpui_mute_toggle(int track);
+char *rpui_app(char *d, const char *s); /* append, returns the new end */
+
+static char     toast[32];
+static unsigned toast_until;
+static float    acc[8];
+static int      pad_note[8];            /* note + 1 a track pad is holding */
+static int      trig_note, trig_track;  /* note + 1 the TRIG key is holding */
+static int      fill_on;
+static int      cue_want = -1;          /* the pattern DATA asked for, until ST.pattern follows */
+static int      snd_idx[RP_TRACKS];     /* each track's place in the factory pool, -1 = not looked up yet */
+static float    turn_acc; static int turn_param = -1;
+
+/* ------------------------------------------------------------------------------------------------------------------ */
+char *rpui_app(char *d, const char *s) { while (*s) *d++ = *s++; *d = 0; return d; }
+
+unsigned rpui_ms(void) { float sr = RP_SR > 1000.0f ? RP_SR : 48000.0f; return (unsigned)(vibe_frames() * 1000u / (uint64_t)sr); }
+int rpui_blink(void) { return (int)((rpui_ms() / 400u) & 1u); }
+
+int rpui_steps(int slot, float turn)
+{
+  float a = acc[slot & 7] + turn; int n = (int)a;
+  acc[slot & 7] = a - (float)n;
+  return n;
+}
+
+void rpui_toast(const char *text)
+{
+  int i = 0;
+  for (; text && text[i] && i < (int)sizeof toast - 1; i++) toast[i] = text[i];
+  toast[i] = 0;
+  toast_until = rpui_ms() + 1100u;
+}
+
+static int track_note(int t) { int n = ST.note[t]; return n > 0 && n < 128 ? n : 60; }
+
+static void release_held(void)
+{
+  for (int t = 0; t < 8; t++) if (pad_note[t]) { rp_send(RP_CMD_NOTE_OFF, t, pad_note[t] - 1, 0, 0); pad_note[t] = 0; }
+  if (trig_note) { rp_send(RP_CMD_NOTE_OFF, trig_track, trig_note - 1, 0, 0); trig_note = 0; }
+  if (fill_on) { rp_send(RP_CMD_FILL, 0, 0, 0, 0); fill_on = 0; }
+}
+
+void rpui_trig(int down)
+{
+  if (trig_note) { rp_send(RP_CMD_NOTE_OFF, trig_track, trig_note - 1, 0, 0); trig_note = 0; }
+  if (down) { trig_track = UI.track; trig_note = track_note(UI.track) + 1; rp_send(RP_CMD_NOTE_ON, trig_track, trig_note - 1, 0, 0.8f); }
+}
+
+void rpui_fill(int on)
+{
+  on = on ? 1 : 0;
+  if (on != fill_on) { fill_on = on; rp_send(RP_CMD_FILL, 0, on, 0, 0); }
+}
+
+void rpui_mute_toggle(int track)
+{
+  char b[20], n[4], *p;
+  RP.mute ^= (uint8_t)(1u << track);
+  rp_edit_touch();
+  p = rpui_app(b, "T"); p = rpui_app(p, vg_itoa(track + 1, n)); rpui_app(p, (RP.mute >> track) & 1 ? " MUTED" : " ON");
+  rpui_toast(b);
+}
+
+void rpui_goto(int page)
+{
+  if (page < 0 || page >= RPP_COUNT) return;
+  release_held();
+  UI.help = 0;
+  if (page != UI.page) { UI.page = page; if (PG[page]->enter) PG[page]->enter(); }
+}
+
+void rpui_set_track(int track)
+{
+  if (track < 0) track = 0;
+  if (track >= RP_TRACKS) track = RP_TRACKS - 1;
+  UI.track = track;
+  UI.tab[RPP_PLAY] = track;            /* PLAY's tab row IS the eight tracks */
+}
+
+void rpui_set_tab(int tab)
+{
+  int n = PG[UI.page]->ntabs;
+  if (n <= 0) return;
+  if (tab < 0) tab = 0;
+  if (tab >= n) tab = n - 1;
+  UI.tab[UI.page] = tab;
+  if (UI.page == RPP_PLAY) rpui_set_track(tab);
+}
+
+int rp_ui_track(void) { return UI.track; }
+
+/* ---- parameters: the sound, or the held step's locks ------------------------------------------------------------- */
+float rpui_param_get(int param, int *locked)
+{
+  float v = -1.0f;
+  if (UI.held_step >= 0 && UI.held_step < RP_STEPS) v = rp_edit_lock_get(UI.track, UI.held_step, param);
+  if (locked) *locked = v >= 0.0f;
+  return v >= 0.0f ? v : rp_snd(UI.track)->p[param];
+}
+
+/* one detent = one choice for a stepped value, 1/100 of the range otherwise (SHIFT: 1/400) */
+static float turned(const rp_param_desc *d, int key, float v, float detents)
+{
+  if (d->steps > 1) {
+    int n = d->steps, i = (int)(v * (float)(n - 1) + 0.5f), k;
+    if (turn_param != key) { turn_param = key; turn_acc = 0; }
+    turn_acc += detents; k = (int)turn_acc; turn_acc -= (float)k;
+    i += k; if (i < 0) i = 0; if (i > n - 1) i = n - 1;
+    return (float)i / (float)(n - 1);
+  }
+  v += detents * (UI.shift ? 0.0025f : 0.01f);
+  return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v;
+}
+
+void rpui_param_turn(int param, float detents)
+{
+  if (param < 0 || param >= RP_P_COUNT) return;
+  float v = turned(&RP_PARAM[param], param, rpui_param_get(param, 0), detents);
+  if (UI.held_step >= 0 && UI.held_step < RP_STEPS) {
+    if (!rp_edit_lock_set(UI.track, UI.held_step, param, v)) rpui_toast("NO FREE LOCK LANE");
+  } else {
+    if (v == rp_snd(UI.track)->p[param]) return;
+    rp_snd(UI.track)->p[param] = v;
+  }
+  rp_edit_touch();
+}
+
+void rpui_fx_turn(int fx, float detents)
+{
+  if (fx < 0 || fx >= RP_FX_COUNT) return;
+  float v = turned(&RP_FX_PARAM[fx], 1000 + fx, RP.fx[fx], detents);
+  if (v == RP.fx[fx]) return;
+  RP.fx[fx] = v;
+  rp_edit_touch();
+}
+
+/* ---- widgets ----------------------------------------------------------------------------------------------------- */
+static void text_fit(const char *s, int cx, int y, int maxw, int font, int small, uint32_t c)
+{
+  if (vg_text_width(s, font) > maxw) { y += (vg_font_height(font) - vg_font_height(small)) / 2; font = small; }
+  vg_text(s, cx, y, font, c, VG_CENTER);
+}
+
+void rpw_panel(int x, int y, int w, int h, const char *title)
+{
+  vg_round(x, y, w, h, 6, RPC_PANEL);
+  if (title && title[0]) {
+    vg_text(title, x + 9, y + 3, VG_BOLD, RPC_CREAM, VG_LEFT);
+    vg_rect(x + 8, y + 21, w - 16, 1, RPC_CREAM);
+  }
+}
+
+static void tab_field(int i, int n, int *x, int *w) { int fw = 466 / n; *x = 10 + i * fw; *w = fw - 6; }
+
+void rpw_tabs_hit_test(int x, int y, int *tab)
+{
+  int n = PG[UI.page]->ntabs;
+  *tab = -1;
+  if (n <= 0 || y < RPL_TAB_Y - 1 || y > RPL_TAB_Y + RPL_TAB_H + 1) return;
+  for (int i = 0; i < n; i++) { int fx, fw; tab_field(i, n, &fx, &fw); if (x >= fx - 3 && x < fx + fw + 3) { *tab = i; return; } }
+}
+
+static void cap_h(int cx, int y, uint32_t color)   /* a slider cap on a horizontal slot */
+{
+  vg_round(cx - 7, y - 1, 14, 22, 3, RPC_BLACK);
+  vg_round(cx - 6, y, 12, 20, 2, color);
+  vg_rect(cx - 1, y + 3, 2, 14, RPC_BLACK);
+}
+
+void rpw_value(int col, const char *label, const char *text, float v01, int bipolar, uint32_t color, int locked)
+{
+  if (col < 0 || col > 3) return;
+  int x = RPL_COL_X(col) + 2, y = RPL_VAL_Y, w = RPL_COL_W - 4, h = RPL_VAL_H;
+  int x0 = x + 14, x1 = x + w - 14, cx;
+  if (!(v01 >= 0.0f)) v01 = 0.0f;
+  if (v01 > 1.0f) v01 = 1.0f;
+  cx = x0 + (int)((float)(x1 - x0) * v01 + 0.5f);
+  vg_round(x, y, w, h, 5, RPC_PANEL);
+  vg_text(label ? label : "", x + w / 2, y + 4, VG_BOLD, RPC_CREAM, VG_CENTER);
+  vg_round(x + 7, y + 26, w - 14, 10, 4, RPC_BLACK);
+  if (bipolar) {
+    int m = (x0 + x1) / 2;
+    vg_rect(cx < m ? cx : m, y + 29, cx < m ? m - cx : cx - m, 4, color);
+    vg_rect(m, y + 23, 1, 16, RPC_CREAM);
+  } else vg_rect(x0, y + 29, cx - x0, 4, color);
+  cap_h(cx, y + 21, color);
+  text_fit(text ? text : "", x + w / 2, y + 46, w - 8, VG_BIG, VG_MED, locked ? RPC_LOCK : RPC_CREAM);
+  if (locked) {                          /* a locked value: frame + "L" tag + colour */
+    vg_frame(x, y, w, h, 2, RPC_LOCK);
+    vg_round(x + w - 20, y + 3, 17, 17, 3, RPC_LOCK);
+    vg_text("L", x + w - 11, y + 4, VG_BOLD, RPC_BLACK, VG_CENTER);
+  }
+  vibe_led_ring(VE_1 + col, v01, bipolar);
+  vibe_link_encoder(VE_1 + col, label ? label : "", text ? text : "");
+  vf_encoder(VE_1 + col, x, y, w, h);
+}
+
+static const uint32_t COLC[4] = { RPC_BLUE, RPC_ORANGE, RPC_GREEN, RPC_WHITE };
+
+void rpw_param(int col, int param)
+{
+  char b[24]; int lk = 0; float v;
+  if (param < 0 || param >= RP_P_COUNT) { rpw_empty(col); return; }
+  v = rpui_param_get(param, &lk);
+  rp_param_format(param, v, b);
+  rpw_value(col, RP_PARAM[param].abbr, b, v, RP_PARAM[param].bipolar, COLC[col & 3], lk);
+}
+
+void rpw_fx(int col, int fx)
+{
+  char b[24];
+  if (fx < 0 || fx >= RP_FX_COUNT) { rpw_empty(col); return; }
+  rp_fx_format(fx, RP.fx[fx], b);
+  rpw_value(col, RP_FX_PARAM[fx].abbr, b, RP.fx[fx], RP_FX_PARAM[fx].bipolar, COLC[col & 3], 0);
+}
+
+void rpw_empty(int col)
+{
+  if (col < 0 || col > 3) return;
+  int x = RPL_COL_X(col) + 2, w = RPL_COL_W - 4;
+  vg_round(x, RPL_VAL_Y, w, RPL_VAL_H, 5, RPC_CELL);
+  vg_rect(x + w / 2 - 8, RPL_VAL_Y + RPL_VAL_H / 2 - 1, 16, 2, RPC_DIM);
+}
+
+void rpw_softkeys(const char *const cap[6], unsigned lit_mask)
+{
+  for (int i = 0; i < 6; i++) {
+    int x = i * 80 + 3, y = RPL_SOFT_Y + 3, w = 74, h = 32, lit = (lit_mask >> i) & 1;
+    const char *c = cap && cap[i] ? cap[i] : "";
+    vibe_label(VB_F1 + i, c);
+    if (!c[0]) { vg_round(x, y, w, h, 5, RPC_CELL); continue; }
+    vg_round(x, y, w, h, 5, lit ? RPC_CREAM : RPC_PANEL_DK);
+    if (lit) vg_circle((float)x + 9.0f, (float)y + 9.0f, 3.5f, RPC_BLACK);
+    else vg_rect(x + 6, y + h - 5, w - 12, 1, RPC_CREAM);
+    text_fit(c, x + w / 2, y + 7, w - 6, VG_MED, VG_SMALL, lit ? RPC_BLACK : RPC_CREAM);
+    vf_key(VB_F1 + i, x, y, w, h);
+  }
+}
+
+void rpw_slider(int x, int y, int w, int h, float v01, uint32_t cap, const char *label, int selected)
+{
+  int lh = label ? 19 : 0, sy = y + 8, sh = h - lh - 16, cx = x + w / 2, cw = w - 10 > 26 ? 26 : w - 10, cy;
+  if (!(v01 >= 0.0f)) v01 = 0.0f;
+  if (v01 > 1.0f) v01 = 1.0f;
+  if (sh < 8) sh = 8;
+  vg_round(cx - 3, sy - 3, 6, sh + 6, 3, RPC_BLACK);
+  for (int i = 0; i <= 4; i++) vg_rect(cx - 12, sy + sh - i * sh / 4, 5, 1, RPC_CREAM);
+  cy = sy + sh - (int)((float)sh * v01 + 0.5f);
+  vg_round(cx - cw / 2 - 1, cy - 7, cw + 2, 14, 3, RPC_BLACK);
+  vg_round(cx - cw / 2, cy - 6, cw, 12, 2, cap);
+  vg_rect(cx - cw / 2 + 2, cy - 1, cw - 4, 2, RPC_BLACK);
+  if (label) {
+    if (selected) vg_round(x + 3, y + h - 18, w - 6, 17, 3, RPC_CREAM);
+    vg_text(label, cx, y + h - 17, selected ? VG_BOLD : VG_SMALL, selected ? RPC_BLACK : RPC_CREAM, VG_CENTER);
+  }
+}
+
+void rpw_led(int x, int y, int r, uint32_t color, float level)
+{
+  if (!(level >= 0.0f)) level = 0.0f;
+  if (level > 1.0f) level = 1.0f;
+  uint32_t c = vg_mix(vg_mix(color, RPC_BLACK, 0.78f), color, level);
+  vg_circle((float)x, (float)y, (float)r + 2.0f, RPC_BLACK);
+  vg_circle((float)x, (float)y, (float)r, c);
+  if (level > 0.5f) vg_circle((float)x - (float)r * 0.3f, (float)y - (float)r * 0.3f, (float)r * 0.32f, vg_mix(c, RPC_WHITE, level - 0.5f));
+}
+
+void rpw_jack(int x, int y, uint32_t color, int plugged)
+{
+  vg_circle((float)x, (float)y, 10.0f, RPC_SILVER);
+  vg_circle((float)x, (float)y, 8.0f, color);
+  vg_circle((float)x, (float)y, 4.5f, RPC_BLACK);
+  if (plugged) { vg_circle((float)x, (float)y, 6.5f, RPC_CREAM); vg_circle((float)x, (float)y, 2.5f, RPC_BLACK); }
+}
+
+void rpw_meter(int x, int y, int w, int h, float v01, uint32_t color)
+{
+  if (!(v01 >= 0.0f)) v01 = 0.0f;
+  if (v01 > 1.0f) v01 = 1.0f;
+  int f = (int)((float)(w - 4) * v01 + 0.5f);
+  vg_rect(x, y, w, h, RPC_BLACK);
+  if (f > 0) { vg_rect(x + 2, y + 2, f, h - 4, color); vg_rect(x + 1 + f, y + 1, 2, h - 2, RPC_CREAM); }
+}
+
+/* ---- the header and the tab row ---------------------------------------------------------------------------------- */
+static void pat_name(int p, char *b)
+{
+  if (p < 0) p = 0;
+  if (p >= RP_PATTERNS) p = RP_PATTERNS - 1;
+  b[0] = (char)('A' + p / 16); b[1] = (char)('0' + (p % 16 + 1) / 10); b[2] = (char)('0' + (p % 16 + 1) % 10); b[3] = 0;
+}
+
+#define HD_TRACK_X0 104
+#define HD_TRACK_X1 256
+
+static void draw_header(const rp_page *pg)
+{
+  char b[24], n[8], *p;
+  int t = UI.track, cue;
+  vg_rect(0, 0, 480, RPL_HEAD_H, RPC_PANEL);
+  vg_rect(8, 36, 464, 1, RPC_CREAM);
+  vg_text(pg->name, 10, 6, VG_BIG, RPC_CREAM, VG_LEFT);
+  /* the track: a slider cap in its colour, "T3", the sound's name (or the step whose locks are being edited) */
+  vg_round(HD_TRACK_X0 + 4, 6, 16, 24, 3, RPC_BLACK);
+  vg_round(HD_TRACK_X0 + 6, 8, 12, 20, 2, RPC_TRACK[t]);
+  vg_rect(HD_TRACK_X0 + 8, 17, 8, 2, RPC_BLACK);
+  p = rpui_app(b, "T"); rpui_app(p, vg_itoa(t + 1, n));
+  vg_text(b, HD_TRACK_X0 + 26, 6, VG_BIG, RPC_CREAM, VG_LEFT);
+  if (UI.held_step >= 0) {
+    p = rpui_app(b, "LOCK S"); rpui_app(p, vg_itoa(UI.held_step + 1, n));
+    vg_round(HD_TRACK_X0 + 52, 7, 92, 22, 3, RPC_LOCK);
+    vg_text(b, HD_TRACK_X0 + 98, 10, VG_BOLD, RPC_BLACK, VG_CENTER);
+  } else {
+    int i = 0; const char *s = rp_snd(t)->name;
+    for (; i < 11 && s[i]; i++) b[i] = s[i];
+    b[i] = 0;
+    while (i > 1 && vg_text_width(b, VG_MED) > HD_TRACK_X1 - HD_TRACK_X0 - 54) b[--i] = 0;
+    vg_text(b, HD_TRACK_X0 + 54, 10, VG_MED, RPC_CREAM, VG_LEFT);
+  }
+  /* the pattern; a cued one sits in a frame with an arrow and blinks gently until the sequencer follows */
+  cue = ST.cued >= 0 ? ST.cued : cue_want;
+  if (cue >= 0 && cue == ST.pattern && ST.cued < 0) cue = cue_want = -1;
+  if (cue >= 0) {
+    pat_name(cue, b);
+    vg_frame(258, 5, 50, 26, 1, RPC_CREAM);
+    vg_tri(262, 12, 262, 24, 268, 18, RPC_CREAM);
+    vg_text(b, 271, 6, VG_BIG, rpui_blink() ? RPC_CREAM : RPC_PANEL_DK, VG_LEFT);
+  } else { pat_name(ST.pattern, b); vg_text(b, 266, 6, VG_BIG, RPC_CREAM, VG_LEFT); }
+  /* tempo */
+  { int w = vg_text(vg_itoa((int)(ST.bpm + 0.5f), b), 316, 6, VG_BIG, RPC_CREAM, VG_LEFT); vg_text("BPM", 320 + w, 13, VG_SMALL, RPC_CREAM, VG_LEFT); }
+  /* transport: shape first, colour second */
+  vg_round(386, 5, 48, 27, 4, RPC_BLACK);
+  if (ST.playing) vg_tri(393, 11, 393, 26, 407, 18.5f, RPC_GREEN); else vg_rect(394, 12, 13, 13, RPC_CREAM);
+  if (RP.rec) vg_circle(421.0f, 18.5f, 6.5f, RPC_REC);
+  else { vg_circle(421.0f, 18.5f, 6.5f, RPC_DIM); vg_circle(421.0f, 18.5f, 4.5f, RPC_BLACK); }
+  /* the mascot listens to the output */
+  { float m = ST.peak_l > ST.peak_r ? ST.peak_l : ST.peak_r; rpw_possum(442, 2, 32, m > 1.0f ? 1.0f : m < 0.0f ? 0.0f : m); }
+}
+
+static void draw_tabs(const rp_page *pg)
+{
+  int n = pg->ntabs, cur = UI.tab[UI.page];
+  for (int i = 0; i < n; i++) {
+    int x, w, on = i == cur, tx;
+    tab_field(i, n, &x, &w);
+    vg_round(x, RPL_TAB_Y, w, RPL_TAB_H, 5, on ? RPC_CREAM : RPC_PANEL_DK);
+    if (on) vg_rect(x + 5, RPL_TAB_Y + RPL_TAB_H + 1, w - 10, 2, RPC_CREAM);   /* the open tab: inverted + underlined */
+    tx = x + w / 2;
+    if (UI.page == RPP_PLAY) {           /* a track: its cap colour */
+      int cx = x + 6;
+      uint32_t ink = on ? RPC_BLACK : RPC_CREAM;
+      vg_round(cx - 1, RPL_TAB_Y + 5, 12, 16, 2, RPC_BLACK);
+      if (rp_track_muted(i)) {           /* muted: the cap gives way to an X and the name is struck through */
+        vg_line((float)cx + 1, (float)RPL_TAB_Y + 8, (float)cx + 9, (float)RPL_TAB_Y + 18, 2.0f, RPC_CREAM);
+        vg_line((float)cx + 1, (float)RPL_TAB_Y + 18, (float)cx + 9, (float)RPL_TAB_Y + 8, 2.0f, RPC_CREAM);
+        vg_rect(x + 18, RPL_TAB_Y + 13, w - 22, 2, ink);
+      } else vg_rect(cx + 1, RPL_TAB_Y + 7, 8, 12, RPC_TRACK[i]);
+      tx = x + w / 2 + 8;
+    }
+    text_fit(pg->tabs[i], tx, RPL_TAB_Y + 5, w - 6, VG_MED, VG_SMALL, on ? RPC_BLACK : RPC_CREAM);
+    vf_button(FO_TAB + i, x, RPL_TAB_Y, w, RPL_TAB_H);
+  }
+}
+
+static void draw_toast(void)
+{
+  if (!toast[0]) return;
+  if ((int)(toast_until - rpui_ms()) <= 0) { toast[0] = 0; return; }
+  vg_round(102, 2, 280, 33, 6, RPC_BLACK);
+  vg_round(104, 4, 276, 29, 5, RPC_CREAM);
+  text_fit(toast, 242, 7, 266, VG_BIG, VG_MED, RPC_BLACK);
+}
+
+/* default pad lights: 1-8 the tracks (their colour, as bright as the vactrol lamp), 9-16 the mutes */
+static void default_pads(void)
+{
+  for (int t = 0; t < RP_TRACKS; t++) {
+    float g = ST.glow[t]; int m = rp_track_muted(t);
+    if (!(g >= 0.0f)) g = 0.0f;
+    if (g > 1.0f) g = 1.0f;
+    vibe_led_pad(t, RPC_TRACK[t], (t == UI.track ? 0.4f : 0.2f) + (t == UI.track ? 0.6f : 0.8f) * g);
+    vibe_led_pad(8 + t, m ? RPC_REC : RPC_WHITE, m ? 0.2f : 0.75f);   /* playing: bright white; muted: dim red */
+  }
+}
+
+void rp_ui_draw(uint16_t *fb)
+{
+  const rp_page *pg = PG[UI.page];
+  vg_begin(fb);
+  for (int i = 0; i < 6; i++) {
+    vibe_label(VB_K1 + i, KNAME[i]);
+    vibe_led_button(VB_K1 + i, RPC_CREAM, KPAGE[i] == UI.page ? 1.0f : 0.12f);
+  }
+  vibe_led_button(VB_PLAY, RPC_GREEN, ST.playing ? 1.0f : 0.12f);
+  vibe_led_button(VB_REC, RPC_REC, RP.rec ? 1.0f : 0.12f);
+  vibe_link_page(pg->name);
+  if (pg->pads) pg->pads(); else default_pads();
+  UI.frame++;
+  if (UI.help) {
+    vg_controls(pg->name, pg->help, pg->nhelp);
+    vf_begin(); vf_end(RPC_FOCUS);       /* nothing to frame in the overview */
+    return;
+  }
+  vg_clear(RPC_BG);
+  draw_header(pg);
+  vf_begin();
+  draw_tabs(pg);
+  if (pg->draw) pg->draw();
+  vf_end(RPC_FOCUS);
+  draw_toast();
+}
+
+/* ---- events ------------------------------------------------------------------------------------------------------ */
+static int global_keys(const vibe_event *e)
+{
+  const rp_page *pg = PG[UI.page];
+  if (e->type == VIBE_EV_TOUCH) {
+    int x = VIBE_TOUCH_X(e), y = VIBE_TOUCH_Y(e), tab;
+    if (e->id != VIBE_TOUCH_DOWN) return 0;
+    rpw_tabs_hit_test(x, y, &tab);
+    if (tab >= 0) { rpui_set_tab(tab); return 1; }
+    if (y < RPL_HEAD_H && x >= HD_TRACK_X0 && x < HD_TRACK_X1) { rpui_set_track((UI.track + 1) % RP_TRACKS); return 1; }
+    return 0;
+  }
+  if (e->type != VIBE_EV_BUTTON) return 0;
+  if (e->id >= VB_K1 && e->id <= VB_K6) { if (e->down) rpui_goto(KPAGE[e->id - VB_K1]); return 1; }
+  switch (e->id) {
+    case VB_RETURN: if (e->down) rpui_goto(RPP_PLAY); return 1;
+    case VB_LEFT: case VB_RIGHT:
+      if (pg->ntabs <= 0) return 0;
+      if (e->down) rpui_set_tab(UI.tab[UI.page] + (e->id == VB_LEFT ? -1 : 1));
+      return 1;
+    case VB_PLAY: if (e->down) rp_send(RP_CMD_PLAY, 0, UI.shift ? 1 : 0, 0, 0); return 1;
+    case VB_STOP: if (e->down) rp_send(RP_CMD_STOP, 0, 0, 0, 0); return 1;
+    case VB_REC:  if (e->down) { RP.rec = !RP.rec; rpui_toast(RP.rec ? "RECORD ARMED" : "RECORD OFF"); } return 1;
+    case VB_OCT_DOWN: case VB_OCT_UP:
+      if (e->down) {
+        char b[16], n[8], *p; int o = RP.keys.octave + (e->id == VB_OCT_UP ? 1 : -1);
+        if (o < -4) o = -4;
+        if (o > 4) o = 4;
+        RP.keys.octave = (int8_t)o; rp_edit_touch();
+        p = rpui_app(b, "OCTAVE "); if (o > 0) p = rpui_app(p, "+"); rpui_app(p, vg_itoa(o, n));
+        rpui_toast(b);
+      }
+      return 1;
+    default: return 0;
+  }
+}
+
+static void turn_sound(int steps)
+{
+  int t = UI.track, n = rp_factory_sound_count(), i = snd_idx[t];
+  if (n <= 0 || !steps) return;
+  if (i < 0) {                           /* where in the pool is this track's sound? (by name; else start at the top) */
+    for (int k = 0; k < n && i < 0; k++) if (!strcmp(rp_factory_sound_name(k), rp_snd(t)->name)) i = k;
+    if (i < 0) i = steps > 0 ? -1 : n;
+  }
+  i += steps;
+  if (i < 0) i = 0;
+  if (i >= n) i = n - 1;
+  snd_idx[t] = i;
+  rp_factory_sound(i, rp_snd(t));
+  rp_edit_touch();
+  rpui_toast(rp_factory_sound_name(i));
+}
+
+static void turn_pattern(int steps)
+{
+  char b[20];
+  int base = cue_want >= 0 ? cue_want : ST.cued >= 0 ? ST.cued : ST.pattern, p = base + steps;
+  if (!steps) return;
+  if (p < 0) p = 0;
+  if (p >= RP_PATTERNS) p = RP_PATTERNS - 1;
+  if (p == base) return;
+  cue_want = p;
+  rp_edit_select_pattern(p, 0);
+  pat_name(p, rpui_app(b, "PATTERN "));
+  rpui_toast(b);
+}
+
+static int global_defaults(const vibe_event *e)
+{
+  if (e->type == VIBE_EV_NOTE) return 0;
+  if (e->type == VIBE_EV_ENCODER) {
+    if (e->id == VE_A) { int s = rpui_steps(4, e->value); if (s) rpui_set_track(UI.track + s); }
+    else if (e->id == VE_B) turn_sound(rpui_steps(5, e->value));
+    else if (e->id == VE_DATA) turn_pattern(rpui_steps(6, e->value));
+    return 1;
+  }
+  if (e->type == VIBE_EV_PAD) {
+    int t = e->id & 7;
+    if (e->id >= 16) return 1;
+    if (e->id < 8) {
+      if (pad_note[t]) { rp_send(RP_CMD_NOTE_OFF, t, pad_note[t] - 1, 0, 0); pad_note[t] = 0; }
+      if (e->down) {
+        rpui_set_track(t);
+        pad_note[t] = track_note(t) + 1;
+        rp_send(RP_CMD_NOTE_ON, t, pad_note[t] - 1, 0, e->value > 0.05f ? e->value : 0.8f);
+      }
+    } else if (e->down) rpui_mute_toggle(t);
+    return 1;
+  }
+  return 1;
+}
+
+static int page_first(const vibe_event *e)
+{
+  if (e->type == VIBE_EV_PAD || e->type == VIBE_EV_NOTE || e->type == VIBE_EV_ENCODER) return 1;
+  return e->type == VIBE_EV_BUTTON && (e->id <= VB_F6 || e->id == VB_DATA_PUSH);
+}
+
+int rp_ui_event(const vibe_event *e)
+{
+  const rp_page *pg = PG[UI.page];
+  int id = -1, r, asked = 0;
+  if (e->type != VIBE_EV_BUTTON && e->type != VIBE_EV_ENCODER && e->type != VIBE_EV_PAD && e->type != VIBE_EV_TOUCH &&
+      e->type != VIBE_EV_NOTE) return 0;                                                            /* 0 */
+  r = vf_event(e, &id);                                                                             /* 1 */
+  if (r == VF_PRESS && id >= FO_TAB && id < FO_TAB + 16) rpui_set_tab(id - FO_TAB);
+  if (r != VF_NO) return 1;
+  if (e->type == VIBE_EV_BUTTON && e->id == VB_SHIFT) { UI.shift = e->down ? 1 : 0; return 1; }     /* 2 */
+  if (UI.help) {                                                                                    /* 3 */
+    if (e->type == VIBE_EV_NOTE) return 0;
+    if (e->type == VIBE_EV_BUTTON && e->down && (e->id == VB_HOME || e->id == VB_RETURN)) UI.help = 0;
+    return 1;
+  }
+  if (e->type == VIBE_EV_BUTTON && e->id == VB_HOME) { if (e->down) { release_held(); UI.help = 1; } return 1; }   /* 4 */
+  if ((UI.page == RPP_SEQ || UI.page == RPP_MATRIX) && page_first(e)) {                             /* 5 */
+    asked = 1;
+    if (pg->event && pg->event(e)) return 1;
+  }
+  if (global_keys(e)) return 1;                                                                     /* 6 */
+  if (!asked && pg->event && pg->event(e)) return 1;                                                /* 7 */
+  return global_defaults(e);                                                                        /* 8 */
+}
+
+void rp_ui_init(void)
+{
+  memset(&UI, 0, sizeof UI);
+  UI.held_step = -1;
+  UI.page = RPP_PLAY;
+  for (int t = 0; t < RP_TRACKS; t++) { snd_idx[t] = -1; pad_note[t] = 0; }
+  for (int i = 0; i < 8; i++) acc[i] = 0;
+  toast[0] = 0; trig_note = 0; fill_on = 0; cue_want = -1; turn_param = -1; turn_acc = 0;
+  vf_mode(VF_ON_HOLD);                   /* DATA is the pattern here: ENTER held 0.6 s turns FOCUS on */
+  vf_clicks(1);                          /* a click on a value, a soft key or a tab does what the control does */
+  if (PG[UI.page]->enter) PG[UI.page]->enter();
+}

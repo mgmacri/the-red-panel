@@ -1,0 +1,3314 @@
+# THE RED PANEL – Software Requirements Specification (SRS)
+
+> **Summary**
+>
+> - **What this is.** The requirements for THE RED PANEL, a West Coast synthesiser firmware for the VIBE FM SDK.
+> - **How it is organised.** Milestones > Epics > Features > Stories > Tasks, classified by [`TAXONOMY.md`](TAXONOMY.md).
+> - **Size.** 7 milestones, 26 epics, 73 features, 82 stories, 245 tasks. 127 functional requirements,
+>   28 non-functional requirements, 15 constraints.
+> - **How to use it.** Find your work by ID in section 7. Check the brief in section 10. Open questions for the owner are
+>   in section 11.
+> - **Status.** Written on 16 Dec 2026 while the build is running. Nothing is claimed as implemented unless the
+>   repository proves it. The integrator updates statuses at the end.
+
+| | |
+|---|---|
+| Document ID | RP-SRS |
+| Version | 0.1 (draft for the hackathon) |
+| Owner | Matt Macri |
+| Author | DOCS agent |
+| Standard | Shaped after ISO/IEC/IEEE 29148, kept lean |
+| Related | [`TAXONOMY.md`](TAXONOMY.md) · [`FUTURE-MODULES.md`](FUTURE-MODULES.md) · [`playbook/`](playbook/README.md) · [`adr/`](adr/README.md) · [`../ARCHITECTURE.md`](../ARCHITECTURE.md) |
+
+**Contents:** [1 Purpose](#1-purpose) · [2 Scope](#2-scope) · [3 Stakeholders](#3-stakeholders) ·
+[4 Product perspective](#4-product-perspective) · [5 Assumptions and dependencies](#5-assumptions-and-dependencies) ·
+[6 How to read the requirements](#6-how-to-read-the-requirements) · [7 Requirements](#7-requirements) ·
+[8 Non-functional requirements](#8-non-functional-requirements) · [9 Constraints](#9-constraints) ·
+[10 Traceability matrix](#10-traceability-matrix) · [11 Open issues and validation](#11-open-issues-and-validation) ·
+[12 Risk register](#12-risk-register) · [Appendix A](#appendix-a-requirement-catalogue)
+
+## 1. Purpose
+
+This document says what THE RED PANEL must do and how we will know that it does.
+
+It serves three readers:
+
+- **The owner.** To check that every line of the brief is covered (section 10) and to see what needs a decision (section 11).
+- **The agents.** To know what "done" means for each piece of work (section 7).
+- **The integrator.** To verify the release (sections 7 to 9).
+
+The technical contract is in the code: `firmware/red-panel/rp.h` and `rp_ui.h`. If this document and the contract
+disagree, **the contract wins** and this document is corrected.
+
+## 2. Scope
+
+THE RED PANEL is a firmware ("native Vibe") for the VIBE FM platform. It is named after Buchla's red-panel modules.
+It is built in a two-day hackathon (16 to 18 December 2026) for the VIBE Box Challenge.
+
+| In scope | Out of scope |
+|---|---|
+| Eight monophonic West Coast voices: harmonic oscillator, modulation oscillator, wavefolder, wood body, low pass gate | Polyphony within a track |
+| Modulation sources and an 8 x 8 matrix router toggled from the pads | Sample playback, audio input processing |
+| A Digitakt-style sequencer with song mode | MIDI output, clock output |
+| A Music Easel style keyboard mode | A custom Editor page (SDK 16), a stage (SDK 23) |
+| Exactly two effects: spring reverb, levelling amplifier | Any third effect (delay, chorus, tape echo ...) |
+| Buchla-coloured screen, opossum mascot, icon | Changes to the SDK, the host or the emulator |
+| Storage, DAW parameters, mixer, `vibe-check` compliance | Controller-specific code |
+| SRS, taxonomy, playbook, ADRs, operator manual, video | Circuit-exact emulation or use of any product's code or artwork |
+| A ranked list of future modules (M6, optional) | Building those modules, unless the owner says so |
+
+## 3. Stakeholders
+
+| ID | Stakeholder | Interest | How they are served |
+|---|---|---|---|
+| STK-1 | **Owner** (Matt Macri) | The brief is met; few interruptions; a submission by the deadline | Traceability (section 10); short approval list (section 11) |
+| STK-2 | **Players**: keyboard players, sequencer programmers, sound designers | A playable, good-sounding instrument | Milestones M1 to M4 |
+| STK-3 | **Neurodivergent players and players with limited dexterity** | A calm, predictable, readable instrument that needs no fast or held gestures | NFR-A11Y-001 to NFR-A11Y-013 |
+| STK-4 | **VIBE Box players** (no pads, no keys) | Everything works with encoders, buttons and touch | NFR-A11Y-004, NFR-A11Y-005 |
+| STK-5 | **DAW users** | Automation, mixer, sync | E5.1 |
+| STK-6 | **The agent swarm** (roles in section 6.3) | Clear contracts, clear ownership, clear "done" | The contract; [`playbook/`](playbook/README.md) |
+| STK-7 | **SDK maintainers and the hub** | A compliant firmware; useful feedback | `vibe-check`; [`playbook/engineering-feedback.md`](playbook/engineering-feedback.md) |
+| STK-8 | **Makers of the instruments that inspired this one** | Their names and artwork are not misused | NFR-COMP-003, CON-010 |
+
+## 4. Product perspective
+
+### 4.1 The platform
+
+A VIBE FM firmware is plain C compiled to one WebAssembly file. The same file runs as a plugin (VST3 / AU / CLAP), in
+the browser emulator and natively on the VIBE FM hardware (a quad-core ARM Cortex-A53).
+
+| Platform fact | Value |
+|---|---|
+| Entry points | Four callbacks: `vibe_on_init`, `vibe_on_event`, `vibe_on_audio`, `vibe_on_draw` |
+| Flows | Two: **audio** (`vibe_on_audio`) and **control** (everything else). They may run at the same time |
+| Display | 480 x 320 pixels, colour, touch on some hosts |
+| Controls (VIBE FM) | 25 keys, 16 RGB pads, encoders 1 - 4, A, B, DATA, F1 - F6, K1 - K6, SHIFT, OCT -/+, ENTER, RETURN, HOME, REC, STOP, PLAY |
+| Controls (VIBE Box) | **No keys, no pads, no ENTER.** Encoders, buttons and a touch screen. Notes arrive over MIDI |
+| Sample rate | Given by the host: 44.1 kHz to 96 kHz |
+| Block size | 1 to 256 frames, changes from call to call |
+| Compliance tool | `vibe-check` must end with `PASSED` |
+
+### 4.2 Hard constraints from the platform
+
+These come from the SDK. Breaking one fails the build or `vibe-check`. They are listed as constraints in section 9.
+
+- No heap, no libc, no `<math.h>`. All memory is static. Maths comes from the SDK (`vd_*`).
+- Nothing runs at load time except constant data.
+- The audio flow never logs, stores, draws or loops without bound. No NaN. Output within +/-1.
+- Data shared by the two flows: 32 bits or less with one writer, or a single-writer / single-reader ring.
+- The house layout, FOCUS, HOME help and "it plays at once" are house rules.
+
+### 4.3 The product in one picture
+
+```
+keys / MIDI / pads / encoders ──► control flow ──► RP (project)  ──┐
+                                        │ rp_send()                │ read
+                                        ▼                          ▼
+audio flow:  commands ► sequencer + keyboard ► 8 x voice ► mix ► spring ► levelling amplifier ► master ► out
+             voice = mod sources ► matrix ► harmonic osc (FM / AM) ► wavefolder ► wood ► low pass gate ► level / pan / send
+                                        │
+                                        ▼ ST (status) ──► display, pad lights
+```
+
+### 4.4 Inspirations
+
+The instrument is in the tradition of Buchla, Verbos and Make Noise instruments, the Teletronix LA-2A and the Elektron
+Digitakt. These names are used **only to say what inspired a behaviour**. No code, artwork or trademark of theirs is
+used. See NFR-COMP-003.
+
+## 5. Assumptions and dependencies
+
+| ID | Assumption or dependency | If it is wrong |
+|---|---|---|
+| A-1 | The VIBE FM SDK in `sdk/` is not changed during the build, and is never edited by us | Re-run the quality gate; file the difference as engineering feedback |
+| A-2 | Zig 0.13.0, clang (with ASan / UBSan) and Node are available in the build environment | The gate cannot run; the integrator reports it to the owner |
+| A-3 | No VIBE hardware is available. Hardware behaviour is inferred from `vibe-check` and the SDK documents | CPU and touch behaviour on the device stay unverified (OI-10) |
+| A-4 | The reference video for the low pass gate cannot be reached from the build environment | The match is judged by the owner's ears (OI-01) |
+| A-5 | The owner is reachable for a small number of approvals but is not watching the build | Agents proceed on documented defaults (section 11) |
+| A-6 | The challenge deadline is 18 Dec 2026 23:59 CET | The SDK README names 15 December: the owner confirms (OI-06) |
+| A-7 | Only the owner can submit to the hub and publish a video | The swarm prepares everything else (F5.4.3, F5.4.4) |
+| A-8 | Numbers marked † are targets set by this SRS, not taken from the contract | Module notes may refine them; the integrator updates the story |
+
+## 6. How to read the requirements
+
+### 6.1 The hierarchy
+
+| Level | ID example | Meaning (full definitions in [`TAXONOMY.md`](TAXONOMY.md)) |
+|---|---|---|
+| Milestone | `M1` | A stage of the hackathon with exit criteria |
+| Epic | `E1.4` | A large capability, usually one module |
+| Feature | `F1.4.1` | One thing the product can do |
+| Story | `S1.4.1.1` | One need of one user, with acceptance criteria |
+| Task | `T1.4.1.1.a` | Half a day or less of work for one agent |
+
+### 6.2 What each story shows
+
+- A **facet row**: domain, requirement type, priority (MoSCoW), risk, verification method, status.
+- The **story** in the form "As a ..., I want ..., so that ...".
+- The **requirements** it delivers (`REQ-<DOMAIN>-nnn`) and the non-functional requirements it also verifies.
+- **Acceptance criteria** in Gherkin (Given / When / Then). They are written to be tested by a machine where possible.
+- A **task table**. Tasks inherit the story's priority and risk. Each has an owner role, a verification method and a status.
+
+A dagger (†) marks a number that this SRS set as a target. All other numbers come from the contract or the owner's brief.
+
+### 6.3 Owner roles
+
+| Role | Owns (from `ARCHITECTURE.md`) |
+|---|---|
+| INTEGRATOR | `rp.h`, `rp_ui.h`, `rp_core.c`, tools, integration, commits, the quality gate |
+| OSC | `rp_osc.c` |
+| LPG | `rp_lpg.c` |
+| FX | `rp_spring.c`, `rp_comp.c`, `rp_fx_params.c` |
+| VOICE | `rp_voice.c`, `rp_mod.c`, `rp_keys.c`, `rp_params.c`, `rp_factory.c`, `rp_map.h` |
+| SEQ | `rp_seq.c`, `rp_edit.c` |
+| PLATFORM | `main.c`, `rp_store.c`, `rp_daw.c`, `tools/test.sh`, `.github/workflows/ci.yml`, `README.md` |
+| UI-CORE | `rp_ui.c`, `rp_ui_pages.c` |
+| UI-SEQ | `rp_ui_seq.c`, `rp_ui_matrix.c` |
+| DOCS | `docs/SRS.md`, `docs/TAXONOMY.md`, `docs/FUTURE-MODULES.md`, `docs/playbook/`, `docs/adr/` |
+| MANUAL | `docs/OPERATOR-MANUAL.md` (a later agent) |
+| ART | `rp_mascot.c`, `icon.png`, `art/` |
+| OWNER | Approvals, listening tests, hub submission, video |
+
+## 7. Requirements
+
+### 7.1 Map of milestones and epics
+
+| Milestone | Epics |
+|---|---|
+| **M0 Foundations** | E0.1 Toolchain and build · E0.2 The contract · E0.3 Test harness and CI · E0.4 Engineering process |
+| **M1 The Voice** | E1.1 Harmonic oscillator · E1.2 Modulation oscillator · E1.3 Timbre: wavefolder and wood · E1.4 Low pass gate · E1.5 Modulation sources · E1.6 Voice glue |
+| **M2 The Player** | E2.1 Matrix router · E2.2 Easel keyboard mode · E2.3 UI core and look · E2.4 Mascot |
+| **M3 The Sequencer** | E3.1 Sequencer engine · E3.2 Patterns and performance · E3.3 Song mode · E3.4 Sequencer UI |
+| **M4 Effects and Mix** | E4.1 Spring reverb · E4.2 Levelling amplifier · E4.3 Mixer and master |
+| **M5 Ship** | E5.1 Platform integration · E5.2 Compliance and performance · E5.3 Documentation · E5.4 Release |
+| **M6 Stretch** | E6.1 Future modules |
+
+### 7.2 Status roll-up (tasks)
+
+| Milestone | proposed | ready | in progress | done | deferred | Total |
+|---|---|---|---|---|---|---|
+| M0 | 0 | 9 | 1 | 20 | 0 | 30 |
+| M1 | 0 | 3 | 20 | 32 | 0 | 55 |
+| M2 | 1 | 6 | 1 | 41 | 0 | 49 |
+| M3 | 0 | 3 | 0 | 47 | 0 | 50 |
+| M4 | 0 | 2 | 0 | 16 | 0 | 18 |
+| M5 | 0 | 24 | 0 | 15 | 0 | 39 |
+| M6 | 0 | 0 | 0 | 1 | 3 | 4 |
+| **All** | 1 | 47 | 22 | 172 | 3 | 245 |
+
+**How to read the statuses (16 Dec 2026, build still running).**
+
+- A **task** is `done` when the repository proves it: the scaffold commit, a document in `docs/`, or the owner role's
+  notes file reporting it built with its own checks passing (so far: `notes/art.md`, `notes/lpg.md`, `notes/platform.md`,
+  `notes/seq.md`, `notes/ui-core.md`, `notes/ui-seq.md`, `notes/voice.md`, `notes/fx.md`). This is the task-level definition of done: private checks and a hand-over.
+- A **story** stays `in progress` until the integrator has seen its acceptance criteria pass **in the linked firmware**.
+  No story about the instrument itself is claimed as done yet.
+- OSC had no notes file at the time of writing; its tasks keep `in progress`.
+- The integrator updates this table at the end.
+
+### M0 · Foundations
+
+| | |
+|---|---|
+| **Goal** | Everything the swarm needs before it can write modules in parallel: a toolchain, a contract and tests. |
+| **Exit criteria** | The contract headers compile; one command builds; one command tests a module; the process documents exist. |
+
+#### E0.1 · Toolchain and build
+
+##### F0.1.1 · One-command build
+
+###### S0.1.1.1 · Build the firmware with one command
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| PLATFORM | constraint | Must | L | inspection | done |
+
+**Story.** As a integrator, I want to build, check and play the firmware with one command, so that I never lose time on build steps.
+
+**Requirements.**
+
+- **REQ-PLATFORM-001** (constraint, Must, inspection): The project shall build to one `.wasm` and one `.zip` with a single command.
+
+**Acceptance criteria.**
+
+```gherkin
+Given a clone with `sdk/` linked and Zig 0.13.0 available
+When I run `sh tools/build.sh`
+Then `build/red-panel.wasm` and `build/red-panel.zip` exist and the exit code is 0
+  And `sh tools/build.sh check` also runs `vibe-check` on the result
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T0.1.1.1.a | Write `tools/build.sh` (build, `check`, `emu`) | PLATFORM | INTEGRATOR | inspection | done |
+| T0.1.1.1.b | Create `firmware/red-panel/firmware.json` (name, version, author, description, licence) | PLATFORM | INTEGRATOR | inspection | done |
+
+##### F0.1.2 · Private per-module builds
+
+###### S0.1.2.1 · Check my module without the others
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| QA | constraint | Must | L | inspection | done |
+
+**Story.** As a module agent, I want to compile only my files for the real target, so that I am not blocked by modules that are still being written.
+
+**Requirements.**
+
+- **REQ-QA-001** (constraint, Must, inspection): Each module shall be checkable for the wasm target on its own, without linking the whole firmware.
+
+**Acceptance criteria.**
+
+```gherkin
+Given only my `.c` files and the contract headers
+When I run `sh tests/native/wasmcheck.sh firmware/red-panel/<my>.c`
+Then it prints `ok` per file with no warnings
+  And it fails with a clear message if a libc or libm symbol is used
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T0.1.2.1.a | Write `tests/native/wasmcheck.sh` (compile-only, forbidden-symbol scan) | QA | INTEGRATOR | inspection | done |
+| T0.1.2.1.b | Write `tools/private-build.sh` (subset + stubs to `build/private/<id>.wasm`) | QA | INTEGRATOR | inspection | done |
+
+#### E0.2 · The contract
+
+##### F0.2.1 · Shared types and module APIs (`rp.h`)
+
+###### S0.2.1.1 · One header that every module agrees on
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| PLATFORM | constraint | Must | H | inspection | done |
+
+**Story.** As a module agent, I want one header with every shared type and every module's API, so that ten agents can write code at the same time without talking.
+
+**Requirements.**
+
+- **REQ-PLATFORM-002** (constraint, Must, inspection): All shared types, state and module APIs shall be declared in `rp.h`, tagged with the flow allowed to call them.
+- **REQ-PLATFORM-003** (constraint, Must, inspection): Track parameters shall be stored normalised 0..1 and described by one descriptor table (`RP_PARAM[]`); their order is append-only.
+
+**Acceptance criteria.**
+
+```gherkin
+Given `rp.h`
+When any module includes it
+Then it finds the 48 track parameters, the 8 x 8 matrix, the sequencer data, the keyboard config, the 9 effect parameters, `RP`, `ST`, the command set and every module API
+  And every function is tagged [A], [C], [I] or [*] for the flow that may call it
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T0.2.1.1.a | Write `rp.h`: parameters, matrix, sequencer, keys, fx, RP, ST, commands, module APIs | PLATFORM | INTEGRATOR | inspection | done |
+| T0.2.1.1.b | Fold `notes/*-contract.md` issues back into `rp.h` at integration | PLATFORM | INTEGRATOR | inspection | ready |
+
+##### F0.2.2 · The UI contract (`rp_ui.h`)
+
+###### S0.2.2.1 · One look and one layout for every page
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| UI | constraint | Must | M | inspection | done |
+
+**Story.** As a UI agent, I want a shared palette, layout grid, widget set and page interface, so that pages written by different agents look and behave alike.
+
+**Requirements.**
+
+- **REQ-UI-001** (constraint, Must, inspection): All pages shall use the shared palette, layout constants, widgets and page interface of `rp_ui.h`.
+
+**Acceptance criteria.**
+
+```gherkin
+Given `rp_ui.h`
+When a page is written
+Then it uses only the `RPC_*` palette, the `RPL_*` layout constants and the `rpw_*` widgets
+  And it plugs in through one `rp_page` record (draw, event, pads, help)
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T0.2.2.1.a | Write `rp_ui.h`: palette, 480 x 320 house layout, page interface, UI state, widgets | UI | INTEGRATOR | inspection | done |
+
+##### F0.2.3 · Project, status and the command ring (`rp_core.c`)
+
+###### S0.2.3.1 · Safe hand-over between the two flows
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| PLATFORM | functional | Must | H | unit test | in progress |
+
+**Story.** As a module agent, I want the control flow and the audio flow to share data by fixed rules, so that the firmware never glitches or races on a multi-core device.
+
+**Requirements.**
+
+- **REQ-PLATFORM-004** (constraint, Must, inspection): Only the control flow shall write `RP`; only the audio flow shall write `ST`; every field shared across flows shall be at most 32 bits.
+- **REQ-PLATFORM-005** (functional, Must, unit test): Control-to-audio requests shall travel through a single-writer / single-reader ring that drops (and reports) when full.
+
+**Also verifies.** NFR-RT-002
+
+**Acceptance criteria.**
+
+```gherkin
+Given the control flow pushes 256 commands without the audio flow running
+When it pushes one more
+Then `rp_cmd_push` returns 0 and nothing is overwritten
+  And when the audio flow pops, the commands arrive in order and unchanged
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T0.2.3.1.a | Write `rp_core.c`: `RP`, `ST`, the ring with `VIBE_RELEASE` / `VIBE_ACQUIRE`, `rp_core_init` | PLATFORM | INTEGRATOR | inspection | done |
+| T0.2.3.1.b | Unit test the ring: order, full, empty, wrap-around | PLATFORM | INTEGRATOR | unit test | ready |
+
+#### E0.3 · Test harness and CI
+
+##### F0.3.1 · Native unit tests
+
+###### S0.3.1.1 · Unit-test a module on the host with the device's maths
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| QA | functional | Must | M | inspection | done |
+
+**Story.** As a module agent, I want to run my module natively with sanitizers and the SDK's own `vd_*` maths, so that a pass on my machine means the same numbers as on the device.
+
+**Requirements.**
+
+- **REQ-QA-002** (constraint, Must, unit test): Every module shall have native unit tests that run with ASan / UBSan against the SDK's own `vd_*` maths and exit non-zero on failure.
+
+**Acceptance criteria.**
+
+```gherkin
+Given `tests/native/test_<module>.c` and my module
+When I run `sh tests/native/run.sh tests/native/test_<module>.c firmware/red-panel/<my>.c`
+Then the test builds with ASan and UBSan, prints PASS or FAIL lines and exits 0 only if all pass
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T0.3.1.1.a | Write `tests/native/run.sh` (clang, ASan / UBSan, per-caller binary) | QA | INTEGRATOR | inspection | done |
+| T0.3.1.1.b | Write `tests/native/mkshim.sh` (extract the SDK's `vd_*` maths to `vd_native.c`) | QA | INTEGRATOR | inspection | done |
+
+##### F0.3.2 · Scripted end-to-end tests
+
+###### S0.3.2.1 · Replay a performance and keep the evidence
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| QA | functional | Should | M | scripted wasmtest | ready |
+
+**Story.** As a integrator, I want scripted performances that render audio to WAV and the screen to PNG, so that I can check the whole firmware without a DAW or a device.
+
+**Requirements.**
+
+- **REQ-QA-003** (functional, Should, scripted wasmtest): The linked firmware shall have scripted `wasmtest` performances covering each page and the main play paths.
+
+**Also verifies.** NFR-PERF-002
+
+**Acceptance criteria.**
+
+```gherkin
+Given a linked `build/red-panel.wasm` and a script in `tests/scripts/`
+When I run `node sdk/tools/wasmtest.mjs build/red-panel.wasm tests/scripts/<name>.json build/out/<name>`
+Then `audio.wav` and the named screenshots are written
+  And the reported `draw_max_ms` is at most 5 ms
+```
+
+**Reported so far.** `draw_max_ms` 2.1 ms (mean 0.23 ms) on UI-CORE's private build (`notes/ui-core.md`).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T0.3.2.1.a | Scripts `boot.json`, `play.json`, `tour.json`, `torture.json` with `expect` blocks | QA | PLATFORM | scripted wasmtest | done |
+| T0.3.2.1.b | Script `ui-tour.json`: 30 screenshots of every page, tab, HOME overview, locks, FOCUS | QA | UI-CORE | scripted wasmtest | done |
+| T0.3.2.1.c | Script `uiseq-tour.json`: the SEQ and MATRIX pages | QA | UI-SEQ | scripted wasmtest | done |
+| T0.3.2.1.d | Script `nopads.json`: reach and edit a step, a route and a mute with encoders and buttons only | QA | INTEGRATOR | scripted wasmtest | ready |
+| T0.3.2.1.e | Run every script against the integrator's linked build and review the screenshots | QA | INTEGRATOR | scripted wasmtest | ready |
+
+##### F0.3.3 · The quality gate
+
+###### S0.3.3.1 · One gate before every commit to main
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| QA | compliance | Must | M | vibe-check | in progress |
+
+**Story.** As a integrator, I want one ordered list of checks that must be green, so that nothing broken is committed.
+
+**Requirements.**
+
+- **REQ-QA-004** (compliance, Must, vibe-check): A change shall be committed to main only after the quality gate is green: wasmcheck, native tests, build, `vibe-check`, smoke script.
+
+**Acceptance criteria.**
+
+```gherkin
+Given a candidate change
+When I run `sh tools/test.sh` (native unit tests, warning check, full build, `vibe-check`, every script)
+Then the exit code is 0 and `vibe-check` ends with `PASSED`
+  And every script shows no NaN, a peak of at most 1.0 and its own `expect` block met
+  And otherwise the change is not committed
+```
+
+**Reported so far.** `tools/test.sh --skeleton` (PLATFORM's skeleton with stubs): `vibe-check` PASSED, four scripts ok. The full mode and the GitHub workflow have not been run yet (`notes/platform.md`).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T0.3.3.1.a | Write `tools/test.sh`: native tests, warning check, build + `vibe-check`, every script; `--skeleton`, `--native` | QA | PLATFORM | inspection | done |
+| T0.3.3.1.b | Write `.github/workflows/ci.yml` (SDK pinned to a commit, Zig 0.13.0, Node) | QA | PLATFORM | inspection | done |
+| T0.3.3.1.c | Run `sh tools/test.sh` in full mode on the linked firmware | QA | INTEGRATOR | vibe-check | ready |
+| T0.3.3.1.d | Run the CI workflow once on a real runner (needs the repository on GitHub) | QA | OWNER | inspection | ready |
+| T0.3.3.1.e | Record the gate result in the commit message of each integration commit | QA | INTEGRATOR | inspection | ready |
+
+#### E0.4 · Engineering process
+
+##### F0.4.1 · Requirements and taxonomy
+
+###### S0.4.1.1 · A requirement set the owner can trace
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| DOCS | compliance | Must | L | inspection | done |
+
+**Story.** As a owner, I want an SRS built as milestones, epics, features, stories and tasks with a taxonomy, so that every line of my brief can be followed to a test.
+
+**Requirements.**
+
+- **REQ-DOCS-001** (compliance, Must, inspection): The project shall have an SRS organised as Milestone > Epic > Feature > Story > Task, classified by a written taxonomy.
+- **REQ-DOCS-002** (compliance, Must, inspection): Every line of the owner's brief shall trace to requirement IDs and a verification method.
+
+**Also verifies.** NFR-DOC-001
+
+**Acceptance criteria.**
+
+```gherkin
+Given `docs/SRS.md` and `docs/TAXONOMY.md`
+When I pick any line of the brief in the traceability matrix
+Then I find at least one requirement ID, one story and one verification method for it
+  And every ID follows the grammar in the taxonomy
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T0.4.1.1.a | Write `docs/TAXONOMY.md` (levels, ID grammar, facets, glossary) | DOCS | DOCS | inspection | done |
+| T0.4.1.1.b | Write `docs/SRS.md` (this document) | DOCS | DOCS | inspection | done |
+| T0.4.1.1.c | Update statuses in the SRS from `notes/*.md` at the end of the build | DOCS | INTEGRATOR | inspection | ready |
+
+##### F0.4.2 · Playbook and decision records
+
+###### S0.4.2.1 · Engineering fundamentals that fit a two-day swarm
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| DOCS | compliance | Must | L | inspection | done |
+
+**Story.** As a owner, I want the ISE Engineering Fundamentals Playbook applied to this project, so that speed does not cost quality.
+
+**Requirements.**
+
+- **REQ-DOCS-003** (compliance, Must, inspection): The project shall apply the ISE Engineering Fundamentals Playbook and record which practices are adopted, adapted or skipped.
+- **REQ-DOCS-004** (compliance, Should, inspection): Significant design decisions shall be recorded as ADRs in `docs/adr/`.
+
+**Acceptance criteria.**
+
+```gherkin
+Given `docs/playbook/`
+When I open `README.md`
+Then each playbook practice is marked adopted, adapted or skipped, with a reason
+  And there is a definition of done, a test strategy, a code-review checklist and an agent-swarm protocol
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T0.4.2.1.a | Write the playbook pages in `docs/playbook/` | DOCS | DOCS | inspection | done |
+| T0.4.2.1.b | Write ADR 0001 - 0012 in `docs/adr/` | DOCS | DOCS | inspection | done |
+| T0.4.2.1.c | Run the retrospective and fill `retrospective-template.md` | DOCS | INTEGRATOR | inspection | ready |
+
+##### F0.4.3 · Swarm working agreement
+
+###### S0.4.3.1 · Push forward without the owner
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| DOCS | usability | Must | M | inspection | in progress |
+
+**Story.** As a owner, I want the agents to keep working without me and to ask only when truly stuck, so that my two days are spent on decisions only I can make.
+
+**Requirements.**
+
+- **REQ-DOCS-005** (usability, Must, inspection): Agents shall work without the owner and raise only brief, actionable approval requests when blocked.
+- **REQ-DOCS-006** (constraint, Must, inspection): Each agent shall edit only the files it owns and hand over through `notes/<module>.md`.
+
+**Acceptance criteria.**
+
+```gherkin
+Given an agent is blocked by something only the owner can decide
+When it asks
+Then the request is brief, states one decision, gives options and a default, and says what happens if there is no answer
+  And contract problems never block: they go to `notes/<module>-contract.md` and the agent works around them
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T0.4.3.1.a | Write the working agreements in `ARCHITECTURE.md` | DOCS | INTEGRATOR | inspection | done |
+| T0.4.3.1.b | Write `docs/playbook/agent-swarm-protocol.md` (ownership, hand-offs, approval gates) | DOCS | DOCS | inspection | done |
+| T0.4.3.1.c | Collect open approvals into one short list for the owner (SRS section 11) | DOCS | INTEGRATOR | inspection | in progress |
+
+### M1 · The Voice
+
+| | |
+|---|---|
+| **Goal** | One monophonic West Coast voice per track: harmonic oscillator, modulation oscillator, wavefolder, wood body, low pass gate, modulation sources. |
+| **Exit criteria** | Each DSP module passes its native unit tests and `wasmcheck`; a struck note rings and decays like a plucked low pass gate. |
+
+#### E1.1 · Harmonic oscillator
+
+##### F1.1.1 · Eight harmonics
+
+###### S1.1.1.1 · Mix eight harmonics with eight sliders
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| DSP-OSC | functional | Must | M | unit test | in progress |
+
+**Story.** As a sound designer, I want eight sliders that set the level of harmonics 1 to 8, so that I can build a tone additively, as on a harmonic oscillator.
+
+**Requirements.**
+
+- **REQ-OSC-001** (functional, Must, unit test): The oscillator shall produce harmonics 1 - 8 of the principal pitch, each with its own level (`RP_H1` .. `RP_H8`).
+- **REQ-OSC-002** (functional, Must, unit test): The oscillator output shall stay at a nominal peak of +/-1 and contain no NaN or infinity for any parameter values.
+
+**Acceptance criteria.**
+
+```gherkin
+Given a note at 220 Hz with FOLD, WOOD, FM and AM at 0 and SCAN MIX at 0
+When only slider H3 is up
+Then the spectrum has its peak at 660 Hz and every other harmonic is at least 40 dB lower †
+  And with all sliders down the output is silent (below -90 dBFS †)
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.1.1.1.a | Build a pure sine table at init (`vd_sin` is a parabolic approximation) | DSP-OSC | OSC | unit test | in progress |
+| T1.1.1.1.b | Render eight phase-locked partials with per-chunk level interpolation | DSP-OSC | OSC | unit test | in progress |
+| T1.1.1.1.c | Test: each slider alone gives its harmonic; all down gives silence | DSP-OSC | OSC | unit test | in progress |
+| T1.1.1.1.d | Test: random parameters for 10 s give no NaN and \|out\| within the nominal range | DSP-OSC | OSC | unit test | in progress |
+
+###### S1.1.1.2 · Hear no aliasing at high notes
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| DSP-OSC | functional | Should | M | unit test | in progress |
+
+**Story.** As a player, I want harmonics above the audio band to fade out, so that high notes stay clean at every sample rate.
+
+**Requirements.**
+
+- **REQ-OSC-003** (functional, Should, unit test): Harmonics at or above the Nyquist frequency shall be faded out, at any supported sample rate.
+
+**Also verifies.** NFR-PERF-003
+
+**Acceptance criteria.**
+
+```gherkin
+Given the sample rate is 44100 Hz and all eight sliders are up
+When I play note 108 (4186 Hz)
+Then no harmonic above half the sample rate is rendered
+  And no alias component is above -60 dBFS † with FOLD at 0
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.1.1.2.a | Fade each partial towards Nyquist (per-chunk gain) | DSP-OSC | OSC | unit test | in progress |
+| T1.1.1.2.b | Test at 44.1 kHz, 48 kHz and 96 kHz | DSP-OSC | OSC | unit test | in progress |
+
+##### F1.1.2 · Harmonic scan
+
+###### S1.1.2.1 · Sweep a window across the harmonics
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| DSP-OSC | functional | Must | M | unit test | in progress |
+
+**Story.** As a sound designer, I want a scan window with centre, width and tilt, so that one gesture or one modulation source can move through the spectrum.
+
+**Requirements.**
+
+- **REQ-OSC-004** (functional, Must, unit test): The oscillator shall have a scan window over the harmonics with centre, width, tilt and a mix against the sliders (`RP_SCAN_*`).
+- **REQ-OSC-005** (functional, Must, unit test): The oscillator shall report the harmonic levels in force for the display (`rp_osc_harm`).
+
+**Acceptance criteria.**
+
+```gherkin
+Given SCAN MIX at 1 and SCAN WIDTH at 0
+When SCAN CENTER moves from 0 to 1
+Then the loudest harmonic moves from the 1st to the 8th without clicks
+  And with SCAN WIDTH at 1 all eight harmonics sound
+  And SCAN TILT below 0.5 favours low harmonics, above 0.5 high harmonics
+  And `ST.harm[track][]` reports the eight levels in force
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.1.2.1.a | Compute the scan window and tilt per chunk; combine with the sliders by SCAN MIX | DSP-OSC | OSC | unit test | in progress |
+| T1.1.2.1.b | Test: centre sweep moves the peak; width 0 / 1; tilt direction | DSP-OSC | OSC | unit test | in progress |
+| T1.1.2.1.c | Expose `rp_osc_harm()` and test it against the rendered spectrum | DSP-OSC | OSC | unit test | in progress |
+
+##### F1.1.3 · Pitch
+
+###### S1.1.3.1 · Stay in tune
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| DSP-OSC | functional | Must | L | unit test | in progress |
+
+**Story.** As a player, I want the oscillator to track notes exactly, so that I can play it with other instruments.
+
+**Requirements.**
+
+- **REQ-OSC-006** (functional, Must, unit test): The oscillator shall track notes at 1 V/oct equivalent with TUNE (+/-24 semitones) and FINE (+/-100 cents).
+
+**Also verifies.** NFR-PERF-003
+
+**Acceptance criteria.**
+
+```gherkin
+Given TUNE and FINE at their centre
+When I play note 69
+Then the fundamental is 440 Hz within 1 cent † at 44.1 kHz, 48 kHz and 96 kHz
+  And TUNE covers +/-24 semitones in semitone steps and FINE +/-100 cents
+  And a new pitch is reached by a glide inside the chunk, with no step
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.1.3.1.a | Glide the phase increment to `rp_osc_in.freq` within the chunk | DSP-OSC | OSC | unit test | in progress |
+| T1.1.3.1.b | Test: measured frequency at three sample rates | DSP-OSC | OSC | unit test | in progress |
+
+#### E1.2 · Modulation oscillator
+
+##### F1.2.1 · FM and AM
+
+###### S1.2.1.1 · Modulate the principal oscillator
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| DSP-OSC | functional | Must | M | unit test | in progress |
+
+**Story.** As a sound designer, I want a second oscillator that can frequency- or amplitude-modulate the first, so that I get the bell and clang tones of a complex oscillator.
+
+**Requirements.**
+
+- **REQ-OSC-007** (functional, Must, unit test): A modulation oscillator shall frequency-modulate (`RP_FM`) and ring-modulate (`RP_AM`) the principal oscillator.
+- **REQ-OSC-008** (functional, Must, unit test): The modulation oscillator shall have a LOW range (0.05 - 50 Hz) and a HIGH range (ratio 0.25 - 16 of the principal pitch) and a shape morph sine - triangle - saw - square.
+- **REQ-OSC-009** (functional, Must, unit test): The modulation oscillator's value shall be available as matrix source MOD (`rp_osc_mod_value`).
+
+**Acceptance criteria.**
+
+```gherkin
+Given MOD RANGE is HIGH and MOD RATE gives a ratio of 2
+When FM rises from 0
+Then sidebands appear at multiples of the modulator frequency and grow with FM
+  And with FM and AM at 0 the spectrum is the same as without the modulation oscillator
+  And AM gives balanced (ring) modulation: sum and difference tones
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.2.1.1.a | Render the modulation oscillator with the shape morph | DSP-OSC | OSC | unit test | in progress |
+| T1.2.1.1.b | Apply FM (through-zero or exponential: document which in `notes/osc.md`) and AM | DSP-OSC | OSC | unit test | in progress |
+| T1.2.1.1.c | Test: sideband positions; FM = AM = 0 is neutral; LOW and HIGH range limits | DSP-OSC | OSC | unit test | in progress |
+
+#### E1.3 · Timbre: wavefolder and wood
+
+##### F1.3.1 · Wavefolder
+
+###### S1.3.1.1 · Fold the wave for more harmonics
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| DSP-OSC | functional | Must | M | unit test | in progress |
+
+**Story.** As a sound designer, I want a wavefolder with depth and symmetry, so that a simple tone becomes rich and animated when I turn or modulate TIMBRE.
+
+**Requirements.**
+
+- **REQ-OSC-010** (functional, Must, unit test): A wavefolder shall add harmonics with depth (`RP_FOLD`) and symmetry (`RP_SYM`); at depth 0 it shall be transparent.
+
+**Acceptance criteria.**
+
+```gherkin
+Given a sine (only H1 up) at 110 Hz
+When FOLD rises from 0 to 1
+Then the energy above the 8th harmonic rises monotonically †
+  And at FOLD 0 the signal passes unchanged within 0.1 dB †
+  And SYM away from 0.5 adds even harmonics
+  And the output stays within +/-1
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.3.1.1.a | Implement the folder stages with bounded output | DSP-OSC | OSC | unit test | in progress |
+| T1.3.1.1.b | Limit aliasing of the folder (band-limit or oversample: decide and note the CPU cost) | DSP-OSC | OSC | unit test | in progress |
+| T1.3.1.1.c | Test: monotonic brightness; transparency at 0; even harmonics with SYM | DSP-OSC | OSC | unit test | in progress |
+
+##### F1.3.2 · Wood body
+
+###### S1.3.2.1 · Make it sound like wood
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| DSP-OSC | functional | Must | M | listening test | in progress |
+
+**Story.** As a player, I want a body resonance and soft saturation called WOOD, so that tones are rich and woody, like struck wood, not thin.
+
+**Requirements.**
+
+- **REQ-OSC-011** (functional, Must, unit test): A 'wood' stage (resonant body plus soft asymmetric saturation) shall add woody harmonics with amount (`RP_WOOD`) and size (`RP_WOOD_TONE`); at amount 0 it shall be transparent.
+- **REQ-OSC-012** (functional, Must, listening test): The voice as a whole shall maximise rich, woody harmonics, as judged by the owner in a listening test.
+
+**Acceptance criteria.**
+
+```gherkin
+Given a struck note
+When WOOD rises from 0
+Then resonant peaks appear in the spectrum and odd-and-even harmonic content rises
+  And WOOD TONE moves the body from large and dark (0) to small and bright (1)
+  And at WOOD 0 the stage is transparent within 0.1 dB †
+  And the owner rates the factory kit as 'rich and woody' in the listening test (OI-02)
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.3.2.1.a | Implement the body resonator bank with per-chunk coefficients | DSP-OSC | OSC | unit test | in progress |
+| T1.3.2.1.b | Implement the soft asymmetric saturation | DSP-OSC | OSC | unit test | in progress |
+| T1.3.2.1.c | Test: resonance moves with WOOD TONE; transparency at 0; stability (no runaway) | DSP-OSC | OSC | unit test | in progress |
+| T1.3.2.1.d | Listening test of the wood character on the factory kit | DSP-OSC | OWNER | listening test | ready |
+
+#### E1.4 · Low pass gate
+
+##### F1.4.1 · The vactrol
+
+###### S1.4.1.1 · Pluck it and it rings
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| DSP-LPG | functional | Must | H | unit test | in progress |
+
+**Story.** As a player, I want a struck note to open fast and close slowly, like a vactrol, so that every note has the organic 'bongo' decay of a low pass gate.
+
+**Requirements.**
+
+- **REQ-LPG-001** (functional, Must, unit test): The gate shall respond to a strike with a fast attack (90 % within 5 ms) and a slow, smooth vactrol decay.
+- **REQ-LPG-002** (functional, Must, unit test): The decay time (T60) shall rise monotonically with `RP_LPG_DECAY`, from tight to a long ringing tail.
+- **REQ-LPG-003** (functional, Must, unit test): The gate shall report its lamp level 0..1 for the display and pad lights (`rp_lpg_glow`).
+
+**Acceptance criteria.**
+
+```gherkin
+Given LPG LEVEL at 0 and a steady input tone
+When a strike of 1.0 arrives
+Then the output reaches 90 % of its peak within 5 ms
+  And it decays smoothly with no step
+  And the T60 rises monotonically with LPG DECAY
+  And `rp_lpg_glow()` follows the gate between 0 and 1
+```
+
+**Reported so far.** Attack to 90 %: 1.0 - 1.25 ms for a strike, 2.25 - 2.75 ms for a control step. T60 (COMBO, 220 Hz, strike 1.0) at DECAY 0 / 0.25 / 0.5 / 0.75 / 1: 39 ms / 98 ms / 275 ms / 770 ms / 2.16 s. Same T60 within 0.4 ms at 44.1, 48 and 96 kHz. The decay is hyperbolic, not one exponential: fast first drop, long tail. 44 checks pass (`notes/lpg.md`).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.4.1.1.a | Model the vactrol: asymmetric attack / release, level-dependent decay | DSP-LPG | LPG | unit test | done |
+| T1.4.1.1.b | Test: attack to 90 % within 5 ms at three sample rates | DSP-LPG | LPG | unit test | done |
+| T1.4.1.1.c | Test: T60 against DECAY is monotonic; write the measured table to `notes/lpg.md` | DSP-LPG | LPG | unit test | done |
+| T1.4.1.1.d | Test: `rp_lpg_glow` range and tracking | DSP-LPG | LPG | unit test | done |
+
+###### S1.4.1.2 · Close completely
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| DSP-LPG | functional | Must | M | unit test | in progress |
+
+**Story.** As a player, I want a closed gate to be silent, so that tails end in silence and tracks do not bleed.
+
+**Requirements.**
+
+- **REQ-LPG-004** (functional, Must, unit test): A closed gate shall attenuate by at least 70 dB.
+
+**Also verifies.** NFR-RT-003
+
+**Acceptance criteria.**
+
+```gherkin
+Given a full-scale input tone and no strike
+When the control is 0 (LPG LEVEL 0, no modulation) for 2 s
+Then the output is at or below -70 dB relative to the open gate
+  And there is no click when a note ends
+```
+
+**Reported so far.** Digital silence 4 s after a strike at DECAY 0.5; -185 dB 11.5 s after a held note at DECAY 1 (`notes/lpg.md`).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.4.1.2.a | Test: closed attenuation at or below -70 dB in all three modes | DSP-LPG | LPG | unit test | done |
+| T1.4.1.2.b | Flush denormals in the filter state | DSP-LPG | LPG | unit test | done |
+
+##### F1.4.2 · Modes and resonance
+
+###### S1.4.2.1 · Choose lowpass, combo or gate
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| DSP-LPG | functional | Must | M | unit test | in progress |
+
+**Story.** As a sound designer, I want the three classic modes, so that I can choose between a filter, an amplifier, or both at once.
+
+**Requirements.**
+
+- **REQ-LPG-005** (functional, Must, unit test): The gate shall offer three modes: LOWPASS, COMBO and GATE (`RP_LPG_MODE`).
+- **REQ-LPG-006** (functional, Should, unit test): The gate shall have resonance (`RP_LPG_RESO`) that stays stable and bounded at every setting.
+- **REQ-LPG-007** (functional, Should, unit test): Velocity shall scale the strike by `RP_LPG_VEL`.
+
+**Acceptance criteria.**
+
+```gherkin
+Given a bright input and a decaying control
+When the mode is COMBO
+Then the level and the brightness fall together (the tail gets darker as it gets quieter)
+  And in GATE the spectrum keeps its shape within 1 dB † while the level falls
+  And in LOWPASS the cutoff follows the control and the passband level stays
+  And RESO adds a resonant peak without self-oscillation run-away
+```
+
+**Reported so far.** From 20 ms to 600 ms after a strike at DECAY 1: LOWPASS centroid / 8.8, level -3.9 dB; COMBO centroid / 6.7, level -18.8 dB; GATE centroid / 1.6, level -24.6 dB. So GATE is not spectrally flat: it gets 'a little duller when quiet' by design, and the 1 dB † target in this story should be relaxed by the integrator. Resonance never self-oscillates; with full-scale noise at RESO 1 the output peaks at 1.85, so the module can exceed +/-1 and relies on the master soft clip (`notes/lpg.md`).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.4.2.1.a | Implement the three modes on one control signal | DSP-LPG | LPG | unit test | done |
+| T1.4.2.1.b | Implement resonance with a bounded feedback path | DSP-LPG | LPG | unit test | done |
+| T1.4.2.1.c | Test: spectral centroid falls in COMBO and LOWPASS, constant in GATE | DSP-LPG | LPG | unit test | done |
+| T1.4.2.1.d | Test: stability at RESO 1 with every DECAY and mode | DSP-LPG | LPG | unit test | done |
+
+##### F1.4.3 · Reference match
+
+###### S1.4.3.1 · Sound like the reference recording
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| DSP-LPG | functional | Must | H | listening test | ready |
+
+**Story.** As a owner, I want the gate to behave like the low pass gate in my reference recording, so that the instrument has the slow-vactrol character I am after.
+
+**Requirements.**
+
+- **REQ-LPG-008** (functional, Must, listening test): The gate's behaviour shall match the owner's reference recording as closely as possible, with a slow vactrol; acceptance is by the owner's listening test.
+
+**Acceptance criteria.**
+
+```gherkin
+Given the reference recording (OI-01; not reachable from the build environment)
+When the owner compares struck notes at three DECAY settings by ear
+Then the owner accepts the attack, the decay shape and the darkening of the tail
+Or the owner names what differs and LPG tunes its constants
+```
+
+**Reported so far.** Not compared by ear with the reference: no audio output in the build environment. The constants to turn after listening are `T_REL0`, `T_REL_OCT`, `REL_C`, `COMBO_A`, `COMBO_F1` (`notes/lpg.md`).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.4.3.1.a | Keep every vactrol constant in one named block at the top of `rp_lpg.c` for fast tuning | DSP-LPG | LPG | inspection | done |
+| T1.4.3.1.b | Render an A/B WAV: struck notes at DECAY 0.2 / 0.5 / 0.9 in each mode | DSP-LPG | INTEGRATOR | scripted wasmtest | ready |
+| T1.4.3.1.c | Listening test against the reference video; record the verdict in SRS section 11 | DSP-LPG | OWNER | listening test | ready |
+
+#### E1.5 · Modulation sources
+
+##### F1.5.1 · Envelope
+
+###### S1.5.1.1 · Shape with attack, sustain and decay
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| MOD | functional | Must | M | unit test | in progress |
+
+**Story.** As a sound designer, I want an envelope with attack, sustain time and decay, in three modes, so that I can shape notes the Easel way.
+
+**Requirements.**
+
+- **REQ-MOD-001** (functional, Must, unit test): Each track shall have an attack / sustain / decay envelope with TRANSIENT, SUSTAINED and SELF-CYCLING modes.
+- **REQ-MOD-002** (functional, Must, unit test): The envelope shall be triggered by KEY (notes and sequencer trigs), by the PULSER, or by BOTH (`RP_ENV_TRIG`).
+
+**Acceptance criteria.**
+
+```gherkin
+Given ENV MODE is TRANSIENT
+When a note triggers
+Then the envelope rises in ATK (1 ms - 2 s), holds for SUS (0 - 4 s) and falls in DEC (5 ms - 10 s), whatever the gate does
+  And in SUSTAINED it holds while the gate is high
+  And in SELF-CYCLING it restarts by itself at the end of the decay, for as long as the gate is high (key held, HOLD on, or a step of endless length)
+  And measured times are within 10 % † of the displayed values
+```
+
+**Reported so far.** Built and tested at 44.1 and 96 kHz. **Deviation from the Easel, on purpose:** self-cycling and pulser-fired envelopes run only while the track's gate is high, so that STOP and ALL OFF can silence a track (`notes/voice.md`; OI-15).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.5.1.1.a | Implement the three-stage envelope at control rate | MOD | VOICE | unit test | done |
+| T1.5.1.1.b | Implement the three modes and the trigger select | MOD | VOICE | unit test | done |
+| T1.5.1.1.c | Test: stage times at the range ends; each mode; each trigger source | MOD | VOICE | unit test | done |
+
+##### F1.5.2 · Pulser
+
+###### S1.5.2.1 · Pulse free or in time
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| MOD | functional | Must | L | unit test | in progress |
+
+**Story.** As a player, I want a pulser that runs free or in sync with the tempo, so that I can get repeating strikes without the sequencer.
+
+**Requirements.**
+
+- **REQ-MOD-003** (functional, Must, unit test): Each track shall have a pulser with OFF, FREE (0.1 - 40 Hz) and SYNC (1/1 - 1/32 including triplets) modes.
+
+**Acceptance criteria.**
+
+```gherkin
+Given PULSE MODE is SYNC and the tempo is 120 BPM
+When PULSE RATE selects 1/8
+Then the pulser fires every 250 ms within one control chunk
+  And in FREE mode the rate covers 0.1 - 40 Hz
+  And in OFF mode it never fires
+  And each pulse gives a falling ramp 0..1 as matrix source PULSER
+```
+
+**Reported so far.** SYNC has 10 divisions: 1/1, 1/2, 1/2T, 1/4, 1/4T, 1/8, 1/8T, 1/16, 1/16T, 1/32. It is tempo-locked in rate but not phase-locked to the sequencer's position (`notes/voice.md`).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.5.2.1.a | Implement the pulser with free and tempo-synced rates | MOD | VOICE | unit test | done |
+| T1.5.2.1.b | Test: period at 120 BPM for each division; OFF is silent | MOD | VOICE | unit test | done |
+
+##### F1.5.3 · Random
+
+###### S1.5.3.1 · Add uncertainty
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| MOD | functional | Must | L | unit test | in progress |
+
+**Story.** As a sound designer, I want a random voltage that can be stepped or smooth, so that patches breathe and never repeat exactly.
+
+**Requirements.**
+
+- **REQ-MOD-004** (functional, Must, unit test): Each track shall have a random source with rate (0.05 - 50 Hz) and a stepped-to-smooth control; a note also draws a new value.
+
+**Acceptance criteria.**
+
+```gherkin
+Given RND SMOOTH at 0
+When the random source runs at RND RATE
+Then its value changes in steps at that rate, within -1..+1
+  And a note or trig also draws a new value
+  And with RND SMOOTH at 1 the value moves continuously with no steps
+  And over 10 s the mean is within 0.1 † of 0
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.5.3.1.a | Implement stepped and smoothed random with `vd_rand` | MOD | VOICE | unit test | done |
+| T1.5.3.1.b | Test: range, rate, new value per note, smoothness | MOD | VOICE | unit test | done |
+
+##### F1.5.4 · Sequential voltage source
+
+###### S1.5.4.1 · Step through five voltages
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| MOD | functional | Must | L | unit test | in progress |
+
+**Story.** As a player, I want a five-stage sequential voltage source, so that I get the Easel's small voltage sequences on every track.
+
+**Requirements.**
+
+- **REQ-MOD-005** (functional, Must, unit test): Each track shall have a sequential voltage source with 3, 4 or 5 stages, clocked by KEY or by the PULSER.
+
+**Acceptance criteria.**
+
+```gherkin
+Given SVS STAGES is 4 and SVS CLOCK is KEY
+When I play five notes
+Then the source outputs stage 1, 2, 3, 4, 1 in turn
+  And with SVS CLOCK set to PULSER each pulse advances it
+  And each stage's level is its `RP_SVS_n` value 0..1
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.5.4.1.a | Implement the stage counter and the clock select | MOD | VOICE | unit test | done |
+| T1.5.4.1.b | Test: stage order for 3 / 4 / 5 stages and both clocks | MOD | VOICE | unit test | done |
+
+#### E1.6 · Voice glue
+
+##### F1.6.1 · The voice
+
+###### S1.6.1.1 · Hear a full voice on every track
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| DSP-OSC | functional | Must | H | unit test | in progress |
+
+**Story.** As a player, I want eight tracks that each play one complete voice, so that I can layer up to eight West Coast parts.
+
+**Requirements.**
+
+- **REQ-OSC-013** (functional, Must, unit test): The instrument shall have eight tracks; each track is one monophonic voice: oscillator, wavefolder, wood, low pass gate, level, pan, send.
+- **REQ-PLATFORM-006** (functional, Must, unit test): The voice shall fill the status fields the display needs (`ST.glow`, `ST.harm`, `ST.src`, `ST.gate`, `ST.note`).
+
+**Also verifies.** NFR-PERF-001, NFR-RT-003
+
+**Acceptance criteria.**
+
+```gherkin
+Given the factory kit
+When I play a note on each of the 8 tracks
+Then each track sounds through oscillator, folder, wood, gate, level, pan and send
+  And a new note on a track replaces the old one without a click (monophonic)
+  And `ST.glow`, `ST.harm`, `ST.src`, `ST.gate` and `ST.note` are filled for every track
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.6.1.1.a | Write `rp_voice.c`: map normalised parameters to natural units per chunk | DSP-OSC | VOICE | unit test | done |
+| T1.6.1.1.b | Chain `rp_mod_tick`, the matrix, `rp_osc_render`, `rp_lpg_render`, level, pan, send | DSP-OSC | VOICE | unit test | done |
+| T1.6.1.1.c | Note on / off / slide / pressure / bend / all-off without clicks | DSP-OSC | VOICE | unit test | done |
+| T1.6.1.1.d | Test with stubs: 8 tracks render, status filled, no NaN | DSP-OSC | VOICE | unit test | done |
+
+###### S1.6.1.2 · Lock a parameter to one step
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| DSP-OSC | functional | Must | M | unit test | in progress |
+
+**Story.** As a sequencer programmer, I want the voice to accept per-step parameter overrides, so that one step can sound different from the rest of the track.
+
+**Requirements.**
+
+- **REQ-SEQ-001** (functional, Must, unit test): The voice shall apply per-step parameter locks that override the sound's values until the next trig.
+
+**Acceptance criteria.**
+
+```gherkin
+Given a locks array with FOLD set to 0.9 and every other entry below 0
+When `rp_voice_note_on` is called with it
+Then the voice uses FOLD 0.9 and the sound's own values for everything else
+  And the locks hold until the next note-on or `rp_voice_set_locks`
+  And a trigless lock changes the parameters without a new strike
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.6.1.2.a | Implement 'parameters in force = sound overridden by locks' | DSP-OSC | VOICE | unit test | done |
+| T1.6.1.2.b | Test: lock applies, holds and clears; a trigless lock does not strike | DSP-OSC | VOICE | unit test | done |
+
+##### F1.6.2 · Parameter table
+
+###### S1.6.2.1 · See real units
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| PLATFORM | usability | Must | L | unit test | in progress |
+
+**Story.** As a player, I want every parameter described once, with a name, a short name and a natural unit, so that the screen, the DAW and the manual all say the same thing.
+
+**Requirements.**
+
+- **REQ-PLATFORM-007** (usability, Must, unit test): Every parameter shall have a permanent id, a name, an abbreviation of at most 7 characters, a default and a natural-unit formatter.
+
+**Also verifies.** NFR-A11Y-006
+
+**Acceptance criteria.**
+
+```gherkin
+Given any parameter index 0..47
+When the display formats its value
+Then `rp_param_format` writes at most 11 characters with a unit (for example `440 Hz`, `+7 st`, `COMBO`)
+  And every `id` is unique, lower case and never changes
+  And every `abbr` is at most 7 characters
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.6.2.1.a | Write `RP_PARAM[]`, the group names and the source / destination names in `rp_params.c` | PLATFORM | VOICE | unit test | done |
+| T1.6.2.1.b | Write `rp_param_format` for all 48 parameters | PLATFORM | VOICE | unit test | done |
+| T1.6.2.1.c | Test: unique ids, abbr length, format length, stepped choices round-trip | PLATFORM | VOICE | unit test | done |
+
+##### F1.6.3 · Factory kit and demo
+
+###### S1.6.3.1 · It plays at once
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| DSP-OSC | usability | Must | M | scripted wasmtest | in progress |
+
+**Story.** As a new player, I want sound from the first key press and a demo pattern on PLAY, so that I hear what the instrument is within seconds.
+
+**Requirements.**
+
+- **REQ-PLATFORM-008** (usability, Must, scripted wasmtest): The firmware shall play at once after start: a factory kit of 8 distinct sounds and a demo pattern in A01.
+- **REQ-OSC-014** (functional, Should, demo): The firmware shall ship a pool of factory sounds that show the harmonic oscillator, the folder, the wood body and the gate.
+
+**Acceptance criteria.**
+
+```gherkin
+Given a fresh start with no saved project
+When I press a key
+Then I hear a note at once
+  And when I press PLAY, pattern A01 plays a demo that uses several tracks
+  And the default kit has 8 distinct sounds
+```
+
+**Reported so far.** 19 factory sounds; the kit is sounds 0 - 7; demo pattern A01 'POSSUM STRUT' at 108 BPM. Each kit sound makes sound from a key with no set-up (tested with the real oscillator and gate). **Designed by reasoning and level measurement, not by ear** (`notes/voice.md`; OI-02).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.6.3.1.a | Design 8 kit sounds (for example: log drum, bongo, wood block, bass, bell, lead, drone, noise-like) | DSP-OSC | VOICE | demo | done |
+| T1.6.3.1.b | Write the factory sound pool and `rp_factory_kit` | DSP-OSC | VOICE | unit test | done |
+| T1.6.3.1.c | Write the A01 demo pattern, keys, fx and tempo defaults in `rp_factory_load` | DSP-OSC | VOICE | scripted wasmtest | done |
+
+### M2 · The Player
+
+| | |
+|---|---|
+| **Goal** | Everything a keyboard player touches: the matrix router, the Easel-style keyboard, the screen, the mascot. |
+| **Exit criteria** | Routes toggle from the pads; the keyboard mode works; every page draws in the house layout; FOCUS reaches every control. |
+
+#### E2.1 · Matrix router
+
+##### F2.1.1 · Routing engine
+
+###### S2.1.1.1 · Route any source to any destination
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| MOD | functional | Must | M | unit test | in progress |
+
+**Story.** As a sound designer, I want 8 sources and 8 destinations per track with an on / off switch and an amount per route, so that I can patch without cables.
+
+**Requirements.**
+
+- **REQ-MOD-006** (functional, Must, unit test): Each track shall have a matrix of 8 sources (ENV, MOD, RANDOM, PULSER, PRESS, KEY, SVS, PRESET) by 8 destinations (PITCH, SCAN, WIDTH, FOLD, FM, LPG, M.RATE, PAN).
+- **REQ-MOD-007** (functional, Must, unit test): Each route shall be ON or OFF and have a bipolar amount of -100..+100; an OFF route contributes nothing.
+
+**Acceptance criteria.**
+
+```gherkin
+Given route ENV -> FOLD is ON with amount +100 and FOLD is 0
+When the envelope is at 1.0
+Then FOLD in force is 1.0
+  And when the route is OFF its contribution is exactly 0, whatever its amount
+  And a route to PITCH at +100 moves the pitch by 24 semitones at full source level
+  And a route to M.RATE at +100 moves the modulation rate by 4 octaves
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T2.1.1.1.a | Apply the matrix per chunk: for each ON route, dst += src x amount x depth | MOD | VOICE | unit test | done |
+| T2.1.1.1.b | Clamp each destination to its legal range after modulation | MOD | VOICE | unit test | done |
+| T2.1.1.1.c | Test: every source to every destination; OFF is zero; depths for PITCH and M.RATE | MOD | VOICE | unit test | done |
+
+###### S2.1.1.2 · The envelope opens the gate only if routed
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| MOD | functional | Must | M | unit test | in progress |
+
+**Story.** As a sound designer, I want the envelope to reach the gate through the matrix like every other source, so that the gate can be driven by anything, the West Coast way.
+
+**Requirements.**
+
+- **REQ-MOD-008** (functional, Must, unit test): The envelope shall reach the low pass gate only through the matrix route ENV -> LPG (no hard-wired path).
+
+**Acceptance criteria.**
+
+```gherkin
+Given LPG LEVEL at 0 and the route ENV -> LPG is OFF
+When a note is held with a slow envelope
+Then the gate gets only the strike of the note, not the envelope
+  And when ENV -> LPG is ON the gate follows the envelope
+  And every factory sound that needs it has ENV -> LPG switched ON
+```
+
+**Reported so far.** Built as specified. Two additions by VOICE: velocity also scales the ENV -> LPG route, and when that route is ON with an attack longer than 5 ms the strike is scaled down by 5 ms / attack, so slow sounds do not start with a ping (`notes/voice.md`).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T2.1.1.2.a | Build `rp_lpg_in.cv` from LPG LEVEL plus the matrix destination LPG only | MOD | VOICE | unit test | done |
+| T2.1.1.2.b | Test: ENV -> LPG OFF and ON | MOD | VOICE | unit test | done |
+
+##### F2.1.2 · MATRIX page with pads
+
+###### S2.1.2.1 · Toggle routes with the pads
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| UI | functional | Must | M | scripted wasmtest | in progress |
+
+**Story.** As a player, I want to press a pad to switch a route on or off, so that patching is as fast as plugging a cable.
+
+**Requirements.**
+
+- **REQ-UI-002** (functional, Must, scripted wasmtest): On the MATRIX page the 16 pads shall toggle routes on and off; they show a movable 4 x 4 window of the 8 x 8 matrix.
+- **REQ-UI-003** (functional, Must, scripted wasmtest): The MATRIX page shall show all 64 routes, their state and the pad window on the display.
+- **REQ-UI-004** (functional, Must, scripted wasmtest): The amount of the selected route shall be editable with an encoder, shown as a signed number.
+
+**Also verifies.** NFR-A11Y-001
+
+**Acceptance criteria.**
+
+```gherkin
+Given the MATRIX page (K3) on the router tab
+When I press a pad
+Then the route under that pad toggles ON / OFF and its pad light and its on-screen jack change at once
+  And the 16 pads show a 4 x 4 window of the 8 x 8 matrix, and the window can be moved to reach all 64 routes
+  And the screen always shows the whole 8 x 8 matrix with the window marked
+```
+
+**Reported so far.** Built: tabs ROUTER, SOURCES, SVS. A pad tap toggles a route (a new route starts at +50); holding a pad and turning encoder 3 sets its amount. Encoder 4 and F1 - F4 move the window. An ON jack is solid with a pin, an OFF jack a ring; a bar shows sign and size of the amount. 324 native checks of the page logic pass (`notes/ui-seq.md`).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T2.1.2.1.a | Draw the 8 x 8 grid with `rpw_jack`, row and column names, and the window frame | UI | UI-SEQ | scripted wasmtest | done |
+| T2.1.2.1.b | Pad handler: toggle `mtx_on` bit, mark dirty; pad lights for the window | UI | UI-SEQ | scripted wasmtest | done |
+| T2.1.2.1.c | Move the window (soft keys or A / B) and show its position | UI | UI-SEQ | scripted wasmtest | done |
+| T2.1.2.1.d | Edit the selected route's amount on an encoder with `vibe_led_ring` | UI | UI-SEQ | scripted wasmtest | done |
+| T2.1.2.1.e | Sources tab: the four values for envelope, pulser, random and SVS parameters | UI | UI-SEQ | scripted wasmtest | done |
+
+##### F2.1.3 · Matrix without pads
+
+###### S2.1.3.1 · Patch on the VIBE Box
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| UI | accessibility | Must | M | scripted wasmtest | in progress |
+
+**Story.** As a Box player (no pads, no keys), I want to select and toggle any route with encoders and buttons, so that I can patch on hardware that has no pads.
+
+**Requirements.**
+
+- **REQ-UI-005** (accessibility, Must, scripted wasmtest): Every route shall be selectable and toggleable without pads: with encoders and buttons, with FOCUS, and by touch.
+
+**Also verifies.** NFR-A11Y-004, NFR-A11Y-005
+
+**Acceptance criteria.**
+
+```gherkin
+Given the MATRIX page and no pad events at all
+When I move a cursor over the grid with two encoders and press a button
+Then the route under the cursor toggles
+  And every route is also reachable with FOCUS (DATA to walk, DATA push or ENTER to toggle)
+  And a tap on a jack on the touch screen toggles it
+```
+
+**Reported so far.** Built: encoder 1 or A = source, encoder 2 or B = destination, encoder 3 = amount (leaving 0 plugs the route, returning to 0 unplugs it), DATA push = toggle, tap a jack = toggle. The cursor always stays inside the pad window (`notes/ui-seq.md`).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T2.1.3.1.a | Cursor: source on one encoder, destination on another, toggle on DATA push | UI | UI-SEQ | scripted wasmtest | done |
+| T2.1.3.1.b | Register the grid with `vf_*` so FOCUS can reach it (window by window if over 64 controls) | UI | UI-SEQ | scripted wasmtest | done |
+| T2.1.3.1.c | Touch: `VIBE_TOUCH_DOWN` on a jack toggles it | UI | UI-SEQ | scripted wasmtest | done |
+
+#### E2.2 · Easel keyboard mode
+
+##### F2.2.1 · Arpeggiator
+
+###### S2.2.1.1 · Arpeggiate held notes
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| KEYS | functional | Must | M | unit test | in progress |
+
+**Story.** As a keyboard player, I want an arpeggiator with modes, rate, octaves and gate length, so that held chords become patterns, as on the Easel keyboard.
+
+**Requirements.**
+
+- **REQ-KEYS-001** (functional, Must, unit test): The keyboard shall have an arpeggiator with 5 modes, 8 rates (1/4 - 1/64 including triplets), 1 - 4 octaves and a gate length of 5 - 100 %.
+
+**Also verifies.** NFR-RT-004
+
+**Acceptance criteria.**
+
+```gherkin
+Given ARP is on, mode UP, rate 1/16, 1 octave, at 120 BPM
+When I hold C, E and G
+Then the track plays C, E, G, C ... one note every 125 ms, within one sample of the ideal time
+  And the modes UP, DOWN, UP-DOWN, RANDOM and AS PLAYED give their orders
+  And octaves 1 - 4 extend the order upwards
+  And ARP GATE sets the note length from 5 % to 100 % of the step
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T2.2.1.1.a | Keep the held-note list and build the order for each mode | KEYS | VOICE | unit test | done |
+| T2.2.1.1.b | Clock the arpeggiator sample-accurately from `rp_keys_run` | KEYS | VOICE | unit test | done |
+| T2.2.1.1.c | Test: order per mode; timing at 120 BPM; octaves; gate length | KEYS | VOICE | unit test | done |
+
+##### F2.2.2 · Hold, octave, transpose, portamento
+
+###### S2.2.2.1 · Play it like an Easel keyboard
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| KEYS | functional | Must | M | unit test | in progress |
+
+**Story.** As a keyboard player, I want hold, octave, transpose, portamento and legato, so that the 25 keys cover the range and feel of the Easel keyboard.
+
+**Requirements.**
+
+- **REQ-KEYS-002** (functional, Must, unit test): The keyboard shall have hold (latch), octave (-4..+4), transpose (-12..+12), portamento (0 - 2 s) and legato.
+
+**Acceptance criteria.**
+
+```gherkin
+Given HOLD is on
+When I release all keys
+Then the last notes keep sounding (or keep arpeggiating) until I play new ones or switch HOLD off
+  And OCT - / + moves the keys by octaves within -4..+4 and TRANSPOSE by semitones within -12..+12
+  And PORTA glides the pitch in 0 - 2 s
+  And with LEGATO on, overlapping notes glide without a new strike
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T2.2.2.1.a | Implement hold / latch for plain notes and for the arpeggiator | KEYS | VOICE | unit test | done |
+| T2.2.2.1.b | Implement octave and transpose; ALL-OFF on change so no note hangs | KEYS | VOICE | unit test | done |
+| T2.2.2.1.c | Implement portamento and legato in the voice | KEYS | VOICE | unit test | done |
+| T2.2.2.1.d | Test: no hanging notes after any combination of hold, octave change and all-off | KEYS | VOICE | unit test | done |
+
+##### F2.2.3 · Preset voltages
+
+###### S2.2.3.1 · Jump between four preset voltages
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| KEYS | functional | Must | L | unit test | in progress |
+
+**Story.** As a keyboard player, I want four preset voltages I can select while playing, so that I can switch a routed parameter between four settings, as with the Easel's preset pads.
+
+**Requirements.**
+
+- **REQ-KEYS-003** (functional, Must, unit test): The keyboard shall offer four preset voltages per track, selectable while playing, as matrix source PRESET.
+
+**Also verifies.** NFR-A11Y-001
+
+**Acceptance criteria.**
+
+```gherkin
+Given PRESET -> FOLD is ON and the four preset voltages are 0, 85, 170 and 255
+When I select preset 3
+Then the PRESET source is 170 / 255 and FOLD moves by that amount
+  And the selected preset is shown on the KEYS page by number and position, not by colour alone
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T2.2.3.1.a | Implement `rp_voice_preset` and the PRESET source | KEYS | VOICE | unit test | done |
+| T2.2.3.1.b | KEYS page: select and edit the four voltages | KEYS | UI-CORE | scripted wasmtest | done |
+
+##### F2.2.4 · Pressure
+
+###### S2.2.4.1 · Lean into a note
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| KEYS | functional | Should | L | unit test | in progress |
+
+**Story.** As a keyboard player, I want pressure as a modulation source, so that I can open the gate or the folder by pressing harder, as on the Easel's touch plates.
+
+**Requirements.**
+
+- **REQ-KEYS-004** (functional, Should, unit test): Pressure (aftertouch, mod wheel or expression) shall be matrix source PRESSURE, smoothed.
+- **REQ-KEYS-005** (functional, Should, unit test): The key's pitch shall be matrix source KEY (0 = middle C, 1 = +4 octaves).
+
+**Acceptance criteria.**
+
+```gherkin
+Given PRESS -> LPG is ON
+When aftertouch, the mod wheel or an expression controller rises from 0 to 1
+Then the PRESSURE source rises from 0 to 1 smoothly (no zipper noise)
+  And the gate opens further
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T2.2.4.1.a | Map `VIBE_EV_MIDI` aftertouch / CC1 / CC11 to `RP_CMD_PRESSURE` in `main.c` | KEYS | PLATFORM | scripted wasmtest | done |
+| T2.2.4.1.b | Smooth pressure in the voice; expose KEY and PRESSURE as sources | KEYS | VOICE | unit test | done |
+
+##### F2.2.5 · KEYS page
+
+###### S2.2.5.1 · Set up the keyboard on one page
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| UI | usability | Must | L | scripted wasmtest | in progress |
+
+**Story.** As a keyboard player, I want one page for arpeggiator, hold, octave, transpose, portamento and presets, so that I do not hunt through menus while playing.
+
+**Requirements.**
+
+- **REQ-UI-006** (functional, Must, scripted wasmtest): A KEYS page (K4) shall give access to every keyboard setting.
+
+**Also verifies.** NFR-A11Y-004, NFR-A11Y-006
+
+**Acceptance criteria.**
+
+```gherkin
+Given the KEYS page (K4)
+When it opens
+Then the four values and the six soft keys show the keyboard settings with captions
+  And every setting is reachable with FOCUS
+  And HOME shows what each control does on this page
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T2.2.5.1.a | Draw the KEYS page with tabs ARP, KEYBOARD and PRESETS | UI | UI-CORE | scripted wasmtest | done |
+| T2.2.5.1.b | Send `RP_CMD_KEYS_RESET` when a change needs the arpeggiator restarted | UI | UI-CORE | scripted wasmtest | done |
+
+#### E2.3 · UI core and look
+
+##### F2.3.1 · House layout and pages
+
+###### S2.3.1.1 · Find my way on every page
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| UI | usability | Must | M | scripted wasmtest | in progress |
+
+**Story.** As a player, I want every page to share one layout: header, tabs, body, four values, six soft keys, so that I learn the instrument once.
+
+**Requirements.**
+
+- **REQ-UI-007** (functional, Must, scripted wasmtest): The UI shall have seven pages in the house layout: PLAY (start page, RETURN), SOUND (K1), GATE (K2), MATRIX (K3), KEYS (K4), FX (K5), SEQ (K6).
+- **REQ-UI-008** (usability, Must, scripted wasmtest): Encoder A shall choose the track, B the sound, DATA the pattern, on every page.
+- **REQ-UI-009** (usability, Must, scripted wasmtest): The PLAY page shall show the sound's name in large type and the four values of encoders 1 - 4.
+
+**Also verifies.** NFR-A11Y-006
+
+**Acceptance criteria.**
+
+```gherkin
+Given any of the 7 pages (PLAY, SOUND, GATE, MATRIX, KEYS, FX, SEQ)
+When it is drawn
+Then the header is at y 0 - 39, the tabs at y 41 - 67, the four values at y 204 - 277 in four 115 px columns and the soft keys at y 282 - 319
+  And encoders 1 - 4 edit the four values left to right
+  And F1 - F6 always have a caption of at most 7 characters
+  And RETURN opens PLAY, K1 - K6 open SOUND, GATE, MATRIX, KEYS, FX, SEQ
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T2.3.1.1.a | Write the UI core: page table, global keys (K1 - K6, RETURN, SHIFT, A, B, DATA), header, tab row | UI | UI-CORE | scripted wasmtest | done |
+| T2.3.1.1.b | Write `rpw_value`, `rpw_param`, `rpw_fx`, `rpw_softkeys`, `rpui_param_turn` | UI | UI-CORE | scripted wasmtest | done |
+| T2.3.1.1.c | Write the PLAY page: sound name, track strip, harmonics, glow, mascot | UI | UI-CORE | scripted wasmtest | done |
+| T2.3.1.1.d | Write the SOUND page (tabs for oscillator, scan, timbre, modulation oscillator) | UI | UI-CORE | scripted wasmtest | done |
+| T2.3.1.1.e | Write the GATE page (low pass gate and envelope) | UI | UI-CORE | scripted wasmtest | done |
+
+##### F2.3.2 · Buchla-style look
+
+###### S2.3.2.1 · It looks like a red panel
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| UI | usability | Must | L | demo | in progress |
+
+**Story.** As a owner, I want the screen to look like a silk-screened Buchla-style panel in Buchla colours, so that the instrument has the visual identity I asked for.
+
+**Requirements.**
+
+- **REQ-UI-010** (usability, Must, demo): The screen shall be styled as a Buchla-inspired panel: red panel, cream silk-screen lettering, colour-coded slider caps and banana jacks.
+
+**Also verifies.** NFR-A11Y-001, NFR-A11Y-002
+
+**Acceptance criteria.**
+
+```gherkin
+Given any page
+When it is drawn
+Then it uses the deep-red panel, cream lettering and thin cream rules of the `RPC_*` palette, flat, with no gradients
+  And slider caps and jacks use the blue / red / orange / yellow / green / violet / white coding
+  And each track has its own cap colour and also its number
+  And the owner approves the look from screenshots (OI-03)
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T2.3.2.1.a | Write `rpw_panel`, `rpw_slider`, `rpw_led`, `rpw_jack`, `rpw_meter` | UI | UI-CORE | scripted wasmtest | done |
+| T2.3.2.1.b | Define `RPC_TRACK[]` and use number plus colour for tracks | UI | UI-CORE | inspection | done |
+| T2.3.2.1.c | Take one screenshot per page for the owner's approval | UI | INTEGRATOR | scripted wasmtest | ready |
+
+##### F2.3.3 · FOCUS, HOME and touch
+
+###### S2.3.3.1 · Reach everything with one knob and one button
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| UI | accessibility | Must | H | scripted wasmtest | in progress |
+
+**Story.** As a player with limited dexterity, or with a small controller, I want every control on the display reachable with DATA and one button, so that I can use the whole instrument without chords of keys or fast gestures.
+
+**Requirements.**
+
+- **REQ-UI-011** (accessibility, Must, scripted wasmtest): Every control shown on the display shall be registered with FOCUS (`vf_*`) on every page.
+
+**Also verifies.** NFR-A11Y-004, NFR-A11Y-005
+
+**Acceptance criteria.**
+
+```gherkin
+Given any page
+When I enter FOCUS and turn DATA
+Then a frame walks over every control drawn on the page, in reading order
+  And ENTER or DATA push acts on the framed control
+  And nothing on the page is reachable only by pad, key, touch or a SHIFT combination
+```
+
+**Reported so far.** On UI-CORE's private build `vibe-check` PASSED with HOME, touch (tab row answers) and encoder rings (4) reported; soft key F4 STRIKE plays the selected track so a device without pads or keys can always make a sound (`notes/ui-core.md`).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T2.3.3.1.a | Call `vf_begin` / `vf_end` in the core; widgets marked (F) register themselves | UI | UI-CORE | scripted wasmtest | done |
+| T2.3.3.1.b | Choose `VF_ON_HOLD` (DATA selects the pattern) and document the gesture on the HOME overview | UI | UI-CORE | scripted wasmtest | done |
+| T2.3.3.1.c | Confirm FOCUS can be entered on the VIBE Box, which has no ENTER: the SDK source accepts DATA held for 0.6 s | UI | DOCS | inspection | done |
+| T2.3.3.1.d | Script: walk FOCUS over every page and screenshot the frame | UI | INTEGRATOR | scripted wasmtest | ready |
+
+###### S2.3.3.2 · Ask the instrument what the controls do
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| UI | usability | Must | L | vibe-check | in progress |
+
+**Story.** As a new player, I want HOME to show what every key, knob and pad does on this page, so that I do not need the manual open to play.
+
+**Requirements.**
+
+- **REQ-UI-012** (compliance, Must, vibe-check): HOME tapped shall show the controls of the open page (`vg_controls`); HOME again or RETURN closes it.
+
+**Also verifies.** NFR-A11Y-008
+
+**Acceptance criteria.**
+
+```gherkin
+Given any page
+When I tap HOME
+Then an overview lists each control and its job on this page
+  And HOME again or RETURN closes it
+  And the firmware never opens the host's library itself
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T2.3.3.2.a | Give every page its `help` rows; draw them with `vg_controls` | UI | UI-CORE | scripted wasmtest | done |
+| T2.3.3.2.b | Review the help rows for plain words and the same terms as the manual | UI | MANUAL | inspection | ready |
+
+###### S2.3.3.3 · Tap and drag on the screen
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| UI | usability | Should | L | vibe-check | in progress |
+
+**Story.** As a Box or plugin player, I want tabs, tracks, steps and values to answer touch, so that the touch screen does what I expect.
+
+**Requirements.**
+
+- **REQ-UI-013** (usability, Should, vibe-check): Tabs, track selectors, steps and matrix jacks shall answer a tap; value columns a drag; encoder positions are reported with `vibe_led_ring`.
+
+**Acceptance criteria.**
+
+```gherkin
+Given the firmware runs in a host with touch
+When I tap a tab in the tab row
+Then that tab opens
+  And a drag in a value column turns that value
+  And `vibe_led_ring` reports each shown value every frame
+  And everything touch does can also be done with the controls
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T2.3.3.3.a | Tab-row hit test (`rpw_tabs_hit_test`) on `VIBE_TOUCH_DOWN` | UI | UI-CORE | scripted wasmtest | done |
+| T2.3.3.3.b | `vf_clicks(1)` and `vibe_led_ring` for the four values | UI | UI-CORE | vibe-check | done |
+
+##### F2.3.4 · Readable, calm screen
+
+###### S2.3.4.1 · Read the screen without strain
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| UI | accessibility | Must | M | inspection | in progress |
+
+**Story.** As a neurodivergent player, I want a calm, high-contrast screen that never relies on colour or flashing, so that I can use the instrument without sensory overload or guesswork.
+
+**Requirements.**
+
+- **REQ-UI-014** (accessibility, Must, inspection): State shall never be shown by colour alone; a second cue (shape, text, position or brightness) is always present.
+- **REQ-UI-015** (accessibility, Must, inspection): Lettering shall keep a contrast ratio of at least 4.5 : 1; `RPC_DIM` shall not be used for lettering on the red panel colours.
+- **REQ-UI-016** (accessibility, Must, inspection): No element shall blink faster than 2 Hz; blinking is limited to small cells.
+
+**Also verifies.** NFR-A11Y-001, NFR-A11Y-002, NFR-A11Y-003, NFR-A11Y-009
+
+**Acceptance criteria.**
+
+```gherkin
+Given any page in any state
+When I look at it in greyscale
+Then every state (on / off, selected, muted, locked, playing) can still be told apart by shape, text, position or brightness
+  And all lettering has a contrast ratio of at least 4.5 : 1 against its ground
+  And nothing blinks faster than 2 Hz and no blinking area is larger than one cell
+  And a toast is never the only place a piece of information appears
+```
+
+**Reported so far.** UI-CORE reports: colour always paired with a shape or text; lettering only cream on red / black or black on cream; the only blink is the cued pattern at 1.25 Hz in a 40 px field; nothing moves in silence (`notes/ui-core.md`). Not yet audited on the SEQ and MATRIX pages.
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T2.3.4.1.a | Derive every blink from one shared helper (`rpui_blink`, 1.25 Hz, from audio time) | UI | UI-CORE | inspection | done |
+| T2.3.4.1.b | Audit every page in greyscale screenshots against the accessibility checklist | UI | INTEGRATOR | inspection | ready |
+| T2.3.4.1.c | Check lettering / ground pairs against the contrast table in `notes/docs.md` | UI | INTEGRATOR | inspection | ready |
+
+#### E2.4 · Mascot
+
+##### F2.4.1 · The opossum
+
+###### S2.4.1.1 · Meet the opossum
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| ART | usability | Must | M | demo | in progress |
+
+**Story.** As a owner, I want a mascot in the spirit of the Buchla mascot, as an opossum with its mouth wide open, so that the instrument has a face and a sense of humour.
+
+**Requirements.**
+
+- **REQ-ART-001** (functional, Must, demo): The mascot shall be an original opossum with its mouth wide open, drawn on the PLAY page and driven by the sound level.
+- **REQ-ART-002** (accessibility, Should, inspection): The mascot's animation shall be calm (no flashing) and should be switchable to a still pose.
+
+**Also verifies.** NFR-A11Y-003, NFR-A11Y-010
+
+**Acceptance criteria.**
+
+```gherkin
+Given the PLAY page
+When the instrument is silent
+Then the opossum is drawn in its idle pose
+  And when the sound level rises its mouth opens wider (mood 0..1)
+  And its motion is smooth and slow: it does not flash, and it changes no faster than 2 Hz in its large shapes
+  And it is original artwork, not a copy of any product's artwork
+  And the owner approves the likeness (OI-03)
+```
+
+**Reported so far.** Drawn: an original front-on opossum, flat fills, 39 - 60 drawing calls, about 0.2 ms at 130 px. Mood is clamped 0..1 and continuous; nothing pops. Stateless: no blink or idle animation. Native test passes (`notes/art.md`).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T2.4.1.1.a | Draw the opossum with `vg_*` primitives in `rp_mascot.c` (idle to shrieking, heights 24 - 130 px) | ART | ART | scripted wasmtest | done |
+| T2.4.1.1.b | Drive `mood` from the output peak with slow smoothing | ART | UI-CORE | scripted wasmtest | in progress |
+| T2.4.1.1.c | Add a 'still mascot' option (contract gap: no field in `RP` yet - see `notes/docs.md`) | ART | INTEGRATOR | inspection | proposed |
+| T2.4.1.1.d | Owner approval of the mascot from a screenshot | ART | OWNER | demo | ready |
+
+### M3 · The Sequencer
+
+| | |
+|---|---|
+| **Goal** | A sequencer whose controls are as close to a Digitakt as the hardware allows, including song mode. |
+| **Exit criteria** | Trigs, locks, conditions, micro timing, retrigs, patterns, mutes, FILL and song mode all work, with sample-accurate timing, with and without pads. |
+
+#### E3.1 · Sequencer engine
+
+##### F3.1.1 · Clock and timing
+
+###### S3.1.1.1 · Keep perfect time
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| SEQ | performance | Must | H | unit test | in progress |
+
+**Story.** As a sequencer programmer, I want every trig to land on its exact sample, so that the groove is tight at any tempo, sample rate and block size.
+
+**Requirements.**
+
+- **REQ-SEQ-002** (performance, Must, unit test): Sequencer events shall fire within +/-1 sample of their ideal time, without drift, at any supported sample rate and block size.
+- **REQ-SEQ-003** (functional, Must, unit test): The sequencer resolution shall be 24 ticks per step.
+
+**Also verifies.** NFR-RT-004, NFR-PERF-003
+
+**Acceptance criteria.**
+
+```gherkin
+Given a pattern with a trig on every step at 120 BPM and scale 1x
+When it plays for 64 steps at 44.1 kHz, 48 kHz or 96 kHz with host blocks of 1 to 256 frames
+Then every trig fires within 1 sample of its ideal time
+  And the timing error does not grow over 10 minutes (no drift)
+  And `ST.tick` counts 24 ticks per step
+```
+
+**Reported so far.** One clock in base ticks (144 per 1/16). At 120 BPM and 48 kHz the downbeats of 10 minutes land exactly on `bar * 96000`. The event list is identical for blocks of 1, 32, 256 and random sizes. `ST` may run up to 31 frames ahead of the sound (display only) (`notes/seq.md`).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T3.1.1.1.a | Implement the tick clock with a fractional sample accumulator | SEQ | SEQ | unit test | done |
+| T3.1.1.1.b | `rp_seq_run` returns the frames until its next event so the chunk is split exactly there | SEQ | SEQ | unit test | done |
+| T3.1.1.1.c | Test: trig times against ideal at three sample rates and random block sizes | SEQ | SEQ | unit test | done |
+| T3.1.1.1.d | Test: no drift over 10 minutes of simulated time | SEQ | SEQ | unit test | done |
+
+###### S3.1.1.2 · Follow the host
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| SEQ | functional | Must | M | scripted wasmtest | in progress |
+
+**Story.** As a DAW user, I want the sequencer to follow the host's play, stop, tempo and position, so that it stays in sync with my project, MIDI clock or Link.
+
+**Requirements.**
+
+- **REQ-SEQ-004** (functional, Must, scripted wasmtest): The sequencer shall follow the host transport (play, stop, tempo, position) when there is one, and its own tempo (30 - 300 BPM) when there is none.
+- **REQ-SEQ-005** (functional, Should, unit test): Tempo shall be global or per pattern (`RP.tempo_per_pattern`).
+
+**Acceptance criteria.**
+
+```gherkin
+Given `vibe_transport()` reports a host clock
+When the host starts at beat 6
+Then the pattern plays from the matching step, in phase with the host's beat
+  And when the host stops, the sequencer stops and the voices release
+  And with no host clock the sequencer runs on its own tempo of 30 - 300 BPM
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T3.1.1.2.a | `rp_seq_block`: read `vibe_transport()` once per audio call and lock to `beat` | SEQ | SEQ | unit test | done |
+| T3.1.1.2.b | Test with a stubbed transport: start mid-bar, stop, tempo change | SEQ | SEQ | unit test | done |
+| T3.1.1.2.c | Script `daw.json`: wasmtest with a `daw` section starting at beat 6 | SEQ | INTEGRATOR | scripted wasmtest | ready |
+
+##### F3.1.2 · Trigs and parameter locks
+
+###### S3.1.2.1 · Place trigs on 64 steps
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| SEQ | functional | Must | M | unit test | in progress |
+
+**Story.** As a sequencer programmer, I want note trigs with note, velocity and length on up to 64 steps per track, so that I can program every track like a Digitakt track.
+
+**Requirements.**
+
+- **REQ-SEQ-006** (functional, Must, unit test): Each track shall have up to 64 steps; a note trig has note, velocity, length (0.25 - 63.5 steps or INF), slide and accent.
+
+**Acceptance criteria.**
+
+```gherkin
+Given an empty track
+When I switch on step 5 with note 60, velocity 100 and length 2 steps
+Then at step 5 the voice gets note-on 60 at that velocity
+  And the note ends 2 steps later
+  And length INF holds the note until the next trig
+  And a SLIDE trig glides into its note without a new strike
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T3.1.2.1.a | Fire note trigs and schedule their note-offs | SEQ | SEQ | unit test | done |
+| T3.1.2.1.b | Implement INF length, slide and accent | SEQ | SEQ | unit test | done |
+| T3.1.2.1.c | Test: note on / off times for lengths 1, 8, 254 and INF | SEQ | SEQ | unit test | done |
+
+###### S3.1.2.2 · Lock any parameter per step
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| SEQ | functional | Must | H | unit test | in progress |
+
+**Story.** As a sequencer programmer, I want to hold a step and turn a knob to lock that parameter on that step, so that each step can have its own sound, the heart of the Digitakt workflow.
+
+**Requirements.**
+
+- **REQ-SEQ-007** (functional, Must, unit test): Any of the 48 track parameters shall be lockable per step, on up to 8 lock lanes per track per pattern.
+- **REQ-SEQ-008** (functional, Must, unit test): A lock on a step without a note trig shall form a trigless trig that applies locks without striking.
+
+**Acceptance criteria.**
+
+```gherkin
+Given a trig on step 3 and FOLD at 0.2 in the sound
+When I lock FOLD to 0.9 on step 3
+Then step 3 plays with FOLD 0.9 and every other step with 0.2
+  And up to 8 different parameters can be locked per track per pattern
+  And locking a ninth parameter is refused with a visible message and changes nothing
+  And a lock on a step with no trig makes a trigless (lock) trig: the parameters change, no new strike
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T3.1.2.2.a | `rp_edit_lock_set` / `_clear` / `_get`: lane allocation and release | SEQ | SEQ | unit test | done |
+| T3.1.2.2.b | Build the locks array per trig and pass it to `rp_voice_note_on` / `_set_locks` | SEQ | SEQ | unit test | done |
+| T3.1.2.2.c | Test: 8 lanes fill, the 9th is refused, a freed lane is reused, value round-trip within 1/254 | SEQ | SEQ | unit test | done |
+
+##### F3.1.3 · Conditions, micro timing and retrigs
+
+###### S3.1.3.1 · Make trigs conditional
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| SEQ | functional | Must | M | unit test | in progress |
+
+**Story.** As a sequencer programmer, I want trig conditions: FILL, PRE, NEI, 1ST, probability and A:B, with their inverses, so that patterns vary by themselves and never get boring.
+
+**Requirements.**
+
+- **REQ-SEQ-009** (functional, Must, unit test): Trigs shall support the conditions FILL, PRE, NEI, 1ST (each with its inverse), 21 probability values from 1 % to 99 %, and the 35 A:B ratios with B = 2..8.
+
+**Acceptance criteria.**
+
+```gherkin
+Given a trig with condition 1:4
+When the pattern loops 8 times
+Then the trig plays on loops 1 and 5 only
+  And a 50 % trig plays in 45 - 55 % of 2000 loops
+  And FILL trigs play only while FILL is held, !FILL only while it is not
+  And PRE follows the result of the last evaluated condition on the same track, NEI that of the track before
+  And 1ST plays only in the first loop
+  And `rp_cond_name` names all conditions
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T3.1.3.1.a | Implement the condition evaluator with per-track loop counters and PRE / NEI state | SEQ | SEQ | unit test | done |
+| T3.1.3.1.b | Implement `rp_cond_name` for every condition | SEQ | SEQ | unit test | done |
+| T3.1.3.1.c | Test: every A:B; probability statistics; FILL; PRE; NEI; 1ST | SEQ | SEQ | unit test | done |
+
+###### S3.1.3.2 · Nudge and retrig
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| SEQ | functional | Should | M | unit test | in progress |
+
+**Story.** As a sequencer programmer, I want micro timing and retrigs on a step, so that I can swing single hits and program rolls.
+
+**Requirements.**
+
+- **REQ-SEQ-010** (functional, Should, unit test): Each trig shall have micro timing of -23..+23 in 1/24 steps.
+- **REQ-SEQ-011** (functional, Should, unit test): Each trig shall have a retrig setting (off or one of 8 rates) that repeats the strike across the step's length.
+
+**Acceptance criteria.**
+
+```gherkin
+Given a trig with micro timing +6
+When it plays
+Then it fires 6/24 of a step late, within 1 sample
+  And micro timing covers -23..+23
+  And a retrig setting repeats the strike evenly across the step's length at the chosen rate
+```
+
+**Reported so far.** Retrig rates 1 - 8: 1/8, 1/8T, 1/16, 1/16T, 1/32, 1/32T, 1/64, 1/64T. No velocity ramp. Micro timing plus swing is clamped to under one step (`notes/seq.md`).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T3.1.3.2.a | Implement micro timing, including negative offsets across the pattern start | SEQ | SEQ | unit test | done |
+| T3.1.3.2.b | Implement retrigs and document the rate table (`RETRIG_DIV`) in `notes/seq.md` | SEQ | SEQ | unit test | done |
+| T3.1.3.2.c | Test: offsets at both ends; retrig counts and spacing | SEQ | SEQ | unit test | done |
+
+##### F3.1.4 · Length, scale and swing
+
+###### S3.1.4.1 · Run tracks at different lengths and speeds
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| SEQ | functional | Must | M | unit test | in progress |
+
+**Story.** As a sequencer programmer, I want a length and a speed per track, or one for the whole pattern, so that I can build polymeters and half-time parts.
+
+**Requirements.**
+
+- **REQ-SEQ-012** (functional, Must, unit test): Pattern length shall be 1 - 64 steps with 7 speeds (1/8x - 2x), either for the whole pattern or per track, with a master length.
+- **REQ-SEQ-013** (functional, Should, unit test): Each pattern shall have swing of 50 - 80 %.
+
+**Acceptance criteria.**
+
+```gherkin
+Given per-track mode with track 1 length 16 and track 2 length 12, both at 1x
+When the pattern plays 48 steps
+Then track 1 has looped 3 times and track 2 has looped 4 times
+  And the speeds 1/8x, 1/4x, 1/2x, 3/4x, 1x, 3/2x and 2x give step lengths in those ratios
+  And the master length decides when the pattern restarts or a cued pattern takes over
+  And swing of 50 - 80 % delays every second 1/16 step by that share
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T3.1.4.1.a | Implement per-track length and scale and the master length | SEQ | SEQ | unit test | done |
+| T3.1.4.1.b | Implement swing | SEQ | SEQ | unit test | done |
+| T3.1.4.1.c | Test: polymeter loop counts; each speed; swing offsets | SEQ | SEQ | unit test | done |
+
+#### E3.2 · Patterns and performance
+
+##### F3.2.1 · Patterns and kits
+
+###### S3.2.1.1 · Chain and switch patterns
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| SEQ | functional | Must | M | unit test | in progress |
+
+**Story.** As a performer, I want 64 patterns in 4 banks that I can cue or switch at once, so that I can perform a set from the pads or the DATA wheel.
+
+**Requirements.**
+
+- **REQ-SEQ-014** (functional, Must, unit test): There shall be 64 patterns in 4 banks (A - D) of 16; a pattern can be cued for the end of the current one or switched at once.
+- **REQ-SEQ-015** (functional, Must, unit test): Each pattern shall hold its own kit of 8 sounds; a never-used pattern inherits the kit of the pattern left.
+
+**Acceptance criteria.**
+
+```gherkin
+Given pattern A01 plays
+When I choose A02 without 'now'
+Then `ST.cued` shows A02 and it takes over exactly at the end of A01's master length
+  And with 'now' it takes over at once
+  And choosing a never-used pattern copies the kit of the pattern I came from, so it is never silent
+  And each pattern holds its own 8 sounds (the kit) as well as its steps
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T3.2.1.1.a | Implement cue and immediate switch in the engine (`RP_CMD_PATTERN`) | SEQ | SEQ | unit test | done |
+| T3.2.1.1.b | `rp_edit_select_pattern`: kit inherit when unused, mark used on edit | SEQ | SEQ | unit test | done |
+| T3.2.1.1.c | Test: the cue lands on the master length; immediate switch; kit inherit | SEQ | SEQ | unit test | done |
+
+##### F3.2.2 · Mutes, solo and FILL
+
+###### S3.2.2.1 · Mute, solo and fill live
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| SEQ | functional | Must | L | unit test | in progress |
+
+**Story.** As a performer, I want to mute and solo tracks and hold FILL while playing, so that I can arrange on the fly.
+
+**Requirements.**
+
+- **REQ-SEQ-016** (functional, Must, unit test): Tracks shall have mute and solo; mute stops the sequencer's trigs but not live playing.
+- **REQ-SEQ-017** (functional, Must, unit test): A FILL control shall enable FILL-conditioned trigs while held.
+
+**Also verifies.** NFR-A11Y-001
+
+**Acceptance criteria.**
+
+```gherkin
+Given a playing pattern
+When I mute track 3
+Then the sequencer stops trigging track 3 from the next trig on, and live keys on track 3 still play
+  And when any track is soloed all others count as muted
+  And while FILL is held, `ST.fill` is 1 and FILL-conditioned trigs play
+  And a muted track is shown by a text or shape cue, not by colour alone
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T3.2.2.1.a | Engine: honour `rp_track_muted()` and `RP_CMD_FILL` | SEQ | SEQ | unit test | done |
+| T3.2.2.1.b | UI: mutes on the pads (default pad view) and on a soft key with the track selected | SEQ | UI-CORE | scripted wasmtest | done |
+| T3.2.2.1.c | Test: mute, solo and FILL behaviour | SEQ | SEQ | unit test | done |
+
+##### F3.2.3 · Live recording
+
+###### S3.2.3.1 · Record what I play
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| SEQ | functional | Should | M | unit test | in progress |
+
+**Story.** As a keyboard player, I want to record notes into the running pattern, so that I can capture an idea without step programming.
+
+**Requirements.**
+
+- **REQ-SEQ-018** (functional, Should, unit test): Live recording shall write played notes to the playing step, keeping micro timing.
+
+**Acceptance criteria.**
+
+```gherkin
+Given PLAY is running and REC is armed
+When I play a note 30 % after step 4 starts
+Then a trig is written on step 4 with that note and velocity and micro timing +7 (of 24)
+  And the note still sounds as I play it
+  And the pattern is marked used and dirty
+```
+
+**Reported so far.** Recorded trigs are one step long (no length recording). Known defect: a freshly recorded step just ahead of the playhead is also played once by the sequencer (double strike) (`notes/seq.md`).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T3.2.3.1.a | `rp_edit_rec_note`: step and micro timing from `ST.step` / `ST.tick` | SEQ | SEQ | unit test | done |
+| T3.2.3.1.b | REC / STOP / PLAY handling in `main.c` and the REC light | SEQ | PLATFORM | scripted wasmtest | done |
+| T3.2.3.1.c | Test: recorded step and micro value for early and late notes | SEQ | SEQ | unit test | done |
+
+#### E3.3 · Song mode
+
+##### F3.3.1 · Song engine
+
+###### S3.3.1.1 · Play a whole song
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| SEQ | functional | Must | M | unit test | in progress |
+
+**Story.** As a performer, I want a song made of rows: pattern, repeats and mutes, so that the instrument plays an arrangement from start to end by itself.
+
+**Requirements.**
+
+- **REQ-SEQ-019** (functional, Must, unit test): Song mode shall play up to 64 rows; each row has a pattern, 1 - 64 repeats, per-row track mutes and an END flag; the song can loop.
+- **REQ-SEQ-020** (functional, Should, unit test): The player shall be able to jump the song to a row; the jump lands at the end of the pattern, or at once when stopped.
+
+**Acceptance criteria.**
+
+```gherkin
+Given song mode is on and the song is: row 1 = A01 x 2, row 2 = A02 x 1 with track 8 muted, row 3 = END
+When I press PLAY
+Then A01 plays twice, then A02 once with track 8 muted, then the sequencer stops
+  And with song loop on, it starts again at row 1 instead of stopping
+  And `ST.song_row` and `ST.song_rep` report the position
+  And with song mode off, PLAY loops the current pattern and `ST.song_row` is -1
+```
+
+**Reported so far.** Built and tested. Details the manual must state: a second STOP rewinds; choosing a pattern by hand while the song plays leaves the song until the next PLAY; switching song mode on takes effect at the next PLAY (`notes/seq.md`).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T3.3.1.1.a | Implement row advance, repeats, row mutes, END and loop | SEQ | SEQ | unit test | done |
+| T3.3.1.1.b | Implement `RP_CMD_SONG_ROW` (jump) | SEQ | SEQ | unit test | done |
+| T3.3.1.1.c | Test: the example song above; loop; jump while playing and while stopped | SEQ | SEQ | unit test | done |
+
+##### F3.3.2 · Song editor
+
+###### S3.3.2.1 · Edit the song on the screen
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| UI | functional | Must | M | scripted wasmtest | in progress |
+
+**Story.** As a performer, I want a list of rows I can edit with encoders, so that I can build an arrangement without pads.
+
+**Requirements.**
+
+- **REQ-UI-017** (functional, Must, scripted wasmtest): A SONG tab shall list the rows and allow insert, delete and edit of pattern, repeats, mutes and END, plus the song mode and loop switches.
+
+**Also verifies.** NFR-A11Y-001, NFR-A11Y-005
+
+**Acceptance criteria.**
+
+```gherkin
+Given the SEQ page (K6), SONG tab
+When I turn DATA
+Then the cursor moves through the rows
+  And the four values edit the row's pattern, repeats, mutes and END flag
+  And soft keys insert and delete rows and switch song mode and loop
+  And the playing row is marked with a pointer shape, not by colour alone
+```
+
+**Reported so far.** Built: DATA = row cursor; encoders = PATTERN, REPEATS, MUTES; F1 SONG, F2 LOOP, F3 INSERT, F4 DELETE, F5 END, F6 GO. The playing row has a pointer and shows its repeat count, for example 2/4 (`notes/ui-seq.md`).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T3.3.2.1.a | `rp_edit_song_insert` / `_delete` | UI | SEQ | unit test | done |
+| T3.3.2.1.b | Draw the SONG list with the cursor and the playing-row marker | UI | UI-SEQ | scripted wasmtest | done |
+| T3.3.2.1.c | Edit a row on the four values; soft keys INSERT, DELETE, SONG, LOOP | UI | UI-SEQ | scripted wasmtest | done |
+
+#### E3.4 · Sequencer UI
+
+##### F3.4.1 · GRID
+
+###### S3.4.1.1 · See and toggle steps
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| UI | functional | Must | M | scripted wasmtest | in progress |
+
+**Story.** As a sequencer programmer, I want the 16 pads and the screen to show the steps of the selected track, so that I can program by pressing pads, as on a Digitakt.
+
+**Requirements.**
+
+- **REQ-UI-018** (functional, Must, scripted wasmtest): A GRID tab shall show the selected track's steps in pages of 16 on the pads and the display; a pad toggles its step.
+
+**Also verifies.** NFR-A11Y-001, NFR-A11Y-003
+
+**Acceptance criteria.**
+
+```gherkin
+Given the SEQ page, GRID tab
+When I press pad 5
+Then step 5 of the shown 16 toggles and its pad light and screen cell change
+  And the screen shows which of the 4 step pages (1 - 16, 17 - 32, 33 - 48, 49 - 64) is shown and which is playing
+  And note trigs, lock trigs, conditional trigs and the playing step have different shapes or marks
+  And the running-step marker moves once per step and never flashes
+```
+
+**Reported so far.** Built with a distinct shape per step state: note trig = solid block; accent = taller block with a cap; lock trig = hollow frame; locks = corner flag; condition = hole in the block; slide = tail; beyond the length = dimmed. The playhead is a pointer that moves and never blinks. A pad toggles on release, so holding a trig to lock it does not delete it (`notes/ui-seq.md`).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T3.4.1.1.a | `rp_edit_step_toggle` (note = the track's last / default) | UI | SEQ | unit test | done |
+| T3.4.1.1.b | Draw the 16-cell grid, the page indicator and the trig shapes | UI | UI-SEQ | scripted wasmtest | done |
+| T3.4.1.1.c | Pad lights for the steps; follow or hold the step page | UI | UI-SEQ | scripted wasmtest | done |
+
+##### F3.4.2 · STEP editing
+
+###### S3.4.2.1 · Hold a step and turn
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| UI | functional | Must | M | scripted wasmtest | in progress |
+
+**Story.** As a sequencer programmer, I want to hold a step and turn any knob to lock it, so that parameter locks are one gesture, as on a Digitakt.
+
+**Requirements.**
+
+- **REQ-UI-019** (functional, Must, scripted wasmtest): While a step is held or chosen, the four values shall edit that step's parameter locks; a STEP tab edits note, velocity, length, micro timing, condition and retrig.
+- **REQ-UI-020** (accessibility, Must, inspection): A locked value shall be marked by a lock mark as well as by the lock colour.
+
+**Also verifies.** NFR-A11Y-001
+
+**Acceptance criteria.**
+
+```gherkin
+Given the GRID tab
+When I hold pad 3 and turn the FOLD encoder on any sound page or on the four values
+Then a lock for FOLD is written on step 3 and its value is drawn in the lock colour with a lock mark
+  And the STEP tab shows the held step's note, velocity, length, micro timing, condition and retrig on the four values
+  And `RP_CMD_PREVIEW` plays the step with its locks when I change its note
+```
+
+**Reported so far.** Built. On GRID the four values are fixed to FOLD, CENTER, FM and DECAY; every other parameter is locked from its own page with the step held or latched. STEP has two rows: NOTE / VEL / LEN / MICRO and COND / RETRIG / SLIDE / ACCENT (`notes/ui-seq.md`).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T3.4.2.1.a | `UI.held_step` handling; `rpui_param_turn` writes locks while a step is held | UI | UI-CORE | scripted wasmtest | done |
+| T3.4.2.1.b | STEP tab: the step's own values on the four encoders (two soft-key pages) | UI | UI-SEQ | scripted wasmtest | done |
+| T3.4.2.1.c | Preview the step on a note change | UI | UI-SEQ | scripted wasmtest | done |
+
+##### F3.4.3 · Sequencing without pads
+
+###### S3.4.3.1 · Program the sequencer on the VIBE Box
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| UI | accessibility | Must | H | scripted wasmtest | in progress |
+
+**Story.** As a Box player (no pads, no keys), I want to choose, toggle and edit steps with encoders and buttons, so that the sequencer is fully usable on hardware without pads.
+
+**Requirements.**
+
+- **REQ-UI-021** (accessibility, Must, scripted wasmtest): The sequencer shall be fully usable without pads and keys: A chooses the step, B its note, DATA push toggles it, encoders 1 - 4 edit its values.
+- **REQ-UI-022** (accessibility, Must, scripted wasmtest): Every hold-and-turn gesture shall have a latched equivalent that needs no held control.
+
+**Also verifies.** NFR-A11Y-005, NFR-A11Y-011
+
+**Acceptance criteria.**
+
+```gherkin
+Given the SEQ page and no pad or key events at all
+When I turn A
+Then a step cursor moves over the steps
+  And B sets the cursor step's note, and DATA pushed switches the step on or off
+  And encoders 1 - 4 edit that step's values
+  And 'choose a step' latches it for lock editing, so no control has to be held down
+  And mutes and pattern select are reachable with encoders and soft keys
+```
+
+**Reported so far.** Built: A = cursor step, B = its note, DATA push = on / off, STEP tab for its values, mutes with A + DATA push on the PATTERN tab. **Gap: the latch that makes parameter locks possible without pads is on ENTER, and the VIBE Box has no ENTER** (OI-19). The tour script includes a no-pads path (`notes/ui-seq.md`).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T3.4.3.1.a | Step cursor on A, note on B, toggle on DATA push, on the SEQ page | UI | UI-SEQ | scripted wasmtest | done |
+| T3.4.3.1.b | Latch a step for lock editing with ENTER (sets `UI.held_step`) | UI | UI-SEQ | scripted wasmtest | done |
+| T3.4.3.1.c | Give the latch a second control that exists on the VIBE Box (a soft key or an encoder push) | UI | UI-SEQ | scripted wasmtest | ready |
+| T3.4.3.1.d | Run `nopads.json` and review its screenshots | UI | INTEGRATOR | scripted wasmtest | ready |
+
+##### F3.4.4 · Copy, paste, clear
+
+###### S3.4.4.1 · Copy, paste and clear safely
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| SEQ | functional | Should | L | unit test | in progress |
+
+**Story.** As a sequencer programmer, I want copy, paste and clear for steps, tracks and patterns, so that I can build variations quickly and not lose work by accident.
+
+**Requirements.**
+
+- **REQ-SEQ-021** (functional, Should, unit test): Steps, tracks and patterns shall have copy, paste and clear; tracks can be shifted left and right.
+- **REQ-UI-023** (accessibility, Should, scripted wasmtest): Destructive actions shall need a deliberate second gesture and shall name what they did.
+
+**Also verifies.** NFR-A11Y-012
+
+**Acceptance criteria.**
+
+```gherkin
+Given a track with trigs and locks
+When I copy the track and paste it to another track
+Then steps, locks and the sound are identical on the target
+  And clear of a step, track or pattern needs a deliberate gesture (SHIFT + soft key, or confirm)
+  And a toast names what was cleared
+  And track shift rotates the steps left or right within the length
+```
+
+**Reported so far.** Copy, paste and clear act on the track; with SHIFT on the pattern; with a step held on the step. SHIFT + A rotates the track. Not built: pattern naming, step-range copy, song-row copy. Whether a plain CLEAR of a track asks for a second gesture is to be checked at integration (NFR-A11Y-012) (`notes/ui-seq.md`).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T3.4.4.1.a | `rp_edit_copy_*` / `_paste_*` / `_clear` / `_track_shift` | SEQ | SEQ | unit test | done |
+| T3.4.4.1.b | PATTERN tab: bank and pattern pads, cue / now, mutes, length, scale, swing, tempo; copy / paste / clear on GRID's soft keys | SEQ | UI-SEQ | scripted wasmtest | done |
+| T3.4.4.1.c | Test: copy / paste round-trip; clear leaves the sound; shift wraps | SEQ | SEQ | unit test | done |
+
+### M4 · Effects and Mix
+
+| | |
+|---|---|
+| **Goal** | Exactly two effects, a spring reverb and an optical levelling amplifier, and the mixer that feeds them. |
+| **Exit criteria** | Both effects pass their unit tests; the mix bus stays within +/-1; the FX page controls everything. |
+
+#### E4.1 · Spring reverb
+
+##### F4.1.1 · The tank
+
+###### S4.1.1.1 · Splash into a spring
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| DSP-FX | functional | Must | M | unit test | in progress |
+
+**Story.** As a player, I want a spring reverb with decay, tone and drip, so that struck notes get the boingy space of a Buchla-style spring.
+
+**Requirements.**
+
+- **REQ-FX-001** (functional, Must, unit test): The spring reverb shall have decay (RT60 0.5 - 6 s), tone, drip (dispersion and drive) and mix controls.
+- **REQ-FX-002** (functional, Must, unit test): The spring shall take the mono send bus and add a stereo wet signal to the mix.
+
+**Also verifies.** NFR-RT-001, NFR-PERF-001
+
+**Acceptance criteria.**
+
+```gherkin
+Given an impulse on the send bus and SPRING MIX at 1
+When SPRING DECAY goes from 0 to 1
+Then the measured RT60 goes from about 0.5 s to about 6 s, monotonically
+  And the response is dispersive: high and low frequencies arrive at different times (the 'drip' chirp), more so with DRIP up
+  And TONE moves the wet signal from dark to bright
+  And with silence in, the output decays to below -90 dBFS and never produces NaN or denormal slow-down
+```
+
+**Reported so far.** Three springs at a reduced internal rate, with the chirp inside each loop. RT60 measured 0.51 / 0.93 / 1.71 / 3.21 / 5.95 s for labels 0.5 / 0.9 / 1.7 / 3.2 / 6.0 s (within 2 % at mid TONE, 10 % at any TONE); 1.90 s at all four sample rates. Chirp: 1 kHz arrives about 10 ms before 3.3 kHz. Silence: -141 dB 24 s after a burst. Bit-identical for any chunk size. **Cost: 521 instructions per sample at 44.1 kHz, above the design target** (R-01). **Nobody has listened to it** (OI-18) (`notes/fx.md`).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T4.1.1.1.a | Model the tank: dispersive all-pass chain plus feedback delay, with static buffers sized for 96 kHz | DSP-FX | FX | unit test | done |
+| T4.1.1.1.b | Map DECAY to feedback so the RT60 spans 0.5 - 6 s at every sample rate | DSP-FX | FX | unit test | done |
+| T4.1.1.1.c | Implement TONE and DRIP | DSP-FX | FX | unit test | done |
+| T4.1.1.1.d | Test: RT60 at DECAY 0 / 0.5 / 1; stability with full-scale input; silence in gives silence out | DSP-FX | FX | unit test | done |
+
+##### F4.1.2 · Per-track send
+
+###### S4.1.2.1 · Send each track to the spring
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| DSP-FX | functional | Must | L | unit test | in progress |
+
+**Story.** As a player, I want a send amount per track, so that I choose which parts are wet.
+
+**Requirements.**
+
+- **REQ-FX-003** (functional, Must, unit test): Each track shall have a send level to the spring (`RP_SEND`).
+
+**Acceptance criteria.**
+
+```gherkin
+Given track 1 SEND at 0 and track 2 SEND at 1
+When both play
+Then only track 2 is heard in the spring
+  And with SPRING MIX at 0 the output is identical to the dry mix
+```
+
+**Reported so far.** At MIX 0 the spring adds nothing at all (bit-exact, tested) (`notes/fx.md`).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T4.1.2.1.a | Sum the per-track sends into the mono send bus in `rp_voice_render` | DSP-FX | VOICE | unit test | done |
+| T4.1.2.1.b | Test: send 0 is dry; mix 0 is dry | DSP-FX | FX | unit test | done |
+
+#### E4.2 · Levelling amplifier
+
+##### F4.2.1 · Optical compression
+
+###### S4.2.1.1 · Glue the mix with a levelling amplifier
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| DSP-FX | functional | Must | M | unit test | in progress |
+
+**Story.** As a player, I want an LA-2A style optical compressor with PEAK REDUCTION and GAIN, so that the mix is controlled and warm with two knobs.
+
+**Requirements.**
+
+- **REQ-FX-004** (functional, Must, unit test): The levelling amplifier shall have PEAK REDUCTION, GAIN (make-up), COMPRESS (about 3 : 1) and LIMIT modes, with a programme-dependent optical release.
+- **REQ-FX-005** (functional, Must, unit test): The levelling amplifier shall be stereo-linked and report its gain reduction in dB.
+
+**Acceptance criteria.**
+
+```gherkin
+Given COMP is ON in COMPRESS mode with a 1 kHz tone well above threshold
+When the input rises by 9 dB
+Then the output rises by about 3 dB (ratio about 3 : 1)
+  And in LIMIT mode the ratio is clearly higher (at least 10 : 1 †)
+  And the attack is about 10 ms † and the release has two stages: a fast first half, then a slow tail that is longer after long loud passages †
+  And `rp_comp_gr_db()` reports the gain reduction and matches the measured reduction within 1 dB †
+  And left and right get the same gain (stereo-linked)
+```
+
+**Reported so far.** COMPRESS 3.00 : 1, LIMIT 12.0 : 1, soft knee. Attack 9.4 ms (COMPRESS), 11.2 ms (LIMIT), no overshoot. Release after 1 s at 15 dB: 50 % in 80 ms, 90 % in 3.7 s. Programme-dependent: 90 % recovery in 0.22 s after a 100 ms burst, 4.5 s after 3 s. Stereo-linked. Make-up 0 to +24 dB with a gentle valve curve; output bounded at 1.75, so the master soft clip is still needed. Timing set from published behaviour of the type, not from a measured unit; not yet heard (`notes/fx.md`).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T4.2.1.1.a | Model the optical cell: fast attack, two-stage programme-dependent release | DSP-FX | FX | unit test | done |
+| T4.2.1.1.b | Implement the gain computer for COMPRESS and LIMIT, and the make-up gain | DSP-FX | FX | unit test | done |
+| T4.2.1.1.c | Test: static ratio in both modes; attack time; two-stage release; meter accuracy | DSP-FX | FX | unit test | done |
+
+##### F4.2.2 · Bypass
+
+###### S4.2.2.1 · Switch the compressor in and out silently
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| DSP-FX | functional | Must | L | unit test | in progress |
+
+**Story.** As a player, I want to switch the levelling amplifier on and off without a click, so that I can compare while playing.
+
+**Requirements.**
+
+- **REQ-FX-006** (functional, Must, unit test): The levelling amplifier shall have a click-free on / off switch.
+
+**Also verifies.** NFR-RT-003
+
+**Acceptance criteria.**
+
+```gherkin
+Given a steady tone
+When COMP ON toggles
+Then the output has no step larger than the signal's own slope (cross-faded over at least 5 ms †)
+  And when off, the output equals the input
+```
+
+**Reported so far.** 15 ms linear cross-fade. Toggled every 109 ms under a tone: largest step 0.0349 against the signal's own 0.0336. When out, the function returns at once: bit-exact (`notes/fx.md`).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T4.2.2.1.a | Cross-fade the bypass | DSP-FX | FX | unit test | done |
+| T4.2.2.1.b | Test: no discontinuity on toggle; off is transparent | DSP-FX | FX | unit test | done |
+
+##### F4.2.3 · Only two effects
+
+###### S4.2.3.1 · Exactly two effects, no more
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| DSP-FX | constraint | Must | L | inspection | in progress |
+
+**Story.** As a owner, I want the effect section limited to the spring and the levelling amplifier, so that the instrument stays focused, as I asked.
+
+**Requirements.**
+
+- **REQ-FX-007** (constraint, Must, inspection): The firmware shall contain exactly two effects: a spring reverb and an LA-2A style levelling amplifier.
+
+**Acceptance criteria.**
+
+```gherkin
+Given the `rp_fx` parameter list and the FX page
+When I inspect them
+Then the only effects are the spring reverb and the levelling amplifier
+  And the master soft clip is a safety stage with no control, not a third effect
+  And any further effect idea is in `docs/FUTURE-MODULES.md`, marked out of scope
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T4.2.3.1.a | Inspect `rp.h`, `main.c` and the FX page for any third effect at integration | DSP-FX | INTEGRATOR | inspection | ready |
+
+#### E4.3 · Mixer and master
+
+##### F4.3.1 · Track mixer
+
+###### S4.3.1.1 · Balance eight tracks
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| DSP-FX | functional | Must | L | unit test | in progress |
+
+**Story.** As a player, I want level and pan per track and a mixer view, so that I can balance the kit and place parts in stereo.
+
+**Requirements.**
+
+- **REQ-FX-008** (functional, Must, unit test): Each track shall have level and pan; pan is also a matrix destination.
+- **REQ-UI-024** (functional, Must, scripted wasmtest): The FX page (K5) shall have SPRING, LEVELER and MIXER tabs.
+
+**Acceptance criteria.**
+
+```gherkin
+Given a track with PAN at 0.5
+When it plays
+Then left and right are equal
+  And PAN at 0 gives left only and at 1 right only, with constant power in between †
+  And LEVEL at 0 is silent
+  And the FX page MIXER tab shows the 8 levels with meters and the track numbers
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T4.3.1.1.a | Level and pan with smoothing in `rp_voice_render` | DSP-FX | VOICE | unit test | done |
+| T4.3.1.1.b | Write `rp_fx_params.c`: `RP_FX_PARAM[]` and `rp_fx_format` | DSP-FX | FX | unit test | done |
+| T4.3.1.1.c | FX page: SPRING, LEVELER (with gain-reduction meter) and MIXER tabs | DSP-FX | UI-CORE | scripted wasmtest | done |
+
+##### F4.3.2 · Master chain
+
+###### S4.3.2.1 · Never clip, never click
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| PLATFORM | functional | Must | M | scripted wasmtest | in progress |
+
+**Story.** As a player, I want a master stage that keeps the output safe, so that no setting can produce harsh digital clipping or a burst.
+
+**Requirements.**
+
+- **REQ-PLATFORM-009** (functional, Must, scripted wasmtest): The master chain shall be: dry + spring, levelling amplifier, master level, soft clip; the output shall always stay within +/-1.
+
+**Also verifies.** NFR-RT-001, NFR-RT-003
+
+**Acceptance criteria.**
+
+```gherkin
+Given all 8 tracks at full level with the compressor's GAIN at maximum
+When they play together
+Then every output sample is within -1..+1
+  And the chain order is: dry mix + spring, then the levelling amplifier, then master level, then a soft clip
+  And `ST.peak_l` / `ST.peak_r` report decaying peaks for the meters
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T4.3.2.1.a | Write the master chain in `main.c` | PLATFORM | PLATFORM | scripted wasmtest | done |
+| T4.3.2.1.b | Peak meters into `ST` | PLATFORM | PLATFORM | scripted wasmtest | done |
+| T4.3.2.1.c | Script `loud.json`: everything at maximum; assert \|sample\| <= 1 in the WAV | PLATFORM | INTEGRATOR | scripted wasmtest | ready |
+
+### M5 · Ship
+
+| | |
+|---|---|
+| **Goal** | Link everything, pass compliance, save and recall, work in a DAW, document it and submit it. |
+| **Exit criteria** | `vibe-check` ends with PASSED; the project survives a restart; the manual, icon, package and video exist; the owner submits to the hub. |
+
+#### E5.1 · Platform integration
+
+##### F5.1.1 · The four callbacks
+
+###### S5.1.1.1 · Run on every host
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| PLATFORM | compliance | Must | H | vibe-check | in progress |
+
+**Story.** As a player, I want one firmware that runs in the plugin, the browser and on the hardware, so that I can use it wherever I work.
+
+**Requirements.**
+
+- **REQ-PLATFORM-010** (compliance, Must, vibe-check): The firmware shall implement the four SDK callbacks with `VIBE_PARALLEL_AUDIO` and work in one flow and in two.
+- **REQ-PLATFORM-011** (constraint, Must, unit test): Audio shall be rendered in chunks of at most 32 frames (the control rate), split at event boundaries.
+- **REQ-PLATFORM-012** (functional, Must, scripted wasmtest): Notes from the device's keys shall play the selected track; MIDI and DAW notes shall play a track chosen by a documented channel rule (ADR 0015); bend and pressure are passed on.
+
+**Also verifies.** NFR-RT-001, NFR-RT-002
+
+**Acceptance criteria.**
+
+```gherkin
+Given the linked firmware
+When the host calls init, event, audio and draw in one flow or in two flows
+Then it behaves the same
+  And `vibe_on_audio` writes every frame of both outputs for any block size of 1 - 256
+  And audio is rendered in chunks of at most 32 frames, split at sequencer and keyboard events
+  And `VIBE_PARALLEL_AUDIO` is declared and `vibe_notes(VIBE_NOTES)` is called
+```
+
+**Reported so far.** Skeleton with stubs: `vibe-check` PASSED. A private link of all real modules as they stood at 18:05 also linked, passed `vibe-check` and four scripts (torture peak 0.999, no NaN) - not a substitute for the integrator's run. MIDI channels 1 - 8 play tracks 1 - 8, channels 9 - 16 the selected track (ADR 0015, OI-14). Pitch bend is fixed at +/-2 semitones. The chunk loop is nested (ADR 0013) (`notes/platform.md`).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T5.1.1.1.a | `vibe_on_init`: sample rate, core, voice, seq, keys, fx, store, daw, ui | PLATFORM | PLATFORM | scripted wasmtest | done |
+| T5.1.1.1.b | `vibe_on_audio`: pop commands, the chunk loop, the master chain | PLATFORM | PLATFORM | scripted wasmtest | done |
+| T5.1.1.1.c | `vibe_on_event`: FOCUS first, then UI, then notes / MIDI / transport buttons | PLATFORM | PLATFORM | scripted wasmtest | done |
+| T5.1.1.1.d | `vibe_on_draw`: `rp_ui_draw`, `rp_store_tick`, `rp_daw_sync` | PLATFORM | PLATFORM | scripted wasmtest | done |
+| T5.1.1.1.e | First full link: resolve every unresolved symbol and contract mismatch | PLATFORM | INTEGRATOR | inspection | ready |
+
+##### F5.1.2 · Storage
+
+###### S5.1.2.1 · Keep my work
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| PLATFORM | functional | Must | H | scripted wasmtest | in progress |
+
+**Story.** As a player, I want my project to be saved by itself and to be there after a restart, so that I never lose a pattern.
+
+**Requirements.**
+
+- **REQ-PLATFORM-013** (functional, Must, scripted wasmtest): The project shall be saved automatically a short time after the last edit and loaded at start.
+- **REQ-PLATFORM-014** (functional, Must, unit test): The stored format shall carry a version and a size check; an unreadable file falls back to the factory project.
+
+**Also verifies.** NFR-RT-001
+
+**Acceptance criteria.**
+
+```gherkin
+Given I edit a step and wait for the autosave delay
+When the firmware restarts
+Then the whole project (64 patterns with kits, song, keyboard, fx, tempo) is as I left it
+  And a save followed by a load gives a byte-identical `RP`
+  And a missing, short or corrupt file loads the factory project instead of crashing
+  And storage is never called from the audio flow
+```
+
+**Reported so far.** Head file plus one file per used pattern, each with magic, version, dimensions and CRC32 (ADR 0012). Autosave 3 s after the last edit, at most one write per draw. Round trip, truncation, version and 1000 fuzz cases pass under ASan / UBSan. The selected track is not saved (`notes/platform.md`).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T5.1.2.1.a | Design the file format: header (magic, version, sizes) plus chunks small enough for one draw call | PLATFORM | PLATFORM | inspection | done |
+| T5.1.2.1.b | `rp_store_save` / `_load` / `_init` / `_tick` with the dirty flag | PLATFORM | PLATFORM | unit test | done |
+| T5.1.2.1.c | Spread a large save over several draw calls so `draw_max_ms` stays low | PLATFORM | PLATFORM | scripted wasmtest | done |
+| T5.1.2.1.d | Script `store.json`: edit, wait, restart with the same `store` folder, screenshot | PLATFORM | INTEGRATOR | scripted wasmtest | ready |
+| T5.1.2.1.e | Test: truncated and corrupt files fall back to the factory project | PLATFORM | PLATFORM | unit test | done |
+
+##### F5.1.3 · DAW parameters, mixer and Editor
+
+###### S5.1.3.1 · Automate it from the DAW
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| PLATFORM | functional | Should | M | vibe-check | in progress |
+
+**Story.** As a DAW user, I want the main parameters, the mixer and an Editor view in my DAW, so that I can automate and mix it like any plugin.
+
+**Requirements.**
+
+- **REQ-PLATFORM-015** (functional, Should, vibe-check): The firmware shall expose per-track DAW parameters with permanent ids, the SDK mixer ids for 8 tracks, and Editor groups.
+- **REQ-PLATFORM-016** (compliance, Must, inspection): The firmware shall contain no controller-specific code.
+
+**Acceptance criteria.**
+
+```gherkin
+Given the plugin in a DAW
+When I open the parameter list
+Then each track exposes its most performable parameters (those with `daw = 1`) with permanent ids
+  And the mixer ids `mix_<n>_level`, `mix_<n>_pan`, `mix_<n>_mute`, `mix_<n>_solo` and `mix_select` exist for n = 1..8
+  And a change from the DAW changes `RP`, and a change on the device is reported back with `vibe_param_set`
+  And the Editor shows the parameters in named groups
+```
+
+**Reported so far.** Ids: `t<n>_<id>` per track, the mixer ids, `fx_<id>`, `tempo`. 14 parameters per track are flagged for the DAW; the host limit is 256 parameters in all. Track parameters address the open pattern's kit, so automation follows pattern changes (`notes/platform.md`, `notes/voice.md`).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T5.1.3.1.a | Build the `vibe_param` list from `RP_PARAM[]` (`daw = 1`) and the fx table | PLATFORM | PLATFORM | vibe-check | done |
+| T5.1.3.1.b | Mixer ids and `mix_select` | PLATFORM | PLATFORM | vibe-check | done |
+| T5.1.3.1.c | `rp_daw_event` (host to RP) and `rp_daw_sync` (RP to host, a few per call) | PLATFORM | PLATFORM | scripted wasmtest | done |
+| T5.1.3.1.d | Editor groups and cards | PLATFORM | PLATFORM | demo | done |
+
+#### E5.2 · Compliance and performance
+
+##### F5.2.1 · vibe-check
+
+###### S5.2.1.1 · Pass the hub's check
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| QA | compliance | Must | H | vibe-check | ready |
+
+**Story.** As a owner, I want `vibe-check` to pass, so that the firmware can be submitted to the hub and trusted on the hardware.
+
+**Requirements.**
+
+- **REQ-QA-005** (compliance, Must, vibe-check): `vibe-check` shall end with PASSED on the release build.
+
+**Also verifies.** NFR-COMP-001
+
+**Acceptance criteria.**
+
+```gherkin
+Given `build/red-panel.wasm`
+When I run `node sdk/tools/vibe-check.mjs build/red-panel.wasm`
+Then the last line is `PASSED`
+  And there are no forbidden imports, no NaN, no storage or logging in the audio path and no block over budget at start
+  And the touch hints report an answering tab row and reported encoder positions
+```
+
+**Reported so far.** PASSED on three private builds so far (PLATFORM skeleton, UI-CORE, and PLATFORM's private link of all modules at 18:05). The integrator's official run on `build/red-panel.wasm` is still to come.
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T5.2.1.1.a | Run `vibe-check` on the first linked build and file each failure to its owner | QA | INTEGRATOR | vibe-check | ready |
+| T5.2.1.1.b | Fix failures until PASSED; paste the final report into `notes/integration.md` | QA | INTEGRATOR | vibe-check | ready |
+
+##### F5.2.2 · CPU budget
+
+###### S5.2.2.1 · Leave headroom on the hardware
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| QA | performance | Must | H | vibe-check | ready |
+
+**Story.** As a player, I want 8 voices and both effects to run without drop-outs, so that it is safe on stage.
+
+**Requirements.**
+
+- **REQ-QA-006** (performance, Must, vibe-check): The CPU cost of 8 voices plus both effects shall be measured and kept within the budget in NFR-PERF-001.
+
+**Also verifies.** NFR-PERF-001
+
+**Acceptance criteria.**
+
+```gherkin
+Given all 8 tracks playing dense patterns with FOLD, WOOD and both effects on
+When `vibe-check` measures CPU
+Then the 99.9th percentile block time is at most 25 % † of a 128-frame block on the build machine
+  And no per-sample `vd_pow`, `vd_exp2` or `vd_tanh` chain remains where a per-chunk value would do
+  And each DSP module states its cost per voice per sample in its notes file
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T5.2.2.1.a | Script `stress.json`: 8 dense tracks, everything on | QA | INTEGRATOR | scripted wasmtest | ready |
+| T5.2.2.1.b | Record the `vibe-check` CPU line (mean, 99.9th percentile, peak) in `notes/integration.md` | QA | INTEGRATOR | vibe-check | ready |
+| T5.2.2.1.c | If over budget: profile per module and cut (fewer wood resonators, cheaper folder) | QA | INTEGRATOR | vibe-check | ready |
+
+#### E5.3 · Documentation
+
+##### F5.3.1 · Operator manual
+
+###### S5.3.1.1 · Learn it from the manual
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| DOCS | usability | Must | M | inspection | ready |
+
+**Story.** As a new player, I want an operator manual in plain language, so that I can learn the instrument without reading code.
+
+**Requirements.**
+
+- **REQ-DOCS-007** (functional, Must, inspection): An operator manual shall be delivered as `docs/OPERATOR-MANUAL.md`, covering every page, the sequencer, the matrix, the keyboard mode, the effects and play without pads.
+- **REQ-DOCS-008** (usability, Should, inspection): The manual's parameter reference shall be generated from, or checked against, `RP_PARAM[]` and `RP_FX_PARAM[]`.
+
+**Also verifies.** NFR-DOC-001, NFR-DOC-002, NFR-DOC-003
+
+**Acceptance criteria.**
+
+```gherkin
+Given `docs/OPERATOR-MANUAL.md`
+When I read it
+Then it has a summary box, a quick start ('sound in 60 seconds'), one chapter per page of the UI, the sequencer and song mode, the matrix, the keyboard mode, both effects, a 'without pads' chapter and a parameter reference
+  And every control name matches the screen exactly
+  And it meets the document accessibility rules (NFR-DOC-001 to NFR-DOC-003)
+  And it names inspirations only as inspirations
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T5.3.1.1.a | Outline the manual from the final `rp_ui*.c` help rows and the notes files | DOCS | MANUAL | inspection | ready |
+| T5.3.1.1.b | Write the quick start and one chapter per page | DOCS | MANUAL | inspection | ready |
+| T5.3.1.1.c | Write the sequencer, song mode and 'without pads' chapters | DOCS | MANUAL | inspection | ready |
+| T5.3.1.1.d | Write the parameter reference from the descriptor tables | DOCS | MANUAL | inspection | ready |
+| T5.3.1.1.e | Add screenshots from wasmtest with alt text | DOCS | MANUAL | inspection | ready |
+| T5.3.1.1.f | Readability pass against NFR-DOC-001 to NFR-DOC-003 | DOCS | MANUAL | inspection | ready |
+
+##### F5.3.2 · Engineering record
+
+###### S5.3.2.1 · Leave a record others can learn from
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| DOCS | usability | Should | L | inspection | in progress |
+
+**Story.** As a SDK maintainer or future contributor, I want notes, ADRs and SDK feedback from the build, so that the next project starts further ahead.
+
+**Requirements.**
+
+- **REQ-DOCS-009** (compliance, Should, inspection): Each agent shall leave `notes/<module>.md`; SDK feedback shall be collected in `docs/playbook/engineering-feedback.md`.
+
+**Acceptance criteria.**
+
+```gherkin
+Given the repository at release
+When I open `notes/`, `docs/adr/` and `docs/playbook/engineering-feedback.md`
+Then each agent has a notes file (built, decisions, gaps, CPU)
+  And each contract decision has an ADR
+  And SDK friction found during the build is listed with a suggested fix
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T5.3.2.1.a | Seed `engineering-feedback.md` from the scaffold and the SDK documents | DOCS | DOCS | inspection | done |
+| T5.3.2.1.b | Fold `notes/*-contract.md` into ADRs and engineering feedback | DOCS | INTEGRATOR | inspection | ready |
+
+#### E5.4 · Release
+
+##### F5.4.1 · Icon
+
+###### S5.4.1.1 · Give it a face in the library
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| ART | compliance | Must | L | inspection | ready |
+
+**Story.** As a hub visitor, I want an icon that reads at small size, so that I recognise THE RED PANEL in the library and on the hub.
+
+**Requirements.**
+
+- **REQ-ART-003** (compliance, Must, inspection): The firmware shall ship an original `icon.png` (16 : 9, 960 x 540, at most 1 MB).
+
+**Acceptance criteria.**
+
+```gherkin
+Given `firmware/red-panel/icon.png`
+When I inspect it
+Then it is 16 : 9 (960 x 540), at most 1 MB, with one strong motif (the opossum on the red panel) and little or no text
+  And it is original artwork
+```
+
+**Reported so far.** `icon.png` exists: 960 x 540, 97 kB. The opossum is generated from the same drawing code as on the device. It carries a small silk-screened 'THE RED PANEL' (`notes/art.md`; OI-12).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T5.4.1.1.a | Produce `icon.png` (opossum on the red panel) from the mascot's own drawing code | ART | ART | inspection | done |
+| T5.4.1.1.b | Check size, ratio and legibility at tile size | ART | INTEGRATOR | inspection | ready |
+
+##### F5.4.2 · Package
+
+###### S5.4.2.1 · Install it by drag and drop
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| PLATFORM | compliance | Must | L | demo | ready |
+
+**Story.** As a player, I want one zip I can drop onto the plugin, so that installing takes seconds.
+
+**Requirements.**
+
+- **REQ-PLATFORM-017** (compliance, Must, inspection): The release shall be one `.zip` with a correct `firmware.json`; sources carry SPDX `GPL-3.0-or-later` lines.
+
+**Also verifies.** NFR-COMP-002, NFR-COMP-003
+
+**Acceptance criteria.**
+
+```gherkin
+Given `build/red-panel.zip`
+When I drop it onto the VIBE FM VST window or load it in the emulator
+Then THE RED PANEL starts and plays
+  And `firmware.json` has name, version, author, description and licence `GPL-3.0-or-later`
+  And every source file has an SPDX line and the repository has the licence text and the SDK notice
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T5.4.2.1.a | Write `README.md` (front page) | PLATFORM | PLATFORM | inspection | done |
+| T5.4.2.1.b | Add `LICENSE` (the GPL-3.0 text) | PLATFORM | INTEGRATOR | inspection | ready |
+| T5.4.2.1.c | Scan sources for SPDX lines and for product names used as anything but inspirations | PLATFORM | INTEGRATOR | inspection | ready |
+| T5.4.2.1.d | Set the release version in `firmware.json`; tag the commit | PLATFORM | INTEGRATOR | inspection | ready |
+
+##### F5.4.3 · Hub submission
+
+###### S5.4.3.1 · Enter the VIBE Box Challenge
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| PLATFORM | compliance | Must | H | demo | ready |
+
+**Story.** As a owner, I want the firmware submitted to the hub before the deadline, so that it counts for the challenge.
+
+**Requirements.**
+
+- **REQ-PLATFORM-018** (compliance, Must, demo): The release shall be submitted to the hub by the owner before the challenge deadline; the swarm prepares everything but the submission itself.
+
+**Acceptance criteria.**
+
+```gherkin
+Given a release that passed the quality gate
+When the owner submits it at the hub with the owner's own account
+Then the submission is in before 18 Dec 2026 23:59 CET
+  And `fmhub.json` links the video
+  And the integrator has handed the owner one short checklist: zip, icon, description, video link, licence
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T5.4.3.1.a | Write `fmhub.json` | PLATFORM | INTEGRATOR | inspection | ready |
+| T5.4.3.1.b | Confirm the deadline: the SDK README says 15 December, the brief says 18 December (OI-06) | PLATFORM | OWNER | inspection | ready |
+| T5.4.3.1.c | Prepare the one-page submission checklist for the owner | PLATFORM | INTEGRATOR | inspection | ready |
+| T5.4.3.1.d | Submit at thefirmwarehub.com (owner's account) | PLATFORM | OWNER | demo | ready |
+
+##### F5.4.4 · Sixty-second video
+
+###### S5.4.4.1 · Show it in one minute
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| DOCS | usability | Should | M | demo | ready |
+
+**Story.** As a hub visitor, I want a 60-second video, so that I understand the instrument before I install it.
+
+**Requirements.**
+
+- **REQ-DOCS-010** (usability, Should, demo): A 60-second video shall show start, first sound, sequencer, one performance trick and play without pads.
+
+**Also verifies.** NFR-A11Y-003
+
+**Acceptance criteria.**
+
+```gherkin
+Given the video
+When I watch it
+Then in about 60 seconds it shows: start, the first sound, the sequencer, one performance trick (pad-toggled routes), and play without pads
+  And it needs no speech to be understood
+  And it has no flashing faster than 2 Hz
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T5.4.4.1.a | Write the shot list and a wasmtest script that performs it (audio + screenshots) | DOCS | INTEGRATOR | scripted wasmtest | ready |
+| T5.4.4.1.b | Record and cut the video (needs the owner or a screen-capable host) | DOCS | OWNER | demo | ready |
+
+### M6 · Stretch
+
+| | |
+|---|---|
+| **Goal** | Other modules, for consideration only if time allows. Nothing here may delay M0 - M5. |
+| **Exit criteria** | No exit criteria: every item is optional. See `docs/FUTURE-MODULES.md`. |
+
+#### E6.1 · Future modules
+
+##### F6.1.1 · Candidate list
+
+###### S6.1.1.1 · Know what could come next
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| DOCS | functional | Should | L | inspection | done |
+
+**Story.** As a owner, I want a ranked list of further modules and how each would fit, so that I can pick the next step quickly if time is left.
+
+**Requirements.**
+
+- **REQ-DOCS-011** (functional, Should, inspection): A ranked list of candidate modules shall be kept in `docs/FUTURE-MODULES.md`; none is in scope unless the owner says so.
+
+**Acceptance criteria.**
+
+```gherkin
+Given `docs/FUTURE-MODULES.md`
+When I read the table
+Then each candidate has value, effort, risk, a rank, and one line on how it fits the contract (source, destination, parameters, CPU)
+  And anything that would be a third effect is marked out of scope under the two-effects rule
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T6.1.1.1.a | Write `docs/FUTURE-MODULES.md` | DOCS | DOCS | inspection | done |
+
+##### F6.1.2 · First stretch module
+
+###### S6.1.2.1 · Add one more module if there is time
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| MOD | functional | Could | M | unit test | deferred |
+
+**Story.** As a owner, I want the top-ranked candidate built only when M0 - M5 are done, so that stretch work never puts the release at risk.
+
+**Requirements.**
+
+- **REQ-MOD-009** (constraint, Could, inspection): Stretch modules shall be started only after M5 is complete and with the owner's approval.
+
+**Acceptance criteria.**
+
+```gherkin
+Given M5's exit criteria are met and at least 4 hours remain before the deadline
+When the owner approves one candidate
+Then it is built behind the contract (append-only parameters, new source or destination) with unit tests
+  And the quality gate is green again before it is committed
+  And otherwise nothing from M6 is started
+```
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T6.1.2.1.a | Ask the owner for a go / no-go with the top three candidates | MOD | INTEGRATOR | inspection | deferred |
+| T6.1.2.1.b | Design note: contract changes needed (append-only) | MOD | INTEGRATOR | inspection | deferred |
+| T6.1.2.1.c | Build and unit-test the module | MOD | VOICE | unit test | deferred |
+
+## 8. Non-functional requirements
+
+These apply across the whole product. Each has an ID, a priority and a way to verify it. "Checked in" lists the
+stories whose acceptance criteria exercise it. Accessibility is a first-class requirement: the owner builds accessibility
+software for neurodivergent users, and the VIBE Box has neither pads nor keys.
+
+### Performance
+
+| ID | Requirement | Priority | Verification | Checked in |
+|---|---|---|---|---|
+| **NFR-PERF-001** | **CPU budget.** Eight voices plus both effects fit comfortably on one Cortex-A53 core. Design target: about 150 instructions per voice per sample or fewer. Measured target: 99.9th percentile block time at most 25 % † of a 128-frame block in `vibe-check` on the build machine. No device budget is published yet (OI-10). | Must | vibe-check; module notes | S1.6.1.1, S4.1.1.1, S5.2.2.1 |
+| **NFR-PERF-002** | **Draw time.** `draw_max_ms` reported by `wasmtest` is at most 5 ms †. | Must | scripted wasmtest | S0.3.2.1 |
+| **NFR-PERF-003** | **Sample-rate independence.** Pitch, tempo, envelope times, decay times and filter tuning are the same at 44.1 kHz, 48 kHz and 96 kHz. Nothing assumes 48 kHz or a block of 128. | Must | unit test at three rates | S1.1.1.2, S1.1.3.1, S3.1.1.1 |
+
+### Real-time safety
+
+| ID | Requirement | Priority | Verification | Checked in |
+|---|---|---|---|---|
+| **NFR-RT-001** | **Audio path.** `vibe_on_audio` and everything it calls: no storage, no logging, no drawing, no lights, no unbounded loops, no NaN or infinity, denormals flushed in feedback paths, every frame of both outputs written, output within +/-1. | Must | vibe-check; code review | S4.1.1.1, S4.3.2.1, S5.1.1.1, S5.1.2.1 |
+| **NFR-RT-002** | **Two-flow thread safety.** `RP` is written only by the control flow, `ST` only by the audio flow. Shared fields are 32 bits or less. Requests cross through the command ring. Neither flow read-modify-writes the other's data. The control flow never waits for the audio flow. The firmware also works when the host uses one flow. | Must | code review; vibe-check | S0.2.3.1, S5.1.1.1 |
+| **NFR-RT-003** | **No clicks.** Note on, note off, voice steal, parameter change, pattern change, mute, bypass and all-notes-off cause no audible discontinuity. Parameters are smoothed or interpolated per chunk. | Must | unit test; listening test | S1.4.1.2, S1.6.1.1, S4.2.2.1, S4.3.2.1 |
+| **NFR-RT-004** | **Sample-accurate events.** Sequencer and arpeggiator events land within +/-1 sample of their ideal time, for any block size. | Must | unit test | S2.2.1.1, S3.1.1.1 |
+
+### Accessibility of the instrument
+
+| ID | Requirement | Priority | Verification | Checked in |
+|---|---|---|---|---|
+| **NFR-A11Y-001** | **Colour independence.** No state or meaning is carried by colour alone. On / off, selected, muted, locked, playing, track identity and trig type each have a second cue: shape, text, number, position or brightness. | Must | inspection of greyscale screenshots | S2.1.2.1, S2.2.3.1, S2.3.2.1, S2.3.4.1, S3.2.2.1, S3.3.2.1, S3.4.1.1, S3.4.2.1 |
+| **NFR-A11Y-002** | **Contrast.** Lettering has a contrast ratio of at least 4.5 : 1 against its ground. Graphic marks that carry meaning have at least 3 : 1. See the measured table in 8.1. | Must | inspection (table 8.1) | S2.3.2.1, S2.3.4.1 |
+| **NFR-A11Y-003** | **Flash rate.** Nothing blinks faster than 2 Hz. No blinking area is larger than one grid cell. The screen never flashes as a whole. Pad lights follow the same rule. | Must | inspection; code review | S2.3.4.1, S2.4.1.1, S3.4.1.1, S5.4.4.1 |
+| **NFR-A11Y-004** | **One knob and one button.** Every control shown on the display can be reached and operated with DATA and one button (FOCUS: ENTER, or DATA push on devices without ENTER). | Must | scripted wasmtest | S2.1.3.1, S2.2.5.1, S2.3.3.1 |
+| **NFR-A11Y-005** | **No pads or keys needed.** Every page, step, route, mute and setting is reachable with encoders, buttons and touch. Pads and keys are a faster way, never the only way. | Must | scripted wasmtest (`nopads.json`) | S2.1.3.1, S2.3.3.1, S3.3.2.1, S3.4.3.1 |
+| **NFR-A11Y-006** | **Consistent layout.** Every page uses the same zones: header, tabs, body, four values, six soft keys. Encoders 1 - 4 always edit the four values left to right. A is always the track, B the sound, DATA the pattern. RETURN always goes to PLAY. | Must | inspection of screenshots | S1.6.2.1, S2.2.5.1, S2.3.1.1 |
+| **NFR-A11Y-007** | **Readable type.** Values and page names use the SDK's medium font or larger †. The small font is used only for secondary labels. No text is clipped or overlaps. | Should | inspection of screenshots | release gate |
+| **NFR-A11Y-008** | **Help in place.** HOME shows what every control does on the open page, in plain words, on every page. | Must | vibe-check; inspection | S2.3.3.2 |
+| **NFR-A11Y-009** | **No information that vanishes.** A toast (a message shown for about 1 s) is never the only place a fact appears. The lasting state is always visible on the page. | Must | inspection | S2.3.4.1 |
+| **NFR-A11Y-010** | **Calm motion.** Animation is slow and smooth and never needed to understand state. The mascot's animation should be switchable to a still pose (contract gap, OI-07). | Should | inspection | S2.4.1.1 |
+| **NFR-A11Y-011** | **No held or timed gestures required.** Every hold-and-turn or two-button gesture has a latched, one-control-at-a-time equivalent. Nothing depends on a fast double press. (FOCUS entry by a held button is the platform's own gesture.) | Must | scripted wasmtest | S3.4.3.1 |
+| **NFR-A11Y-012** | **Error prevention.** Destructive actions (clear, paste over, delete row) need a deliberate second gesture and say what they did. Autosave means there is no 'forgot to save' failure. | Should | inspection | S3.4.4.1 |
+| **NFR-A11Y-013** | **One name per thing.** A parameter has the same name and abbreviation on the screen, in the HOME help, in the DAW and in the manual. All come from the descriptor tables. | Should | inspection | release gate |
+
+### Accessibility of the documents
+
+| ID | Requirement | Priority | Verification | Checked in |
+|---|---|---|---|---|
+| **NFR-DOC-001** | **Plain language.** Short sentences. One idea per sentence. Every document starts with a summary box. A term that is not everyday English is in the glossary of `TAXONOMY.md`. | Must | inspection | S0.4.1.1, S5.3.1.1 |
+| **NFR-DOC-002** | **Structure.** Headings in order with no skipped levels beyond what the hierarchy needs. Tables instead of long paragraphs. Every requirement, story, task, decision, risk and open issue has an ID. | Must | inspection | S5.3.1.1 |
+| **NFR-DOC-003** | **Robust rendering.** GitHub-flavoured Markdown only. No meaning by colour or emoji alone. Images have alt text. Diagrams are text and read correctly in a monospaced font and with a screen reader's linear reading. | Must | inspection | S5.3.1.1 |
+
+### Usability
+
+| ID | Requirement | Priority | Verification | Checked in |
+|---|---|---|---|---|
+| **NFR-USE-001** | **It plays at once.** Sound on keys, pads and MIDI notes directly after start. No set-up step. | Must | scripted wasmtest | release gate |
+| **NFR-USE-002** | **Common ground.** The firmware follows the SDK's `UI-GUIDE.md`: start page is the playing page, the sequencer is on K6, F1 - F6 always have captions, SHIFT + K1 - K6 stay free for the host's play keys. | Should | inspection against the UI-GUIDE check list | release gate |
+
+### Compliance
+
+| ID | Requirement | Priority | Verification | Checked in |
+|---|---|---|---|---|
+| **NFR-COMP-001** | **SDK compliance.** `vibe-check` ends with `PASSED`. The house rules of `sdk/AGENTS.md` are met. | Must | vibe-check | S5.2.1.1 |
+| **NFR-COMP-002** | **Licence.** The firmware is `GPL-3.0-or-later`. Every source file has an SPDX line. The SDK is Apache-2.0 and is used unmodified; its notice is kept where SDK code is extracted (the test shim). | Must | inspection | S5.4.2.1 |
+| **NFR-COMP-003** | **Names and trademarks.** Buchla, Verbos, Make Noise, Teletronix / LA-2A, Elektron / Digitakt and Music Easel are named only as inspirations, in comments and documents. They do not appear in the product name, on the screen, in parameter names or in the icon. The firmware says 'built with the VIBE FM SDK', never 'VIBE FM compatible'. | Must | inspection (text scan) | S5.4.2.1 |
+
+### 8.1 Measured contrast of the contract palette
+
+Contrast ratios (WCAG 2.1 formula) of the `RPC_*` colours in `rp_ui.h`, computed for this document. **Bold** = below 4.5 : 1.
+
+| Lettering colour | on `RPC_BG` | on `RPC_CELL` | on `RPC_PANEL` | on `RPC_PANEL_HI` | on `RPC_PANEL_DK` |
+|---|---|---|---|---|---|
+| `RPC_CREAM` | 16.2 | 14.8 | 5.5 | **3.9** | 9.9 |
+| `RPC_WHITE` | 19.5 | 17.8 | 6.6 | 4.7 | 11.9 |
+| `RPC_SILVER` | 12.1 | 11.1 | **4.1** | **2.9** | 7.4 |
+| `RPC_YELLOW` (also the lock colour) | 12.0 | 11.0 | **4.1** | **2.9** | 7.3 |
+| `RPC_ORANGE` | 7.8 | 7.2 | **2.7** | **1.9** | 4.8 |
+| `RPC_GREEN` | 6.5 | 5.9 | **2.2** | **1.6** | **4.0** |
+| `RPC_DIM` | 6.0 | 5.5 | **2.0** | **1.4** | **3.7** |
+| `RPC_BLUE` | **4.1** | **3.8** | **1.4** | **1.0** | **2.5** |
+| `RPC_VIOLET` | **3.9** | **3.6** | **1.3** | **1.1** | **2.4** |
+
+What follows from the table:
+
+- On the red panel, letter only in `RPC_CREAM` or `RPC_WHITE`. On `RPC_PANEL_HI`, only `RPC_WHITE` (or black, 4.2, for large type).
+- `RPC_DIM` is for the dark grounds only.
+- `RPC_BLUE` and `RPC_VIOLET` are for caps, jacks and lamps (they pass 3 : 1 on the dark grounds), **not for lettering**.
+- Blue and violet sit next to the red panel at about 1.0 to 1.4 : 1. A blue or violet mark on red needs a cream outline.
+- Track colours alone do not identify a track for a colour-blind player. Always show the track number too (NFR-A11Y-001).
+
+
+## 9. Constraints
+
+| ID | Constraint | Source | Verification |
+|---|---|---|---|
+| **CON-001** | No heap, no libc, no `<math.h>`, `<string.h>` or `<stdio.h>` in firmware code. Maths from `vd_*`. Tests may use libc. | SDK hard rule 1 | `wasmcheck.sh`; vibe-check (forbidden imports) |
+| **CON-002** | All memory is `static`. Nothing runs at load time except constant data. | SDK hard rules 1, 6 | code review |
+| **CON-003** | Exactly the four SDK callbacks, with `VIBE_PARALLEL_AUDIO`. | SDK hard rule 7 | vibe-check |
+| **CON-004** | The sample rate and block size are the host's. Use `RP_SR`; accept 1 - 256 frames. | SDK hard rule 2 | unit test |
+| **CON-005** | Audio is rendered in chunks of at most 32 frames (`RP_MAX_CHUNK`). This is also the control rate. | Contract; ADR 0011 | code review |
+| **CON-006** | The order of `enum rp_param` and `enum rp_fx` is permanent: append only. Parameter ids never change. | Contract; ADR 0002 | code review |
+| **CON-007** | The SDK, the host and the emulator are never edited. Missing host features are reported as feedback. | SDK house rule 8 | inspection (`sdk/` is a link, git-ignored) |
+| **CON-008** | No controller-specific code. Tracks are reported through the SDK mixer ids. | SDK house rule 3 | code review |
+| **CON-009** | Exactly two effects: spring reverb and levelling amplifier. | Owner's brief; ADR 0007 | inspection |
+| **CON-010** | Original work only. Model behaviour; copy no code and no artwork from any product. Inspirations are named only as inspirations. | Working agreement 7 | inspection |
+| **CON-011** | Firmware licence `GPL-3.0-or-later`; SPDX line in every source file. | ADR 0010 | text scan |
+| **CON-012** | C11, 2-space indent, lines of 140 columns or fewer, `static` for file-local names, a header comment per file. | Working agreement 5 | code review |
+| **CON-013** | Each agent edits only its own files. Only the integrator edits the contract and commits. | Working agreements 1, 6; ADR 0008 | inspection of the diff per agent |
+| **CON-014** | The firmware is fully playable on the base device (480 x 320, 16 pads, 25 keys) and on the VIBE Box (no pads, no keys, no ENTER). | SDK 19; `HARDWARE.md` | scripted wasmtest |
+| **CON-015** | Time: all of M0 - M5 fits in two days. M6 starts only when M5 is done. | Owner's brief | sprint plan |
+
+## 10. Traceability matrix
+
+Each line of the owner's brief, the requirements that answer it, the stories that deliver them and how they are verified.
+
+| Brief | The owner asked for | Requirements | Stories | Verification |
+|---|---|---|---|---|
+| **B01** | A two-day hackathon firmware in the Buchla / Verbos / Make Noise 'West Coast' tradition, called THE RED PANEL | REQ-PLATFORM-001, REQ-OSC-013, REQ-PLATFORM-006, REQ-PLATFORM-008, REQ-OSC-014, REQ-PLATFORM-010, REQ-PLATFORM-011, REQ-PLATFORM-012, REQ-PLATFORM-013, REQ-PLATFORM-014, REQ-PLATFORM-015, REQ-PLATFORM-016, REQ-QA-005, REQ-QA-006, REQ-PLATFORM-017, REQ-PLATFORM-018, REQ-DOCS-010, NFR-A11Y-003, NFR-COMP-001, NFR-COMP-002, NFR-COMP-003, NFR-PERF-001, NFR-RT-001, NFR-RT-002, NFR-RT-003, NFR-USE-001 | S0.1.1.1, S1.6.1.1, S1.6.3.1, S5.1.1.1, S5.1.2.1, S5.1.3.1, S5.2.1.1, S5.2.2.1, S5.4.2.1, S5.4.3.1, S5.4.4.1 | demo, inspection, scripted wasmtest, unit test, vibe-check |
+| **B02** | Primary target: a Verbos / Buchla style harmonic oscillator | REQ-OSC-001, REQ-OSC-002, REQ-OSC-003, REQ-OSC-004, REQ-OSC-005, REQ-OSC-006, REQ-OSC-007, REQ-OSC-008, REQ-OSC-009, REQ-OSC-010, REQ-OSC-013, REQ-PLATFORM-006, NFR-PERF-001, NFR-PERF-003, NFR-RT-003 | S1.1.1.1, S1.1.1.2, S1.1.2.1, S1.1.3.1, S1.2.1.1, S1.3.1.1, S1.6.1.1 | unit test |
+| **B03** | Secondary target: a Buchla style low pass gate that replicates a reference recording as closely as possible, slow vactrol | REQ-LPG-001, REQ-LPG-002, REQ-LPG-003, REQ-LPG-004, REQ-LPG-005, REQ-LPG-006, REQ-LPG-007, REQ-LPG-008, REQ-OSC-013, REQ-PLATFORM-006, REQ-MOD-008, NFR-PERF-001, NFR-RT-003 | S1.4.1.1, S1.4.1.2, S1.4.2.1, S1.4.3.1, S1.6.1.1, S2.1.1.2 | listening test, unit test |
+| **B04** | Sequencer controls as close to a Digitakt as possible, including song mode | REQ-SEQ-001, REQ-SEQ-002, REQ-SEQ-003, REQ-SEQ-004, REQ-SEQ-005, REQ-SEQ-006, REQ-SEQ-007, REQ-SEQ-008, REQ-SEQ-009, REQ-SEQ-010, REQ-SEQ-011, REQ-SEQ-012, REQ-SEQ-013, REQ-SEQ-014, REQ-SEQ-015, REQ-SEQ-016, REQ-SEQ-017, REQ-SEQ-018, REQ-SEQ-019, REQ-SEQ-020, REQ-UI-017, REQ-UI-018, REQ-UI-019, REQ-UI-020, REQ-UI-021, REQ-UI-022, REQ-SEQ-021, REQ-UI-023, NFR-A11Y-001, NFR-A11Y-003, NFR-A11Y-005, NFR-A11Y-011, NFR-A11Y-012, NFR-PERF-003, NFR-RT-004 | S1.6.1.2, S3.1.1.1, S3.1.1.2, S3.1.2.1, S3.1.2.2, S3.1.3.1, S3.1.3.2, S3.1.4.1, S3.2.1.1, S3.2.2.1, S3.2.3.1, S3.3.1.1, S3.3.2.1, S3.4.1.1, S3.4.2.1, S3.4.3.1, S3.4.4.1 | inspection, scripted wasmtest, unit test |
+| **B05** | Screen style in Buchla colours | REQ-UI-001, REQ-UI-007, REQ-UI-008, REQ-UI-009, REQ-UI-010, NFR-A11Y-001, NFR-A11Y-002, NFR-A11Y-006 | S0.2.2.1, S2.3.1.1, S2.3.2.1 | demo, inspection, scripted wasmtest |
+| **B06** | Mascot: like the Buchla mascot, but an opossum making the open-mouth face | REQ-ART-001, REQ-ART-002, REQ-ART-003, NFR-A11Y-003, NFR-A11Y-010 | S2.4.1.1, S5.4.1.1 | demo, inspection |
+| **B07** | An SRS using milestones > epics > features > stories > tasks, using a taxonomy | REQ-DOCS-001, REQ-DOCS-002, NFR-DOC-001 | S0.4.1.1 | inspection |
+| **B08** | Leverage the Microsoft ISE Engineering Fundamentals Playbook | REQ-QA-002, REQ-QA-003, REQ-QA-004, REQ-DOCS-003, REQ-DOCS-004, REQ-DOCS-009, NFR-PERF-002 | S0.3.1.1, S0.3.2.1, S0.3.3.1, S0.4.2.1, S5.3.2.1 | inspection, scripted wasmtest, unit test, vibe-check |
+| **B09** | Effects: only a spring reverb (Buchla) and an LA-2A compressor clone | REQ-FX-001, REQ-FX-002, REQ-FX-003, REQ-FX-004, REQ-FX-005, REQ-FX-006, REQ-FX-007, REQ-FX-008, REQ-UI-024, REQ-PLATFORM-009, NFR-PERF-001, NFR-RT-001, NFR-RT-003 | S4.1.1.1, S4.1.2.1, S4.2.1.1, S4.2.2.1, S4.2.3.1, S4.3.1.1, S4.3.2.1 | inspection, scripted wasmtest, unit test |
+| **B10** | A matrix router; the keyboard pads toggle routes on and off | REQ-MOD-006, REQ-MOD-007, REQ-MOD-008, REQ-UI-002, REQ-UI-003, REQ-UI-004, REQ-UI-005, NFR-A11Y-001, NFR-A11Y-004, NFR-A11Y-005 | S2.1.1.1, S2.1.1.2, S2.1.2.1, S2.1.3.1 | scripted wasmtest, unit test |
+| **B11** | An operator manual | REQ-DOCS-007, REQ-DOCS-008, NFR-DOC-001, NFR-DOC-002, NFR-DOC-003 | S5.3.1.1 | inspection |
+| **B12** | Replicate the Music Easel features for the keyboard player mode | REQ-MOD-001, REQ-MOD-002, REQ-MOD-003, REQ-MOD-004, REQ-MOD-005, REQ-KEYS-001, REQ-KEYS-002, REQ-KEYS-003, REQ-KEYS-004, REQ-KEYS-005, REQ-UI-006, NFR-A11Y-001, NFR-A11Y-004, NFR-A11Y-006, NFR-RT-004 | S1.5.1.1, S1.5.2.1, S1.5.3.1, S1.5.4.1, S2.2.1.1, S2.2.2.1, S2.2.3.1, S2.2.4.1, S2.2.5.1 | scripted wasmtest, unit test |
+| **B13** | Maximise rich woody harmonics | REQ-OSC-010, REQ-OSC-011, REQ-OSC-012, REQ-PLATFORM-008, REQ-OSC-014 | S1.3.1.1, S1.3.2.1, S1.6.3.1 | demo, listening test, scripted wasmtest, unit test |
+| **B14** | A list of other modules, for consideration only if time allows | REQ-DOCS-011, REQ-MOD-009 | S6.1.1.1, S6.1.2.1 | inspection, unit test |
+| **B15** | Use agent swarms; push forward without the owner; brief actionable approvals only when stuck | REQ-QA-001, REQ-PLATFORM-002, REQ-PLATFORM-003, REQ-PLATFORM-004, REQ-PLATFORM-005, REQ-DOCS-003, REQ-DOCS-004, REQ-DOCS-005, REQ-DOCS-006, REQ-DOCS-009, REQ-PLATFORM-018, REQ-MOD-009, NFR-RT-002 | S0.1.2.1, S0.2.1.1, S0.2.3.1, S0.4.2.1, S0.4.3.1, S5.3.2.1, S5.4.3.1, S6.1.2.1 | demo, inspection, unit test |
+| **B16** | Accessibility of the instrument's UI and of the documents is a first-class non-functional requirement | REQ-UI-001, REQ-PLATFORM-007, REQ-UI-005, REQ-UI-007, REQ-UI-008, REQ-UI-009, REQ-UI-011, REQ-UI-012, REQ-UI-013, REQ-UI-014, REQ-UI-015, REQ-UI-016, REQ-ART-001, REQ-ART-002, REQ-UI-021, REQ-UI-022, REQ-SEQ-021, REQ-UI-023, REQ-DOCS-007, REQ-DOCS-008, NFR-A11Y-001, NFR-A11Y-002, NFR-A11Y-003, NFR-A11Y-004, NFR-A11Y-005, NFR-A11Y-006, NFR-A11Y-008, NFR-A11Y-009, NFR-A11Y-010, NFR-A11Y-011, NFR-A11Y-012, NFR-DOC-001, NFR-DOC-002, NFR-DOC-003, NFR-A11Y-007, NFR-A11Y-013 | S0.2.2.1, S1.6.2.1, S2.1.3.1, S2.3.1.1, S2.3.3.1, S2.3.3.2, S2.3.3.3, S2.3.4.1, S2.4.1.1, S3.4.3.1, S3.4.4.1, S5.3.1.1 | demo, inspection, scripted wasmtest, unit test, vibe-check |
+
+## 11. Open issues and validation
+
+Things the swarm cannot close alone. Each has a default so that work does not stop.
+
+| ID | Issue | Needs | Default if no answer | Linked to |
+|---|---|---|---|---|
+| OI-01 | **Low pass gate reference.** The reference video (https://youtu.be/JX5lGpFxWys) cannot be reached from the build environment. The match to it is not verified. The model is measured (attack about 1 ms; T60 39 ms to 2.16 s; tail darkens before it fades) but not heard. | The owner's ears: compare the A/B WAV (T1.4.3.1.b) with the reference, then say 'slower / faster / darker / brighter' | Ship the model as tuned from published vactrol behaviour; five named constants stay ready for tuning | S1.4.3.1, R-02 |
+| OI-02 | **'Rich woody harmonics'** is a matter of taste. The 19 factory sounds and the demo were designed by reasoning and level measurement, **not by ear**. | The owner's listening test of the factory kit; about an hour of tuning | Ship the kit as designed | S1.3.2.1, S1.6.3.1 |
+| OI-03 | **Look and mascot likeness.** Is the screen 'Buchla enough'? Is the opossum right? | The owner's approval of one screenshot per page and of the mascot | Ship as drawn | S2.3.2.1, S2.4.1.1 |
+| OI-04 | **Hub submission** needs the owner's account. | The owner submits, using the checklist from T5.4.3.1.c | None: without the owner there is no submission | S5.4.3.1 |
+| OI-05 | **60-second video** needs screen and sound capture and publishing. | The owner (or a host that can record) | Provide the scripted performance, WAV and screenshots; the hub entry goes without video | S5.4.4.1 |
+| OI-06 | **Deadline.** The brief says 18 Dec 2026 23:59 CET. The SDK README says 'by 15 December'. | The owner confirms the date | Plan for 18 Dec, aim to be ready early | S5.4.3.1, R-10 |
+| OI-07 | **Still mascot / reduced motion.** There is no setting for it in the contract (`RP` has no field). | The integrator adds a field, or the owner accepts 'calm by design' | Calm by design: slow, small, no flashing | S2.4.1.1, NFR-A11Y-010 |
+| OI-08 | **FOCUS entry on the VIBE Box** (closed by inspection). The Box has no ENTER. The SDK header and source show that holding **DATA pressed** for 0.6 s also turns FOCUS on. The manual and the HOME overview must say 'hold DATA', not only 'hold ENTER'. | Nothing from the owner. The manual writer uses the right words | – | S2.3.3.1 |
+| OI-09 | **Target numbers (†).** Some thresholds were set by this SRS before the modules existed. | Each module's notes file | The integrator replaces † numbers with measured ones | Section 7 |
+| OI-10 | **No hardware.** CPU on the Cortex-A53 and touch on the Box are unverified. The SDK has not published a device CPU budget. | A device, or the maintainers' numbers | Use the `vibe-check` CPU line and keep a wide margin | S5.2.2.1, R-01 |
+| OI-11 | **Contract comment.** `rp.h` says there are 36 A:B conditions; the enum and the arithmetic give 35. | The integrator corrects the comment | Treat 35 as right | S3.1.3.1 |
+| OI-12 | **Lettering in the icon.** The icon carries a small 'THE RED PANEL'. The house rule says 'little or no text'. | The owner's view of the icon at tile size | Keep it | S5.4.1.1 |
+| OI-13 | **Sound-level driven mascot** may distract some players while they work. | Owner's view, as an accessibility expert | Keep it on the PLAY page only | S2.4.1.1 |
+| OI-14 | **MIDI channels.** Channels 1 - 8 play tracks 1 - 8; channels 9 - 16 play the selected track. A VIBE Box player with a keyboard on channel 1 can therefore play only track 1. | The owner chooses: keep, or 'channel 1 follows the selected track', or a setting (ADR 0015) | Keep, and explain it in the manual | S5.1.1.1, ADR 0015 |
+| OI-15 | **A deviation from the Easel.** Self-cycling and pulser-fired envelopes run only while a key is held, HOLD is on, or a step has endless length. A real Easel would cycle for ever. Reason: STOP must be able to silence a track. | The owner confirms, or asks for a 'free-run' switch | Keep | S1.5.1.1 |
+| OI-16 | **CI has not run.** The GitHub workflow is written but there is no runner in the build environment. The repository is not on GitHub yet. | The owner pushes the repository; one run | The local gate (`tools/test.sh`) is the gate | S0.3.3.1 |
+| OI-17 | **Known defects reported by agents**, to be fixed or accepted at integration: a just-recorded step can double-strike; the metronome is right only at pattern speed 1x; the selected track is not saved; the SYNC pulser and the arpeggiator are tempo-locked but not phase-locked to the sequencer. | The integrator decides fix or defer | Defer and list in the manual's 'known limits' | `notes/seq.md`, `notes/platform.md`, `notes/voice.md` |
+| OI-18 | **The effects have not been heard.** The spring and the levelling amplifier are measured (RT60, ratio, attack, release) but nobody has listened. | The owner's ears: DRIP range, the spring's default MIX, the leveller's default PEAK | Ship as measured | S4.1.1.1, S4.2.1.1 |
+| OI-19 | **Parameter locks on the VIBE Box.** Locking a step needs a held pad or the ENTER latch. The Box has neither pads nor ENTER. Until fixed, a Box player can edit step values (note, velocity, length, condition) but **cannot write parameter locks**. | The integrator / UI-SEQ: put the latch on a control the Box has (T3.4.3.1.c) | None: this breaks NFR-A11Y-005 (Must) | S3.4.3.1, R-07 |
+
+## 12. Risk register
+
+Scale: likelihood and impact are H / M / L. Risks are reviewed at each integration point.
+
+| ID | Risk | L | I | Mitigation | Owner |
+|---|---|---|---|---|---|
+| R-01 | **CPU over budget** with 8 voices (8 partials, folder, wood, gate each) plus the spring. Reported so far: the gate costs about 13.5 ns per sample per voice; the spring 521 instructions per sample (as much as one or two whole voices, above the design target); the leveller 157. The oscillator's cost is not reported yet. | M | H | Chunked control rate (ADR 0011); idle voices are skipped; each module reports its cost; stress script; fall-backs named by FX (shorter resampling filters, fewer sections) | INTEGRATOR |
+| R-02 | **The gate does not match the reference**, which nobody in the swarm can hear. | H | H | All vactrol constants in one block; A/B WAV for the owner; objective proxies (attack, T60, darkening) in unit tests | LPG, OWNER |
+| R-03 | **Integration fails late**: modules written in parallel do not link or disagree on meaning. | M | H | Contract first (ADR 0008); `wasmcheck` per module; stubs; contract issues in notes; integrator links early and often | INTEGRATOR |
+| R-04 | **A data race between the flows** shows only on the multi-core device. | M | H | Two-flow rules in `rp.h` (ADR 0003); function tags [A] / [C]; code-review checklist; `vibe-check` | INTEGRATOR |
+| R-05 | **Scope**: a Digitakt-class sequencer plus song mode is large for two days. | H | M | MoSCoW priorities; engine and UI split between two agents; 'Should' items (retrig, live record, swing) can slip | SEQ, UI-SEQ |
+| R-06 | **`vibe-check` fails** on a house rule found late (HOME, touch, storage in audio). | M | H | Rules listed in the SRS and the checklists; run `vibe-check` on the first link, not the last | INTEGRATOR |
+| R-07 | **The UI depends on pads, ENTER or colour**, excluding Box players and colour-blind players. One case is known: OI-19. | H | H | NFR-A11Y-001, -004, -005 are 'Must'; `nopads.json`; greyscale audit; contrast table 8.1 | UI-CORE, UI-SEQ |
+| R-08 | **Instability**: resonance, spring feedback or folder gain blows up or produces NaN. | M | H | Bounded feedback; denormal flush; random-parameter unit tests; master soft clip | OSC, LPG, FX |
+| R-09 | **Stored projects break** when the contract changes (parameter order, struct size). | M | M | Append-only enums (ADR 0002); versioned file with size check; fall back to the factory project | PLATFORM |
+| R-10 | **The owner is the bottleneck** at the end: approvals, submission, video, deadline doubt. | M | H | One short approval list (section 11) with defaults; submission checklist prepared; deadline question raised early | INTEGRATOR, OWNER |
+| R-11 | **Likeness or trademark trouble**: artwork or names too close to a product. | L | H | Original drawing only; names only as inspirations (NFR-COMP-003); text scan before release | INTEGRATOR |
+| R-12 | **Two agents edit one file** or one agent builds while others write, giving false failures. | M | M | File ownership (CON-013); private builds; only the integrator runs the full build and commits | INTEGRATOR |
+
+## Appendix A. Requirement catalogue
+
+All functional requirements by domain. Non-functional requirements are in section 8, constraints in section 9.
+
+### REQ-ART
+
+| ID | Requirement | Type | Priority | Verification | Story | Brief |
+|---|---|---|---|---|---|---|
+| REQ-ART-001 | The mascot shall be an original opossum with its mouth wide open, drawn on the PLAY page and driven by the sound level. | functional | Must | demo | S2.4.1.1 | B06, B16 |
+| REQ-ART-002 | The mascot's animation shall be calm (no flashing) and should be switchable to a still pose. | accessibility | Should | inspection | S2.4.1.1 | B06, B16 |
+| REQ-ART-003 | The firmware shall ship an original `icon.png` (16 : 9, 960 x 540, at most 1 MB). | compliance | Must | inspection | S5.4.1.1 | B06 |
+
+### REQ-DOCS
+
+| ID | Requirement | Type | Priority | Verification | Story | Brief |
+|---|---|---|---|---|---|---|
+| REQ-DOCS-001 | The project shall have an SRS organised as Milestone > Epic > Feature > Story > Task, classified by a written taxonomy. | compliance | Must | inspection | S0.4.1.1 | B07 |
+| REQ-DOCS-002 | Every line of the owner's brief shall trace to requirement IDs and a verification method. | compliance | Must | inspection | S0.4.1.1 | B07 |
+| REQ-DOCS-003 | The project shall apply the ISE Engineering Fundamentals Playbook and record which practices are adopted, adapted or skipped. | compliance | Must | inspection | S0.4.2.1 | B08, B15 |
+| REQ-DOCS-004 | Significant design decisions shall be recorded as ADRs in `docs/adr/`. | compliance | Should | inspection | S0.4.2.1 | B08, B15 |
+| REQ-DOCS-005 | Agents shall work without the owner and raise only brief, actionable approval requests when blocked. | usability | Must | inspection | S0.4.3.1 | B15 |
+| REQ-DOCS-006 | Each agent shall edit only the files it owns and hand over through `notes/<module>.md`. | constraint | Must | inspection | S0.4.3.1 | B15 |
+| REQ-DOCS-007 | An operator manual shall be delivered as `docs/OPERATOR-MANUAL.md`, covering every page, the sequencer, the matrix, the keyboard mode, the effects and play without pads. | functional | Must | inspection | S5.3.1.1 | B11, B16 |
+| REQ-DOCS-008 | The manual's parameter reference shall be generated from, or checked against, `RP_PARAM[]` and `RP_FX_PARAM[]`. | usability | Should | inspection | S5.3.1.1 | B11, B16 |
+| REQ-DOCS-009 | Each agent shall leave `notes/<module>.md`; SDK feedback shall be collected in `docs/playbook/engineering-feedback.md`. | compliance | Should | inspection | S5.3.2.1 | B08, B15 |
+| REQ-DOCS-010 | A 60-second video shall show start, first sound, sequencer, one performance trick and play without pads. | usability | Should | demo | S5.4.4.1 | B01 |
+| REQ-DOCS-011 | A ranked list of candidate modules shall be kept in `docs/FUTURE-MODULES.md`; none is in scope unless the owner says so. | functional | Should | inspection | S6.1.1.1 | B14 |
+
+### REQ-FX
+
+| ID | Requirement | Type | Priority | Verification | Story | Brief |
+|---|---|---|---|---|---|---|
+| REQ-FX-001 | The spring reverb shall have decay (RT60 0.5 - 6 s), tone, drip (dispersion and drive) and mix controls. | functional | Must | unit test | S4.1.1.1 | B09 |
+| REQ-FX-002 | The spring shall take the mono send bus and add a stereo wet signal to the mix. | functional | Must | unit test | S4.1.1.1 | B09 |
+| REQ-FX-003 | Each track shall have a send level to the spring (`RP_SEND`). | functional | Must | unit test | S4.1.2.1 | B09 |
+| REQ-FX-004 | The levelling amplifier shall have PEAK REDUCTION, GAIN (make-up), COMPRESS (about 3 : 1) and LIMIT modes, with a programme-dependent optical release. | functional | Must | unit test | S4.2.1.1 | B09 |
+| REQ-FX-005 | The levelling amplifier shall be stereo-linked and report its gain reduction in dB. | functional | Must | unit test | S4.2.1.1 | B09 |
+| REQ-FX-006 | The levelling amplifier shall have a click-free on / off switch. | functional | Must | unit test | S4.2.2.1 | B09 |
+| REQ-FX-007 | The firmware shall contain exactly two effects: a spring reverb and an LA-2A style levelling amplifier. | constraint | Must | inspection | S4.2.3.1 | B09 |
+| REQ-FX-008 | Each track shall have level and pan; pan is also a matrix destination. | functional | Must | unit test | S4.3.1.1 | B09 |
+
+### REQ-KEYS
+
+| ID | Requirement | Type | Priority | Verification | Story | Brief |
+|---|---|---|---|---|---|---|
+| REQ-KEYS-001 | The keyboard shall have an arpeggiator with 5 modes, 8 rates (1/4 - 1/64 including triplets), 1 - 4 octaves and a gate length of 5 - 100 %. | functional | Must | unit test | S2.2.1.1 | B12 |
+| REQ-KEYS-002 | The keyboard shall have hold (latch), octave (-4..+4), transpose (-12..+12), portamento (0 - 2 s) and legato. | functional | Must | unit test | S2.2.2.1 | B12 |
+| REQ-KEYS-003 | The keyboard shall offer four preset voltages per track, selectable while playing, as matrix source PRESET. | functional | Must | unit test | S2.2.3.1 | B12 |
+| REQ-KEYS-004 | Pressure (aftertouch, mod wheel or expression) shall be matrix source PRESSURE, smoothed. | functional | Should | unit test | S2.2.4.1 | B12 |
+| REQ-KEYS-005 | The key's pitch shall be matrix source KEY (0 = middle C, 1 = +4 octaves). | functional | Should | unit test | S2.2.4.1 | B12 |
+
+### REQ-LPG
+
+| ID | Requirement | Type | Priority | Verification | Story | Brief |
+|---|---|---|---|---|---|---|
+| REQ-LPG-001 | The gate shall respond to a strike with a fast attack (90 % within 5 ms) and a slow, smooth vactrol decay. | functional | Must | unit test | S1.4.1.1 | B03 |
+| REQ-LPG-002 | The decay time (T60) shall rise monotonically with `RP_LPG_DECAY`, from tight to a long ringing tail. | functional | Must | unit test | S1.4.1.1 | B03 |
+| REQ-LPG-003 | The gate shall report its lamp level 0..1 for the display and pad lights (`rp_lpg_glow`). | functional | Must | unit test | S1.4.1.1 | B03 |
+| REQ-LPG-004 | A closed gate shall attenuate by at least 70 dB. | functional | Must | unit test | S1.4.1.2 | B03 |
+| REQ-LPG-005 | The gate shall offer three modes: LOWPASS, COMBO and GATE (`RP_LPG_MODE`). | functional | Must | unit test | S1.4.2.1 | B03 |
+| REQ-LPG-006 | The gate shall have resonance (`RP_LPG_RESO`) that stays stable and bounded at every setting. | functional | Should | unit test | S1.4.2.1 | B03 |
+| REQ-LPG-007 | Velocity shall scale the strike by `RP_LPG_VEL`. | functional | Should | unit test | S1.4.2.1 | B03 |
+| REQ-LPG-008 | The gate's behaviour shall match the owner's reference recording as closely as possible, with a slow vactrol; acceptance is by the owner's listening test. | functional | Must | listening test | S1.4.3.1 | B03 |
+
+### REQ-MOD
+
+| ID | Requirement | Type | Priority | Verification | Story | Brief |
+|---|---|---|---|---|---|---|
+| REQ-MOD-001 | Each track shall have an attack / sustain / decay envelope with TRANSIENT, SUSTAINED and SELF-CYCLING modes. | functional | Must | unit test | S1.5.1.1 | B12 |
+| REQ-MOD-002 | The envelope shall be triggered by KEY (notes and sequencer trigs), by the PULSER, or by BOTH (`RP_ENV_TRIG`). | functional | Must | unit test | S1.5.1.1 | B12 |
+| REQ-MOD-003 | Each track shall have a pulser with OFF, FREE (0.1 - 40 Hz) and SYNC (1/1 - 1/32 including triplets) modes. | functional | Must | unit test | S1.5.2.1 | B12 |
+| REQ-MOD-004 | Each track shall have a random source with rate (0.05 - 50 Hz) and a stepped-to-smooth control; a note also draws a new value. | functional | Must | unit test | S1.5.3.1 | B12 |
+| REQ-MOD-005 | Each track shall have a sequential voltage source with 3, 4 or 5 stages, clocked by KEY or by the PULSER. | functional | Must | unit test | S1.5.4.1 | B12 |
+| REQ-MOD-006 | Each track shall have a matrix of 8 sources (ENV, MOD, RANDOM, PULSER, PRESS, KEY, SVS, PRESET) by 8 destinations (PITCH, SCAN, WIDTH, FOLD, FM, LPG, M.RATE, PAN). | functional | Must | unit test | S2.1.1.1 | B10 |
+| REQ-MOD-007 | Each route shall be ON or OFF and have a bipolar amount of -100..+100; an OFF route contributes nothing. | functional | Must | unit test | S2.1.1.1 | B10 |
+| REQ-MOD-008 | The envelope shall reach the low pass gate only through the matrix route ENV -> LPG (no hard-wired path). | functional | Must | unit test | S2.1.1.2 | B10, B03 |
+| REQ-MOD-009 | Stretch modules shall be started only after M5 is complete and with the owner's approval. | constraint | Could | inspection | S6.1.2.1 | B14, B15 |
+
+### REQ-OSC
+
+| ID | Requirement | Type | Priority | Verification | Story | Brief |
+|---|---|---|---|---|---|---|
+| REQ-OSC-001 | The oscillator shall produce harmonics 1 - 8 of the principal pitch, each with its own level (`RP_H1` .. `RP_H8`). | functional | Must | unit test | S1.1.1.1 | B02 |
+| REQ-OSC-002 | The oscillator output shall stay at a nominal peak of +/-1 and contain no NaN or infinity for any parameter values. | functional | Must | unit test | S1.1.1.1 | B02 |
+| REQ-OSC-003 | Harmonics at or above the Nyquist frequency shall be faded out, at any supported sample rate. | functional | Should | unit test | S1.1.1.2 | B02 |
+| REQ-OSC-004 | The oscillator shall have a scan window over the harmonics with centre, width, tilt and a mix against the sliders (`RP_SCAN_*`). | functional | Must | unit test | S1.1.2.1 | B02 |
+| REQ-OSC-005 | The oscillator shall report the harmonic levels in force for the display (`rp_osc_harm`). | functional | Must | unit test | S1.1.2.1 | B02 |
+| REQ-OSC-006 | The oscillator shall track notes at 1 V/oct equivalent with TUNE (+/-24 semitones) and FINE (+/-100 cents). | functional | Must | unit test | S1.1.3.1 | B02 |
+| REQ-OSC-007 | A modulation oscillator shall frequency-modulate (`RP_FM`) and ring-modulate (`RP_AM`) the principal oscillator. | functional | Must | unit test | S1.2.1.1 | B02 |
+| REQ-OSC-008 | The modulation oscillator shall have a LOW range (0.05 - 50 Hz) and a HIGH range (ratio 0.25 - 16 of the principal pitch) and a shape morph sine - triangle - saw - square. | functional | Must | unit test | S1.2.1.1 | B02 |
+| REQ-OSC-009 | The modulation oscillator's value shall be available as matrix source MOD (`rp_osc_mod_value`). | functional | Must | unit test | S1.2.1.1 | B02 |
+| REQ-OSC-010 | A wavefolder shall add harmonics with depth (`RP_FOLD`) and symmetry (`RP_SYM`); at depth 0 it shall be transparent. | functional | Must | unit test | S1.3.1.1 | B02, B13 |
+| REQ-OSC-011 | A 'wood' stage (resonant body plus soft asymmetric saturation) shall add woody harmonics with amount (`RP_WOOD`) and size (`RP_WOOD_TONE`); at amount 0 it shall be transparent. | functional | Must | unit test | S1.3.2.1 | B13 |
+| REQ-OSC-012 | The voice as a whole shall maximise rich, woody harmonics, as judged by the owner in a listening test. | functional | Must | listening test | S1.3.2.1 | B13 |
+| REQ-OSC-013 | The instrument shall have eight tracks; each track is one monophonic voice: oscillator, wavefolder, wood, low pass gate, level, pan, send. | functional | Must | unit test | S1.6.1.1 | B01, B02, B03 |
+| REQ-OSC-014 | The firmware shall ship a pool of factory sounds that show the harmonic oscillator, the folder, the wood body and the gate. | functional | Should | demo | S1.6.3.1 | B01, B13 |
+
+### REQ-PLATFORM
+
+| ID | Requirement | Type | Priority | Verification | Story | Brief |
+|---|---|---|---|---|---|---|
+| REQ-PLATFORM-001 | The project shall build to one `.wasm` and one `.zip` with a single command. | constraint | Must | inspection | S0.1.1.1 | B01 |
+| REQ-PLATFORM-002 | All shared types, state and module APIs shall be declared in `rp.h`, tagged with the flow allowed to call them. | constraint | Must | inspection | S0.2.1.1 | B15 |
+| REQ-PLATFORM-003 | Track parameters shall be stored normalised 0..1 and described by one descriptor table (`RP_PARAM[]`); their order is append-only. | constraint | Must | inspection | S0.2.1.1 | B15 |
+| REQ-PLATFORM-004 | Only the control flow shall write `RP`; only the audio flow shall write `ST`; every field shared across flows shall be at most 32 bits. | constraint | Must | inspection | S0.2.3.1 | B15 |
+| REQ-PLATFORM-005 | Control-to-audio requests shall travel through a single-writer / single-reader ring that drops (and reports) when full. | functional | Must | unit test | S0.2.3.1 | B15 |
+| REQ-PLATFORM-006 | The voice shall fill the status fields the display needs (`ST.glow`, `ST.harm`, `ST.src`, `ST.gate`, `ST.note`). | functional | Must | unit test | S1.6.1.1 | B01, B02, B03 |
+| REQ-PLATFORM-007 | Every parameter shall have a permanent id, a name, an abbreviation of at most 7 characters, a default and a natural-unit formatter. | usability | Must | unit test | S1.6.2.1 | B16 |
+| REQ-PLATFORM-008 | The firmware shall play at once after start: a factory kit of 8 distinct sounds and a demo pattern in A01. | usability | Must | scripted wasmtest | S1.6.3.1 | B01, B13 |
+| REQ-PLATFORM-009 | The master chain shall be: dry + spring, levelling amplifier, master level, soft clip; the output shall always stay within +/-1. | functional | Must | scripted wasmtest | S4.3.2.1 | B09 |
+| REQ-PLATFORM-010 | The firmware shall implement the four SDK callbacks with `VIBE_PARALLEL_AUDIO` and work in one flow and in two. | compliance | Must | vibe-check | S5.1.1.1 | B01 |
+| REQ-PLATFORM-011 | Audio shall be rendered in chunks of at most 32 frames (the control rate), split at event boundaries. | constraint | Must | unit test | S5.1.1.1 | B01 |
+| REQ-PLATFORM-012 | Notes from the device's keys shall play the selected track; MIDI and DAW notes shall play a track chosen by a documented channel rule (ADR 0015); bend and pressure are passed on. | functional | Must | scripted wasmtest | S5.1.1.1 | B01 |
+| REQ-PLATFORM-013 | The project shall be saved automatically a short time after the last edit and loaded at start. | functional | Must | scripted wasmtest | S5.1.2.1 | B01 |
+| REQ-PLATFORM-014 | The stored format shall carry a version and a size check; an unreadable file falls back to the factory project. | functional | Must | unit test | S5.1.2.1 | B01 |
+| REQ-PLATFORM-015 | The firmware shall expose per-track DAW parameters with permanent ids, the SDK mixer ids for 8 tracks, and Editor groups. | functional | Should | vibe-check | S5.1.3.1 | B01 |
+| REQ-PLATFORM-016 | The firmware shall contain no controller-specific code. | compliance | Must | inspection | S5.1.3.1 | B01 |
+| REQ-PLATFORM-017 | The release shall be one `.zip` with a correct `firmware.json`; sources carry SPDX `GPL-3.0-or-later` lines. | compliance | Must | inspection | S5.4.2.1 | B01 |
+| REQ-PLATFORM-018 | The release shall be submitted to the hub by the owner before the challenge deadline; the swarm prepares everything but the submission itself. | compliance | Must | demo | S5.4.3.1 | B01, B15 |
+
+### REQ-QA
+
+| ID | Requirement | Type | Priority | Verification | Story | Brief |
+|---|---|---|---|---|---|---|
+| REQ-QA-001 | Each module shall be checkable for the wasm target on its own, without linking the whole firmware. | constraint | Must | inspection | S0.1.2.1 | B15 |
+| REQ-QA-002 | Every module shall have native unit tests that run with ASan / UBSan against the SDK's own `vd_*` maths and exit non-zero on failure. | constraint | Must | unit test | S0.3.1.1 | B08 |
+| REQ-QA-003 | The linked firmware shall have scripted `wasmtest` performances covering each page and the main play paths. | functional | Should | scripted wasmtest | S0.3.2.1 | B08 |
+| REQ-QA-004 | A change shall be committed to main only after the quality gate is green: wasmcheck, native tests, build, `vibe-check`, smoke script. | compliance | Must | vibe-check | S0.3.3.1 | B08 |
+| REQ-QA-005 | `vibe-check` shall end with PASSED on the release build. | compliance | Must | vibe-check | S5.2.1.1 | B01 |
+| REQ-QA-006 | The CPU cost of 8 voices plus both effects shall be measured and kept within the budget in NFR-PERF-001. | performance | Must | vibe-check | S5.2.2.1 | B01 |
+
+### REQ-SEQ
+
+| ID | Requirement | Type | Priority | Verification | Story | Brief |
+|---|---|---|---|---|---|---|
+| REQ-SEQ-001 | The voice shall apply per-step parameter locks that override the sound's values until the next trig. | functional | Must | unit test | S1.6.1.2 | B04 |
+| REQ-SEQ-002 | Sequencer events shall fire within +/-1 sample of their ideal time, without drift, at any supported sample rate and block size. | performance | Must | unit test | S3.1.1.1 | B04 |
+| REQ-SEQ-003 | The sequencer resolution shall be 24 ticks per step. | functional | Must | unit test | S3.1.1.1 | B04 |
+| REQ-SEQ-004 | The sequencer shall follow the host transport (play, stop, tempo, position) when there is one, and its own tempo (30 - 300 BPM) when there is none. | functional | Must | scripted wasmtest | S3.1.1.2 | B04 |
+| REQ-SEQ-005 | Tempo shall be global or per pattern (`RP.tempo_per_pattern`). | functional | Should | unit test | S3.1.1.2 | B04 |
+| REQ-SEQ-006 | Each track shall have up to 64 steps; a note trig has note, velocity, length (0.25 - 63.5 steps or INF), slide and accent. | functional | Must | unit test | S3.1.2.1 | B04 |
+| REQ-SEQ-007 | Any of the 48 track parameters shall be lockable per step, on up to 8 lock lanes per track per pattern. | functional | Must | unit test | S3.1.2.2 | B04 |
+| REQ-SEQ-008 | A lock on a step without a note trig shall form a trigless trig that applies locks without striking. | functional | Must | unit test | S3.1.2.2 | B04 |
+| REQ-SEQ-009 | Trigs shall support the conditions FILL, PRE, NEI, 1ST (each with its inverse), 21 probability values from 1 % to 99 %, and the 35 A:B ratios with B = 2..8. | functional | Must | unit test | S3.1.3.1 | B04 |
+| REQ-SEQ-010 | Each trig shall have micro timing of -23..+23 in 1/24 steps. | functional | Should | unit test | S3.1.3.2 | B04 |
+| REQ-SEQ-011 | Each trig shall have a retrig setting (off or one of 8 rates) that repeats the strike across the step's length. | functional | Should | unit test | S3.1.3.2 | B04 |
+| REQ-SEQ-012 | Pattern length shall be 1 - 64 steps with 7 speeds (1/8x - 2x), either for the whole pattern or per track, with a master length. | functional | Must | unit test | S3.1.4.1 | B04 |
+| REQ-SEQ-013 | Each pattern shall have swing of 50 - 80 %. | functional | Should | unit test | S3.1.4.1 | B04 |
+| REQ-SEQ-014 | There shall be 64 patterns in 4 banks (A - D) of 16; a pattern can be cued for the end of the current one or switched at once. | functional | Must | unit test | S3.2.1.1 | B04 |
+| REQ-SEQ-015 | Each pattern shall hold its own kit of 8 sounds; a never-used pattern inherits the kit of the pattern left. | functional | Must | unit test | S3.2.1.1 | B04 |
+| REQ-SEQ-016 | Tracks shall have mute and solo; mute stops the sequencer's trigs but not live playing. | functional | Must | unit test | S3.2.2.1 | B04 |
+| REQ-SEQ-017 | A FILL control shall enable FILL-conditioned trigs while held. | functional | Must | unit test | S3.2.2.1 | B04 |
+| REQ-SEQ-018 | Live recording shall write played notes to the playing step, keeping micro timing. | functional | Should | unit test | S3.2.3.1 | B04 |
+| REQ-SEQ-019 | Song mode shall play up to 64 rows; each row has a pattern, 1 - 64 repeats, per-row track mutes and an END flag; the song can loop. | functional | Must | unit test | S3.3.1.1 | B04 |
+| REQ-SEQ-020 | The player shall be able to jump the song to a row; the jump lands at the end of the pattern, or at once when stopped. | functional | Should | unit test | S3.3.1.1 | B04 |
+| REQ-SEQ-021 | Steps, tracks and patterns shall have copy, paste and clear; tracks can be shifted left and right. | functional | Should | unit test | S3.4.4.1 | B04, B16 |
+
+### REQ-UI
+
+| ID | Requirement | Type | Priority | Verification | Story | Brief |
+|---|---|---|---|---|---|---|
+| REQ-UI-001 | All pages shall use the shared palette, layout constants, widgets and page interface of `rp_ui.h`. | constraint | Must | inspection | S0.2.2.1 | B05, B16 |
+| REQ-UI-002 | On the MATRIX page the 16 pads shall toggle routes on and off; they show a movable 4 x 4 window of the 8 x 8 matrix. | functional | Must | scripted wasmtest | S2.1.2.1 | B10 |
+| REQ-UI-003 | The MATRIX page shall show all 64 routes, their state and the pad window on the display. | functional | Must | scripted wasmtest | S2.1.2.1 | B10 |
+| REQ-UI-004 | The amount of the selected route shall be editable with an encoder, shown as a signed number. | functional | Must | scripted wasmtest | S2.1.2.1 | B10 |
+| REQ-UI-005 | Every route shall be selectable and toggleable without pads: with encoders and buttons, with FOCUS, and by touch. | accessibility | Must | scripted wasmtest | S2.1.3.1 | B10, B16 |
+| REQ-UI-006 | A KEYS page (K4) shall give access to every keyboard setting. | functional | Must | scripted wasmtest | S2.2.5.1 | B12 |
+| REQ-UI-007 | The UI shall have seven pages in the house layout: PLAY (start page, RETURN), SOUND (K1), GATE (K2), MATRIX (K3), KEYS (K4), FX (K5), SEQ (K6). | functional | Must | scripted wasmtest | S2.3.1.1 | B05, B16 |
+| REQ-UI-008 | Encoder A shall choose the track, B the sound, DATA the pattern, on every page. | usability | Must | scripted wasmtest | S2.3.1.1 | B05, B16 |
+| REQ-UI-009 | The PLAY page shall show the sound's name in large type and the four values of encoders 1 - 4. | usability | Must | scripted wasmtest | S2.3.1.1 | B05, B16 |
+| REQ-UI-010 | The screen shall be styled as a Buchla-inspired panel: red panel, cream silk-screen lettering, colour-coded slider caps and banana jacks. | usability | Must | demo | S2.3.2.1 | B05 |
+| REQ-UI-011 | Every control shown on the display shall be registered with FOCUS (`vf_*`) on every page. | accessibility | Must | scripted wasmtest | S2.3.3.1 | B16 |
+| REQ-UI-012 | HOME tapped shall show the controls of the open page (`vg_controls`); HOME again or RETURN closes it. | compliance | Must | vibe-check | S2.3.3.2 | B16 |
+| REQ-UI-013 | Tabs, track selectors, steps and matrix jacks shall answer a tap; value columns a drag; encoder positions are reported with `vibe_led_ring`. | usability | Should | vibe-check | S2.3.3.3 | B16 |
+| REQ-UI-014 | State shall never be shown by colour alone; a second cue (shape, text, position or brightness) is always present. | accessibility | Must | inspection | S2.3.4.1 | B16 |
+| REQ-UI-015 | Lettering shall keep a contrast ratio of at least 4.5 : 1; `RPC_DIM` shall not be used for lettering on the red panel colours. | accessibility | Must | inspection | S2.3.4.1 | B16 |
+| REQ-UI-016 | No element shall blink faster than 2 Hz; blinking is limited to small cells. | accessibility | Must | inspection | S2.3.4.1 | B16 |
+| REQ-UI-017 | A SONG tab shall list the rows and allow insert, delete and edit of pattern, repeats, mutes and END, plus the song mode and loop switches. | functional | Must | scripted wasmtest | S3.3.2.1 | B04 |
+| REQ-UI-018 | A GRID tab shall show the selected track's steps in pages of 16 on the pads and the display; a pad toggles its step. | functional | Must | scripted wasmtest | S3.4.1.1 | B04 |
+| REQ-UI-019 | While a step is held or chosen, the four values shall edit that step's parameter locks; a STEP tab edits note, velocity, length, micro timing, condition and retrig. | functional | Must | scripted wasmtest | S3.4.2.1 | B04 |
+| REQ-UI-020 | A locked value shall be marked by a lock mark as well as by the lock colour. | accessibility | Must | inspection | S3.4.2.1 | B04 |
+| REQ-UI-021 | The sequencer shall be fully usable without pads and keys: A chooses the step, B its note, DATA push toggles it, encoders 1 - 4 edit its values. | accessibility | Must | scripted wasmtest | S3.4.3.1 | B04, B16 |
+| REQ-UI-022 | Every hold-and-turn gesture shall have a latched equivalent that needs no held control. | accessibility | Must | scripted wasmtest | S3.4.3.1 | B04, B16 |
+| REQ-UI-023 | Destructive actions shall need a deliberate second gesture and shall name what they did. | accessibility | Should | scripted wasmtest | S3.4.4.1 | B04, B16 |
+| REQ-UI-024 | The FX page (K5) shall have SPRING, LEVELER and MIXER tabs. | functional | Must | scripted wasmtest | S4.3.1.1 | B09 |
+

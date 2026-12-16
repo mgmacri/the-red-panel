@@ -6,6 +6,9 @@ set -e
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$ROOT"
 [ -f tests/native/vd_native.c ] || sh tests/native/mkshim.sh >/dev/null
 N=$(basename "$1" .c); mkdir -p build/native
-clang -std=c11 -O2 -g -Wall -Wextra -Wno-unused-parameter -Wno-unused-function -fsanitize=address,undefined -fno-omit-frame-pointer \
+# clang where its sanitizer runtime is installed, else gcc (same flags)
+CC="${CC:-clang}"; echo "int main(void){return 0;}" > build/native/.probe.c
+"$CC" -fsanitize=address,undefined build/native/.probe.c -o build/native/.probe 2>/dev/null || CC=gcc
+"$CC" -std=c11 -O2 -g -Wall -Wextra -Wno-unused-parameter -Wno-unused-function -fsanitize=address,undefined -fno-omit-frame-pointer \
   -Isdk/sdk/include -Ifirmware/red-panel -Itests/native -o "build/native/$N" "$@" tests/native/vd_native.c -lm
 shift; "build/native/$N"

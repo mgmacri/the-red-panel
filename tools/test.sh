@@ -1,0 +1,148 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# THE RED PANEL: every test there is, in one go. Non-zero exit when anything fails.
+#
+#   sh tools/test.sh                 1. native unit tests (ASan/UBSan)   2. warning check for the real target
+#                                    3. tools/build.sh check (build + vibe-check)   4. every tests/scripts/*.json
+#   sh tools/test.sh --skeleton      the same against PLATFORM's skeleton (main / core / store / daw + tests/stubs),
+#                                    for when the other modules do not link yet
+#   sh tools/test.sh --native        step 1 only
+#   sh tools/test.sh --gen-torture [seed]    rewrite tests/scripts/torture.json (dense random events, reproducible)
+#
+# ADDING A NATIVE TEST: nothing to do if the test's header comment holds its command on one line, as ARCHITECTURE.md asks:
+#     *   sh tests/native/run.sh tests/native/test_x.c firmware/red-panel/rp_x.c [more .c]
+# (a trailing backslash continues it on the next comment line). If it needs something else, add ONE line to
+# native_table below – the table wins over the header.
+# SCRIPTS: any tests/scripts/<name>.json runs; an optional "expect" in it is checked:
+#     "expect": { "min_rms": 0.002, "shots": ["boot"], "distinct_shots": 5 }
+# Always checked: no NaN, peak <= 1.0, no crash.
+set -u
+HERE="$(cd "$(dirname "$0")/.." && pwd)"; cd "$HERE"
+MODE="${1:-full}"
+if [ -z "${ZIG:-}" ]; then command -v zig >/dev/null 2>&1 && ZIG=zig || ZIG="$HERE/../bin/zig"; fi
+export ZIG
+FAILED=""; PASSED=0
+ok()   { PASSED=$((PASSED + 1)); echo "  ok    $1"; }
+bad()  { FAILED="$FAILED
+  - $1"; echo "  FAIL  $1"; }
+LOG="$HERE/build/test-logs"; mkdir -p "$LOG"
+
+# ---- the table: test file | the other files it is built with -------------------------------------------------------
+native_table() {
+  cat <<'EOF'
+tests/native/test_store.c | firmware/red-panel/rp_store.c firmware/red-panel/rp_core.c tests/stubs/stub_params.c tests/stubs/stub_factory.c
+EOF
+}
+
+# the command documented in a test's header comment (see above), or nothing
+header_cmd() {
+  awk 'NR > 40 { exit }
+       /sh tests\/native\/run\.sh/ { on = 1 }
+       on { l = $0; sub(/^.*sh tests\/native\/run\.sh/, "sh tests/native/run.sh", l); if (n++) sub(/^[ \t\/*]+/, "", l)
+            more = (l ~ /\\[ \t]*$/); sub(/[ \t]*\\[ \t]*$/, "", l); sub(/[ \t]*\*\/[ \t]*$/, "", l); printf "%s ", l; if (!more) exit }' "$1"
+}
+
+run_native() {
+  echo "== native unit tests"
+  for T in tests/native/test_*.c; do
+    [ -f "$T" ] || continue
+    N=$(basename "$T" .c)
+    REST=$(native_table | awk -F'|' -v t="$T" '{ k = $1; gsub(/[ \t]/, "", k); if (k == t) { print $2; exit } }')
+    if [ -n "$REST" ]; then CMD="sh tests/native/run.sh $T $REST"; else CMD=$(header_cmd "$T"); fi
+    case "$CMD" in
+      "sh tests/native/run.sh $T"*) ;;
+      *) bad "$N: no command (document it in the test's header or add a line to native_table in tools/test.sh)"; continue ;;
+    esac
+    # only plain file lists are run from a header: no shell syntax
+    if printf '%s' "$CMD" | grep -q '[^A-Za-z0-9_./ -]'; then bad "$N: its documented command is not a plain file list"; continue; fi
+    if $CMD > "$LOG/$N.log" 2>&1 && grep -q '^PASS' "$LOG/$N.log" && ! grep -q '^FAIL' "$LOG/$N.log"; then ok "$N"
+    else bad "$N (build/test-logs/$N.log)"; tail -n 15 "$LOG/$N.log" | sed 's/^/        /'; fi
+  done
+}
+
+run_warnings() {
+  echo "== the real target: no warnings, no libc"
+  if sh tests/native/wasmcheck.sh "$@" > "$LOG/wasmcheck.log" 2>&1 && ! grep -q 'warning:' "$LOG/wasmcheck.log"; then ok "wasm32 compile, $# files"
+  else bad "wasm32 compile has warnings or errors (build/test-logs/wasmcheck.log)"; grep -E 'warning:|error:|FORBIDDEN' "$LOG/wasmcheck.log" | head -n 20 | sed 's/^/        /'; fi
+}
+
+run_scripts() {
+  WASM="$1"
+  echo "== scripted performances ($WASM)"
+  for S in tests/scripts/*.json; do
+    [ -f "$S" ] || continue
+    N=$(basename "$S" .json); OUT="build/wasmtest/$N"; rm -rf "$OUT"; mkdir -p "$OUT"
+    if ! node sdk/tools/wasmtest.mjs "$WASM" "$S" "$OUT" > "$OUT/result.json" 2> "$LOG/script-$N.log"; then
+      bad "script $N: crashed (build/test-logs/script-$N.log)"; tail -n 5 "$LOG/script-$N.log" | sed 's/^/        /'; continue
+    fi
+    if MSG=$(node -e '
+      const fs = require("fs"), [script, out] = process.argv.slice(1);
+      const r = JSON.parse(fs.readFileSync(out + "/result.json", "utf8").trim().split("\n").pop());
+      const x = JSON.parse(fs.readFileSync(script, "utf8")).expect || {}, bad = [];
+      if (r.nan) bad.push(r.nan + " NaN samples");
+      if (!(r.peak <= 1.0)) bad.push("peak " + r.peak + " > 1");
+      if (x.min_rms !== undefined && !(r.rms >= x.min_rms)) bad.push("silent: rms " + r.rms + " < " + x.min_rms);
+      if (x.max_rms !== undefined && !(r.rms <= x.max_rms)) bad.push("rms " + r.rms + " > " + x.max_rms);
+      const sizes = new Set();
+      for (const s of x.shots || []) { const f = out + "/" + s + ".png"; if (!fs.existsSync(f)) bad.push("no picture " + s); else sizes.add(require("crypto").createHash("md5").update(fs.readFileSync(f)).digest("hex")); }
+      if (x.distinct_shots && sizes.size < x.distinct_shots) bad.push("only " + sizes.size + " different pictures, " + x.distinct_shots + " expected");
+      console.log(bad.length ? bad.join("; ") : "peak " + r.peak + " rms " + r.rms + " cpu " + r.cpu_audio_percent + "% draw max " + r.draw_max_ms + " ms");
+      process.exit(bad.length ? 1 : 0);' "$S" "$OUT"); then ok "script $N: $MSG"; else bad "script $N: $MSG"; fi
+  done
+}
+
+gen_torture() {
+  node -e '
+    // dense random events of every kind the host can send, reproducible from the seed (xorshift32)
+    let s = (+process.argv[1] || 20261218) >>> 0;
+    const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+    const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1)), pick = (a) => a[ri(0, a.length - 1)];
+    const SECONDS = 20, steps = [];
+    for (let t = 0.05; t < SECONDS - 1; t += 0.002 + rnd() * 0.012) {
+      const k = rnd(), T = +t.toFixed(4);
+      if (k < 0.30) steps.push({ t: T, ev: [2, ri(0, 24), ri(0, 1), +rnd().toFixed(2)] });                       // keys
+      else if (k < 0.42) steps.push({ t: T, ev: [1, ri(0, 15), ri(0, 1), +rnd().toFixed(2)] });                  // pads
+      else if (k < 0.62) steps.push({ t: T, ev: [3, ri(0, 24), ri(0, 1), 0] });                                  // every button
+      else if (k < 0.78) steps.push({ t: T, ev: [4, ri(0, 6), 0, +((rnd() - 0.5) * pick([2, 2, 8, 40])).toFixed(2)] });   // encoders
+      else if (k < 0.90) {                                                                                       // MIDI
+        const ch = pick([0, 0, 1, 3, 7, 9, 15]), m = pick([0x90, 0x90, 0x80, 0xB0, 0xB0, 0xE0, 0xD0, 0xA0, 0xC0]);
+        const d1 = m === 0xB0 ? pick([1, 64, 64, 123, 120, 7, 10, ri(0, 127)]) : ri(0, 127), d2 = ri(0, 127);
+        steps.push({ t: T, ev: [5, 0, 0, 0, (m | ch) | d1 << 8 | d2 << 16] });
+      } else if (k < 0.93) steps.push({ t: T, ev: [6, ri(0, 1), ri(0, 1), +rnd().toFixed(2)] });                 // pedal
+      else if (k < 0.97) steps.push({ t: T, ev: [16, ri(0, 2), ri(0, 1), ri(0, 281) * 512 + ri(0, 479)] });      // touch
+      else if (k < 0.985) steps.push({ t: T, ev: [10, ri(0, 255), 0, pick([0, 1, -1, 0.5, 7, 300, -1e9, 1e9, +rnd().toFixed(3)])] });   // the DAW
+      else if (k < 0.992) steps.push({ t: T, ev: [18, 0, 0, 0] });                                               // SAVE
+      else steps.push({ t: T, ev: [8, ri(0, 1), ri(0, 1), pick([0, 60, 120, 333])] });                           // transport
+    }
+    for (let i = 1; i <= 4; i++) steps.push({ t: i * 4.5, shot: "torture-" + i });
+    steps.sort((a, b) => a.t - b.t);
+    const head = "{ \"about\": \"Torture: " + steps.length + " random events of every kind in " + SECONDS + " s (sh tools/test.sh --gen-torture " + (+process.argv[1] || 20261218) + "). No crash, no NaN, never over full scale.\",\n" +
+      "  \"seconds\": " + SECONDS + ",\n  \"expect\": { \"shots\": [\"torture-1\", \"torture-2\", \"torture-3\", \"torture-4\"] },\n  \"steps\": [\n";
+    process.stdout.write(head + steps.map((x) => "    " + JSON.stringify(x)).join(",\n") + " ] }\n");' "${1:-20261218}" > tests/scripts/torture.json
+  echo "wrote tests/scripts/torture.json"
+}
+
+case "$MODE" in
+  --gen-torture) gen_torture "${2:-}"; exit 0 ;;
+  --native) run_native ;;
+  --skeleton)
+    run_native
+    run_warnings firmware/red-panel/main.c firmware/red-panel/rp_core.c firmware/red-panel/rp_store.c firmware/red-panel/rp_daw.c tests/stubs/*.c
+    echo "== build + vibe-check (the platform skeleton)"
+    if sh tools/private-build.sh rp-platform firmware/red-panel/main.c firmware/red-panel/rp_core.c firmware/red-panel/rp_store.c \
+         firmware/red-panel/rp_daw.c tests/stubs/*.c > "$LOG/build.log" 2>&1 &&
+       node sdk/tools/vibe-check.mjs build/private/rp-platform.wasm --manifest firmware/red-panel/firmware.json >> "$LOG/build.log" 2>&1
+    then ok "skeleton: $(tail -n 1 "$LOG/build.log")"; run_scripts build/private/rp-platform.wasm
+    else bad "skeleton build / vibe-check (build/test-logs/build.log)"; grep -E '✗|error|FAILED' "$LOG/build.log" | head -n 20 | sed 's/^/        /'; fi ;;
+  full)
+    run_native
+    run_warnings firmware/red-panel/*.c
+    echo "== build + vibe-check"
+    if sh tools/build.sh check > "$LOG/build.log" 2>&1; then ok "build: $(tail -n 1 "$LOG/build.log")"; run_scripts build/red-panel.wasm
+    else bad "tools/build.sh check (build/test-logs/build.log)"; grep -E '✗|error|FAILED' "$LOG/build.log" | head -n 20 | sed 's/^/        /'; fi ;;
+  *) echo "usage: sh tools/test.sh [--skeleton | --native | --gen-torture [seed]]"; exit 2 ;;
+esac
+
+echo
+if [ -n "$FAILED" ]; then echo "FAILED ($PASSED passed):$FAILED"; exit 1; fi
+echo "ALL PASSED ($PASSED checks)"

@@ -1,0 +1,222 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * UI-SEQ native test: the SEQ and MATRIX pages' control logic, driven with events exactly as the core hands them over,
+ * against the real rp_edit.c / rp_params.c and the fixed project of stub_factory.c. Every tab is also drawn through
+ * recording stand-ins (native_ui.c) that fail on a caption over 7 characters, a missing value column, a pad light
+ * left unset, or anything drawn outside the body.
+ *   sh tests/stubs_uiseq/test.sh
+ */
+#include <stdio.h>
+#include <string.h>
+#include <math.h>
+#include "rp_ui.h"
+#include "native_ui.h"
+
+static int fails, checks;
+#define CHECK(c) do { checks++; if (!(c)) { fails++; printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #c); } } while (0)
+
+static const rp_page *PG;
+static int ev(int type, int id, int down, float value) { vibe_event e; memset(&e, 0, sizeof e); e.type = (uint8_t)type; e.id = (uint8_t)id; e.down = (uint8_t)down; e.value = value; return PG->event(&e); }
+static void btn(int id) { ev(VIBE_EV_BUTTON, id, 1, 0); ev(VIBE_EV_BUTTON, id, 0, 0); }
+static void pad(int id) { ev(VIBE_EV_PAD, id, 1, 0.8f); ev(VIBE_EV_PAD, id, 0, 0); }
+static int  enc(int id, float v) { return ev(VIBE_EV_ENCODER, id, 0, v); }
+static int  touch(int x, int y) { return ev(VIBE_EV_TOUCH, VIBE_TOUCH_DOWN, 1, (float)(y * 512 + x)); }
+static void frame(void)
+{
+  NAT.values = 0; NAT.pads_set = 0; int sk = NAT.softkeys;
+  UI.frame++;
+  PG->draw(); PG->pads();
+  CHECK(NAT.values == 0xF);            /* all four value columns, every frame */
+  CHECK(NAT.softkeys == sk + 1);       /* the soft keys, once */
+  CHECK(NAT.pads_set == 0xFFFF);       /* all 16 pad lights */
+}
+static int last_cmd(rp_cmd *out) { rp_cmd c; int n = 0; while (rp_cmd_pop(&c)) { *out = c; n++; } return n; }
+static rp_step *S(int t, int s) { return &rp_pat()->seq[t].step[s]; }
+static rp_sound *K(void) { return rp_snd(UI.track); }
+static int on(int s, int d) { return (K()->mtx_on[s] >> d) & 1; }
+
+static void test_seq(void)
+{
+  rp_cmd c;
+  PG = &RP_PG_SEQ; UI.page = RPP_SEQ; UI.tab[RPP_SEQ] = 0; UI.track = 0; PG->enter();
+  frame();
+  /* GRID: a tap toggles */
+  CHECK(!(S(0, 1)->flags & RP_ST_TRIG)); pad(1); CHECK(S(0, 1)->flags & RP_ST_TRIG); CHECK(UI.held_step == -1);
+  pad(1); CHECK(!(S(0, 1)->flags & (RP_ST_TRIG | RP_ST_LOCK)));
+  /* hold + a value = a lock; the release must not toggle. On an empty step it leaves a lock trig */
+  ev(VIBE_EV_PAD, 1, 1, 1); CHECK(UI.held_step == 1); frame();
+  enc(VE_1, 10); CHECK(rp_edit_lock_get(0, 1, RP_FOLD) >= 0.0f);
+  ev(VIBE_EV_PAD, 1, 0, 0); CHECK(UI.held_step == -1); CHECK((S(0, 1)->flags & (RP_ST_TRIG | RP_ST_LOCK)) == RP_ST_LOCK);
+  CHECK(rp_edit_lock_get(0, 1, RP_FOLD) >= 0.0f);
+  /* … on a note trig the trig stays */
+  ev(VIBE_EV_PAD, 0, 1, 1); enc(VE_4, -5); ev(VIBE_EV_PAD, 0, 0, 0);
+  CHECK(S(0, 0)->flags & RP_ST_TRIG); CHECK(rp_edit_lock_get(0, 0, RP_LPG_DECAY) >= 0.0f);
+  /* a key while holding = the step's note; without a hold the note is not the page's */
+  CHECK(ev(VIBE_EV_NOTE, 67, 1, 0.9f) == 0);
+  ev(VIBE_EV_PAD, 0, 1, 1); CHECK(ev(VIBE_EV_NOTE, 67, 1, 0.9f) == 1); ev(VIBE_EV_PAD, 0, 0, 0);
+  CHECK(S(0, 0)->note == 67); CHECK(S(0, 0)->flags & RP_ST_TRIG);
+  CHECK(last_cmd(&c) && c.type == RP_CMD_PREVIEW && c.a == 67);
+  /* two pads held: each release is judged on its own */
+  ev(VIBE_EV_PAD, 2, 1, 1); ev(VIBE_EV_PAD, 3, 1, 1); CHECK(UI.held_step == 3); enc(VE_1, 5);
+  ev(VIBE_EV_PAD, 3, 0, 0); CHECK(UI.held_step == 2); ev(VIBE_EV_PAD, 2, 0, 0); CHECK(UI.held_step == -1);
+  CHECK((S(0, 3)->flags & (RP_ST_TRIG | RP_ST_LOCK)) == RP_ST_LOCK); CHECK(S(0, 2)->flags & RP_ST_TRIG);
+  pad(2); pad(3);                                   /* tidy: both off again */
+  CHECK(!S(0, 2)->flags && !S(0, 3)->flags && !rp_edit_step_has_locks(0, 3));
+  /* without pads: A the step, DATA push on / off, B the note, ENTER holds it for locks */
+  btn(VB_F5); CHECK(strstr(NAT.toast, "CLEARED") != 0); CHECK(!S(0, 0)->flags);      /* CLEAR: the track */
+  CHECK(enc(VE_A, -100) == 1); enc(VE_A, 3); btn(VB_DATA_PUSH); CHECK(S(0, 3)->flags & RP_ST_TRIG);
+  int n0 = S(0, 3)->note; CHECK(enc(VE_B, 2) == 1); CHECK(S(0, 3)->note == n0 + 2);
+  btn(VB_ENTER); CHECK(UI.held_step == 3); frame();
+  enc(VE_2, 8); CHECK(rp_edit_lock_get(0, 3, RP_SCAN_CENTER) >= 0.0f);
+  enc(VE_A, 1); CHECK(UI.held_step == 4);           /* the latch walks with the cursor */
+  enc(VE_A, -1);
+  btn(VB_F5); CHECK(!rp_edit_step_has_locks(0, 3)); /* held: F5 = LOCK- */
+  btn(VB_ENTER); CHECK(UI.held_step == -1);
+  CHECK(enc(VE_DATA, 1) == 0);                      /* DATA stays global (the pattern) */
+  /* B on an empty step places a note first */
+  enc(VE_A, 2); CHECK(!S(0, 5)->flags); enc(VE_B, 1); CHECK(S(0, 5)->flags & RP_ST_TRIG); CHECK(S(0, 5)->vel > 0);
+  /* touch: a tap on a step */
+  CHECK(touch(30 + 9 * 18 + 6 + 8, 77 + 10) == 1); CHECK(S(0, 9)->flags & RP_ST_TRIG);
+  CHECK(touch(400, 77 + 3 * 13 + 4) == 1); CHECK(UI.track == 3); UI.track = 0;
+  /* SHIFT + A rotates the track (within its length) and back */
+  UI.shift = 1; enc(VE_A, 1); CHECK((S(0, 10)->flags & RP_ST_TRIG) && !(S(0, 9)->flags & RP_ST_TRIG));
+  enc(VE_A, -1); UI.shift = 0; CHECK(S(0, 9)->flags & RP_ST_TRIG);
+  /* soft keys */
+  ev(VIBE_EV_BUTTON, VB_F2, 1, 0); CHECK(NAT.fill == 1); ev(VIBE_EV_BUTTON, VB_F2, 0, 0); CHECK(NAT.fill == 0);
+  btn(VB_F1); CHECK(UI.seq_page == 1); pad(0); CHECK(S(0, 16)->flags & RP_ST_TRIG); btn(VB_F1); CHECK(UI.seq_page == 0);
+  btn(VB_F3); btn(VB_F6); CHECK(UI.track == 1); btn(VB_F4); CHECK(S(1, 9)->flags & RP_ST_TRIG); CHECK(S(1, 16)->flags & RP_ST_TRIG);
+  btn(VB_F5); CHECK(!S(1, 9)->flags);
+  UI.shift = 1; btn(VB_F6); UI.shift = 0; CHECK(UI.track == 0);
+  frame();
+
+  /* STEP */
+  UI.tab[RPP_SEQ] = 1; frame();
+  enc(VE_A, -100); enc(VE_A, 3);                    /* the cursor on step 4 (index 3) */
+  int v0 = S(0, 3)->vel; enc(VE_2, -10); CHECK(S(0, 3)->vel == v0 - 10);
+  enc(VE_3, 6); CHECK(S(0, 3)->len == 10); enc(VE_4, -30); CHECK(S(0, 3)->micro == -23);
+  btn(VB_F1); frame();
+  enc(VE_1, 7); CHECK(S(0, 3)->cond == RP_C_1ST); enc(VE_1, 500); CHECK(S(0, 3)->cond == RP_C_COUNT - 1); enc(VE_1, -500); CHECK(S(0, 3)->cond == 0);
+  enc(VE_2, 20); CHECK(S(0, 3)->retrig == 8); enc(VE_3, 1); CHECK(S(0, 3)->flags & RP_ST_SLIDE); enc(VE_4, 1); CHECK(S(0, 3)->flags & RP_ST_ACCENT);
+  enc(VE_3, -1); CHECK(!(S(0, 3)->flags & RP_ST_SLIDE));
+  frame(); btn(VB_F1);
+  btn(VB_F4); CHECK((S(0, 3)->flags & (RP_ST_TRIG | RP_ST_LOCK)) == RP_ST_LOCK); frame();
+  enc(VE_2, 5); CHECK(S(0, 3)->vel == v0 - 10);     /* no note: velocity is not there to turn */
+  btn(VB_F4); CHECK(!(S(0, 3)->flags & (RP_ST_TRIG | RP_ST_LOCK))); frame();
+  btn(VB_F4); CHECK(S(0, 3)->flags & RP_ST_TRIG);
+  last_cmd(&c); btn(VB_F2); CHECK(last_cmd(&c) == 1 && c.type == RP_CMD_PREVIEW && c.track == 0 && c.b == 3);
+  btn(VB_F6); btn(VB_F6); btn(VB_F5); btn(VB_DATA_PUSH); CHECK(S(0, 4)->flags & RP_ST_TRIG);   /* STEP+ STEP+ STEP- = step 5 */
+
+  /* PATTERN */
+  UI.tab[RPP_SEQ] = 2; frame();
+  last_cmd(&c); pad(2); CHECK(last_cmd(&c) == 1 && c.type == RP_CMD_PATTERN && c.a == 2 && c.b == 0);
+  btn(VB_F2); pad(4); CHECK(last_cmd(&c) == 1 && c.a == 4 && c.b == 1); btn(VB_F2);
+  btn(VB_F1); frame(); pad(0); CHECK(last_cmd(&c) == 1 && c.a == 16); UI.shift = 1; btn(VB_F1); UI.shift = 0;
+  CHECK(touch(10 + 3 * 52 + 5, 73 + 32 + 5) == 1); CHECK(last_cmd(&c) == 1 && c.a == 7);
+  ST.cued = 5; frame(); ST.cued = -1;               /* the cued look draws */
+  int m0 = RP.mute;
+  btn(VB_F3); frame(); pad(1); CHECK(RP.mute == (m0 ^ 2)); pad(1); CHECK(RP.mute == m0);
+  UI.shift = 1; pad(4); CHECK(RP.solo == 16); frame(); pad(4); UI.shift = 0; CHECK(RP.solo == 0);
+  pad(8 + 3); CHECK(UI.track == 3); UI.track = 0;
+  btn(VB_DATA_PUSH); CHECK(RP.mute == (m0 ^ 1)); btn(VB_DATA_PUSH);     /* no pads: A = track (global), DATA push = mute */
+  CHECK(last_cmd(&c) == 0);                         /* mutes never change the pattern */
+  btn(VB_F3);
+  CHECK(touch(243 + 6 * 28, 187) == 1); CHECK(RP.mute == (m0 ^ 64)); touch(243 + 6 * 28, 187);
+  int L = rp_pat()->length; enc(VE_1, -8); CHECK(rp_pat()->length == L - 8); enc(VE_1, 500); CHECK(rp_pat()->length == 64); enc(VE_1, -500); CHECK(rp_pat()->length == 1);
+  enc(VE_1, (float)(L - 1));
+  enc(VE_2, 9); CHECK(rp_pat()->scale == 6); enc(VE_2, -2); enc(VE_3, 100); CHECK(rp_pat()->swing == 80); enc(VE_3, -100); CHECK(rp_pat()->swing == 50);
+  float b0 = RP.bpm; enc(VE_4, 5); CHECK(fabsf(RP.bpm - b0 - 5) < 0.01f); enc(VE_4, 1000); CHECK(RP.bpm == 300.0f); enc(VE_4, -1000); CHECK(RP.bpm == 30.0f); RP.bpm = b0;
+  btn(VB_F5); CHECK(RP.tempo_per_pattern == 1); enc(VE_4, 2); CHECK(RP.bpm == b0 && rp_pat()->bpm > 31.0f); frame(); btn(VB_F5);
+  btn(VB_F6); CHECK(rp_pat()->per_track == 1); frame();
+  int tl = rp_pat()->seq[0].length; enc(VE_1, -3); CHECK(rp_pat()->seq[0].length == tl - 3); CHECK(rp_pat()->length == L);
+  UI.shift = 1; frame(); enc(VE_1, -1); UI.shift = 0; CHECK(rp_pat()->length == L - 1); rp_pat()->length = (uint8_t)L;
+  btn(VB_F6); CHECK(rp_pat()->per_track == 0);
+  btn(VB_F4); CHECK(RP.metronome == 1); btn(VB_F4);
+  CHECK(enc(VE_A, 1) == 0 && enc(VE_DATA, 1) == 0); /* track and pattern stay global here */
+
+  /* SONG */
+  UI.tab[RPP_SEQ] = 3; frame();
+  int n = RP.song_len; CHECK(n == 7);
+  btn(VB_F3); CHECK(RP.song_len == n + 1); CHECK(RP.song[1].repeats == 1 && RP.song[1].pattern == ST.pattern && RP.song[2].pattern == 1);
+  enc(VE_2, 3); CHECK(RP.song[1].repeats == 4); enc(VE_1, 18); CHECK(RP.song[1].pattern == 18); enc(VE_1, 100); CHECK(RP.song[1].pattern == 63);
+  pad(2); CHECK(RP.song[1].mutes == 4); UI.track = 5; enc(VE_3, -1); CHECK(RP.song[1].mutes == 36); enc(VE_3, 1); CHECK(RP.song[1].mutes == 4); UI.track = 0;
+  frame();
+  btn(VB_F5); CHECK(RP.song[1].flags & 1); { int ends = 0; for (int i = 0; i < RP.song_len; i++) ends += RP.song[i].flags & 1; CHECK(ends == 1); }
+  btn(VB_F5); CHECK(!(RP.song[1].flags & 1));
+  CHECK(enc(VE_DATA, 2) == 1); last_cmd(&c); btn(VB_F6); CHECK(last_cmd(&c) == 1 && c.type == RP_CMD_SONG_ROW && c.a == 3); CHECK(RP.song_mode == 1);
+  ST.song_row = 3; ST.song_rep = 1; frame(); ST.song_row = -1;
+  btn(VB_F1); CHECK(RP.song_mode == 0); btn(VB_F2); CHECK(RP.song_loop == 1); btn(VB_F2);
+  enc(VE_DATA, -2); btn(VB_F4); CHECK(RP.song_len == n && RP.song[1].pattern == 1);
+  pad(8 + 4); btn(VB_F4); CHECK(RP.song_len == n - 1);               /* pads 9-16 pick a visible row */
+  enc(VE_DATA, 100); frame(); btn(VB_F4); CHECK(RP.song_len == n - 1);   /* on the "end of song" line DELETE does nothing */
+  btn(VB_F3); CHECK(RP.song_len == n); frame();                      /* … and INSERT appends */
+  while (RP.song_len) { enc(VE_DATA, -100); btn(VB_F4); }
+  frame(); btn(VB_F6); btn(VB_F5); CHECK(last_cmd(&c) == 0);         /* an empty song: nothing to go to */
+  btn(VB_F3); CHECK(RP.song_len == 1);
+  for (int i = 0; i < 80; i++) btn(VB_F3);
+  CHECK(RP.song_len == RP_SONG_ROWS); frame(); enc(VE_DATA, 100); frame();
+}
+
+static void test_matrix(void)
+{
+  PG = &RP_PG_MATRIX; UI.page = RPP_MATRIX; UI.tab[RPP_MATRIX] = 0; UI.track = 2; UI.shift = 0; UI.held_step = -1; PG->enter();
+  frame();
+  for (int s = 0; s < RP_SRC_COUNT; s++) CHECK(K()->mtx_on[s] == 0);
+  /* pad p = row p / 4, column p % 4 of the window; a new route is +50 */
+  pad(5); CHECK(on(1, 1)); CHECK(K()->mtx_amt[1][1] == 50); frame();
+  CHECK(NAT.pad_lv[5] >= 0.99f);                    /* the cursor route: full */
+  pad(6); CHECK(on(1, 2)); frame();
+  CHECK(NAT.pad_rgb[5] == RPC_BLUE && fabsf(NAT.pad_lv[5] - (0.35f + 0.65f * 0.5f)) < 0.01f);   /* MOD's colour, brightness by |amount| */
+  CHECK(NAT.pad_lv[0] == 0.0f);
+  pad(5); CHECK(!on(1, 1));
+  btn(VB_F2); frame(); pad(0); CHECK(on(0, 4)); pad(15); CHECK(on(3, 7));
+  btn(VB_F3); pad(0); CHECK(on(4, 0)); btn(VB_F4); pad(15); CHECK(on(7, 7)); btn(VB_F1);
+  /* hold + encoder 3 = the amount; the release does not toggle */
+  ev(VIBE_EV_PAD, 10, 1, 1); frame(); enc(VE_3, -10); ev(VIBE_EV_PAD, 10, 0, 0);
+  CHECK(on(2, 2)); CHECK(K()->mtx_amt[2][2] == -20);
+  ev(VIBE_EV_PAD, 10, 1, 1); enc(VE_3, 5); ev(VIBE_EV_PAD, 10, 0, 0); CHECK(on(2, 2) && K()->mtx_amt[2][2] == -10);
+  /* the amount: 0 unplugs, moving off 0 plugs, clamped, SHIFT fine */
+  enc(VE_3, 5); CHECK(!on(2, 2)); enc(VE_3, 1); CHECK(on(2, 2) && K()->mtx_amt[2][2] == 2);
+  UI.shift = 1; enc(VE_3, 1); UI.shift = 0; CHECK(K()->mtx_amt[2][2] == 3);
+  enc(VE_3, 300); CHECK(K()->mtx_amt[2][2] == 100); frame();
+  btn(VB_F6); CHECK(K()->mtx_amt[2][2] == -100); frame(); enc(VE_3, -300); CHECK(K()->mtx_amt[2][2] == -100);
+  btn(VB_F5); CHECK(!on(2, 2) && K()->mtx_amt[2][2] == 0);
+  /* cursor and window travel together; no pads: A / B / DATA push */
+  enc(VE_1, 7); enc(VE_2, 7); btn(VB_DATA_PUSH); CHECK(on(7, 7) == 0);     /* it was ON from the pad above */
+  btn(VB_ENTER); CHECK(on(7, 7));
+  pad(0); CHECK(on(4, 4) == 1);                     /* the window followed the cursor to the bottom right */
+  CHECK(enc(VE_A, -7) == 1 && enc(VE_B, -7) == 1); btn(VB_DATA_PUSH); CHECK(on(0, 0));
+  enc(VE_4, 2); pad(0); CHECK(on(2, 0)); UI.shift = 1; enc(VE_4, 3); UI.shift = 0; pad(0); CHECK(on(2, 3));
+  enc(VE_4, -9); UI.shift = 1; enc(VE_4, -9); UI.shift = 0;
+  CHECK(touch(124 + 3 * 44, 96 + 5 * 14) == 1); CHECK(on(5, 3)); frame();
+  CHECK(enc(VE_DATA, 1) == 0);
+  UI.shift = 1; frame(); btn(VB_F5); UI.shift = 0;
+  for (int s = 0; s < RP_SRC_COUNT; s++) CHECK(K()->mtx_on[s] == 0);
+
+  /* SOURCES */
+  UI.tab[RPP_MATRIX] = 1; frame(); frame();
+  btn(VB_F2); CHECK(rp_param_choice(RP_ENV_TRIG, K()->p[RP_ENV_TRIG]) == 1); btn(VB_F3); CHECK(rp_param_choice(RP_ENV_TRIG, K()->p[RP_ENV_TRIG]) == 2);
+  CHECK(touch(380, 100) == 1); CHECK(rp_param_choice(RP_ENV_TRIG, K()->p[RP_ENV_TRIG]) == 0);
+  float r0 = K()->p[RP_RND_RATE]; enc(VE_3, 10); CHECK(K()->p[RP_RND_RATE] > r0);
+  pad(4); CHECK(UI.track == 4); btn(VB_F6); CHECK(UI.track == 5); UI.track = 2; frame();
+
+  /* SVS */
+  UI.tab[RPP_MATRIX] = 2; frame();
+  float s0 = K()->p[RP_SVS_2]; enc(VE_2, 10); CHECK(fabsf(K()->p[RP_SVS_2] - s0 - 0.1f) < 0.001f);
+  btn(VB_F1); frame(); float s5 = K()->p[RP_SVS_5]; enc(VE_1, -10); CHECK(K()->p[RP_SVS_5] < s5); CHECK(enc(VE_4, 3) == 1);
+  int st = rp_param_choice(RP_SVS_STAGES, K()->p[RP_SVS_STAGES]); btn(VB_F2); CHECK(rp_param_choice(RP_SVS_STAGES, K()->p[RP_SVS_STAGES]) == (st + 1) % 3);
+  btn(VB_F2); btn(VB_F2); frame();
+  int ck = rp_param_choice(RP_SVS_CLOCK, K()->p[RP_SVS_CLOCK]); btn(VB_F3); CHECK(rp_param_choice(RP_SVS_CLOCK, K()->p[RP_SVS_CLOCK]) == !ck);
+  for (int i = 0; i < 5; i++) { ST.src[2][RP_SRC_SVS] = K()->p[RP_SVS_1 + i]; frame(); }
+  UI.held_step = 3; enc(VE_1, 5); CHECK(rp_edit_lock_get(2, 3, RP_SVS_5) >= 0.0f); frame(); UI.held_step = -1;   /* a held step: the sliders lock */
+}
+
+int main(void)
+{
+  RP_SR = 48000.0f;
+  rp_core_init();
+  memset(&UI, 0, sizeof UI); UI.held_step = -1;
+  test_seq();
+  test_matrix();
+  CHECK(NAT.violations == 0);
+  printf("%s  ui-seq: %d checks, %d failed, %d widget / layout violations\n", fails ? "FAIL" : "PASS", checks, fails, NAT.violations);
+  return fails ? 1 : 0;
+}
