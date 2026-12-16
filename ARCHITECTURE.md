@@ -1,0 +1,89 @@
+# THE RED PANEL – architecture brief (read this first)
+
+A native Vibe (VIBE FM SDK, plain C → one `.wasm`): a **West Coast** instrument in the Buchla / Verbos / Make Noise
+tradition. Named after Buchla's red-panel modules. Two-day hackathon; the VIBE Box Challenge deadline is 18 Dec 2026.
+
+## Product in one paragraph
+
+Eight tracks. Each track is one monophonic West Coast voice: a **harmonic oscillator** (8 harmonic sliders + scan
+centre / width / tilt, à la Verbos Harmonic Oscillator / Buchla 148), a **modulation oscillator** (FM / AM, low or
+audio range), a 259-style **wavefolder**, a **"wood" body** (rich, woody harmonics are a product goal), into a
+**Buchla 292 low pass gate with a slow vactrol** (the star of the show: pluck it and it rings like a bongo). Per-track
+modulation sources in Easel style (attack/sustain/decay envelope, pulser, random, 5-stage sequential voltage source,
+pressure, key, preset voltages) go through an **8 × 8 matrix router toggled from the 16 pads**. A **Digitakt-style
+sequencer** (64 steps, parameter locks, trig conditions, micro timing, retrigs, per-track length / scale, 64 patterns in
+4 banks, mutes, FILL, **song mode**). A **Music Easel keyboard mode** (arpeggiator, hold, portamento, octave,
+four preset voltages, pressure). Exactly two effects: a **Buchla-style spring reverb** and an **LA-2A style optical
+levelling amplifier**. The screen looks like a Buchla panel; the mascot is an **opossum with its mouth wide open**.
+
+## Where things are
+
+```
+red-panel/
+  ARCHITECTURE.md            this file
+  firmware/red-panel/        THE FIRMWARE (folder name = firmware id). Every *.c here is compiled and linked.
+    rp.h                     THE CONTRACT: shared types, RP (project), ST (status), every module's API   [integrator]
+    rp_ui.h                  THE UI CONTRACT: palette, layout, widgets, pages                            [integrator]
+    rp_core.c                RP, ST, the command ring                                                    [integrator]
+    rp_osc.c                 harmonic osc + mod osc + wavefolder + wood                                  [OSC]
+    rp_lpg.c                 vactrol low pass gate                                                       [LPG]
+    rp_spring.c rp_comp.c rp_fx_params.c   the two effects + their parameter table                       [FX]
+    rp_voice.c rp_mod.c rp_keys.c rp_params.c rp_factory.c   voice glue, mod sources, keyboard, tables   [VOICE]
+    rp_seq.c rp_edit.c       sequencer engine + editing API                                              [SEQ]
+    main.c rp_store.c rp_daw.c   the four callbacks, storage, DAW parameters                             [PLATFORM]
+    rp_ui.c rp_ui_pages.c rp_mascot.h   UI core, widgets, PLAY/SOUND/GATE/KEYS/FX pages                  [UI-CORE]
+    rp_ui_seq.c rp_ui_matrix.c   SEQ and MATRIX pages                                                    [UI-SEQ]
+    firmware.json icon.png
+  sdk -> ../sdk              the VIBE FM SDK (read sdk/AGENTS.md, sdk/UI-GUIDE.md, sdk/sdk/include/*.h; NEVER edit it)
+  tests/native/              native unit tests (host clang + the SDK's own vd_* maths)
+  tests/scripts/             wasmtest scripts (scripted performances → WAV + PNG)
+  tools/build.sh             build [check|emu]
+  docs/                      SRS, operator manual, ADRs, playbook artefacts
+  notes/                     one file per agent: contract issues, decisions, what is left
+```
+
+## Hard rules (from the SDK – the build or `vibe-check` fails otherwise)
+
+- No heap, no libc, no `<math.h>`, no `<string.h>` / `<stdio.h>`. Maths: `vd_sin` (phase in TURNS 0..1 – and it is a
+  cheap parabolic approximation, ~0.1 % distortion: build your own table at init if you need a pure sine), `vd_exp2`,
+  `vd_log2`, `vd_pow`, `vd_tanh`, `vd_sqrt`, `vd_mtof`, `vd_coef`. `memset` / `memcpy` & co. are declared in `rp.h`.
+- All memory `static`. Nothing at load time except constant data. Use the sample rate from init (44.1k–96k).
+- Audio code: no logging, no storage, no drawing, no unbounded loops, no NaN / infinity (guard feedback paths against
+  denormals with a tiny DC or a flush), keep output within ±1.
+- Two flows: control flow writes `RP`, audio flow writes `ST`, requests go through `rp_send()`. See the top of `rp.h`.
+- Audio is rendered in chunks of ≤ `RP_MAX_CHUNK` (32) frames; that is also the control rate.
+- CPU matters (target: a Cortex-A53, 8 voices must fit comfortably; think ≤ ~150 instructions per voice per sample).
+  No per-sample `vd_pow` / `vd_exp2` / `vd_tanh` chains where a per-chunk computation + interpolation will do.
+
+## Working agreements (every agent)
+
+1. **Own only your files** (list above). Never edit `rp.h`, `rp_ui.h`, `rp_core.c`, another agent's files, or `sdk/`.
+   Contract problem? Write it to `notes/<your-module>-contract.md`, work around it in your files, carry on.
+2. **Do not run `tools/build.sh`** (it links everything; other modules are still being written). Check your own
+   files with:
+   - `sh tests/native/wasmcheck.sh firmware/red-panel/<your>.c …` – compiles for the real target, fails on libc use.
+   - `sh tests/native/run.sh tests/native/test_<module>.c firmware/red-panel/<your>.c [stubs…]` – native unit
+     tests with ASan/UBSan and the SDK's own `vd_*` maths. Tests may use `<math.h>` / `<stdio.h>` (tests only).
+     If you need another module to link, write a stub in `tests/native/stub_<module>_for_<you>.c`.
+3. **Tests are part of done** (ISE playbook): unit tests for your module in `tests/native/test_<module>.c`, printing
+   PASS / FAIL and returning non-zero on failure. Test behaviour that matters musically (see your brief).
+4. **Definition of done:** your files compile warning-free with `wasmcheck.sh`; your tests pass; no file outside your
+   ownership touched; `notes/<your-module>.md` written: what you built, decisions + why, known gaps, CPU notes.
+5. Code style: C11, 2-space indent, `static` for everything file-local, a comment block at the top of each file saying
+   what it models and how. Comments explain *why*, not *what*. Lines ≤ 140 columns. SPDX line `GPL-3.0-or-later`.
+6. Do not create git commits; the integrator commits.
+7. Be original: model circuits and behaviours, do not copy code or artwork from products. Buchla, Verbos, Make Noise,
+   Teletronix / LA-2A, Elektron / Digitakt are named only as inspirations in comments and docs.
+
+## Signal flow (audio flow, per chunk ≤ 32 frames)
+
+```
+rp_cmd_pop → rp_keys_cmd / rp_seq_cmd / rp_voice_*        (main.c)
+rp_seq_run + rp_keys_run → trigs, notes, locks → rp_voice_note_on / _off / _set_locks
+rp_voice_render:  for each track
+     params in force = sound.p[] overridden by locks
+     rp_mod_tick → env, pulser, random, svs      (+ pressure, key, preset, rp_osc_mod_value)  = 8 sources
+     matrix: for each ON route, dst += src * amt
+     rp_osc_render (harmonic osc ← FM/AM mod osc → wavefolder → wood)  →  rp_lpg_render (vactrol)  →  level, pan, send
+main.c:  spring(send) → + dry → levelling amplifier → master → soft clip → out
+```

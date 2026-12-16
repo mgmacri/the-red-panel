@@ -1,0 +1,5 @@
+build/
+sdk
+*.o
+out/
+tests/out/

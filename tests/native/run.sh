@@ -1,0 +1,11 @@
+#!/bin/sh
+# Native unit test of one or more modules:   sh tests/native/run.sh tests/native/test_lpg.c firmware/red-panel/rp_lpg.c [more .c]
+# Compiles with the host clang + the SDK's own vd_* maths (vd_native.c) + libm for the TEST's analysis only.
+# Each caller gets its own binary: build/native/<first file's name>. Tests print "PASS"/"FAIL ..." and exit 0 / 1.
+set -e
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$ROOT"
+[ -f tests/native/vd_native.c ] || sh tests/native/mkshim.sh >/dev/null
+N=$(basename "$1" .c); mkdir -p build/native
+clang -std=c11 -O2 -g -Wall -Wextra -Wno-unused-parameter -Wno-unused-function -fsanitize=address,undefined -fno-omit-frame-pointer \
+  -Isdk/sdk/include -Ifirmware/red-panel -Itests/native -o "build/native/$N" "$@" tests/native/vd_native.c -lm
+shift; "build/native/$N"
