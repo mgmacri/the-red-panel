@@ -31,7 +31,10 @@
  * a folded lead that only speaks every second pass (2:2) and a breathing drone. It has to sound good the moment PLAY
  * is pressed (house rule 1). A02 is its breakdown. The factory song is "LANTERN" (bank B, B01 .. B07, 3 min 49 s of
  * slow drone, its own seven sounds 23 .. 29; notes/demo-song.md) – it is there for the SONG page's switch: song mode
- * itself stays off, PLAY loops A01.
+ * itself stays off, PLAY loops A01. After LANTERN's END the song table holds a second piece, MOTM FULL (rows 8 .. 26 =
+ * C01 .. D03, 3 min 5 s at 95.9 bpm, notes/motm-full.md): the whole synth segment of the reference that A04 loops one
+ * bar of, with its hand sweep written into the bass's velocities and its drum machine played by an additive "606" kit
+ * made of the instrument's own modules (sounds 30 .. 35).
  */
 #include "rp.h"
 
@@ -247,6 +250,45 @@ static const fsound SOUNDS[] = {
       { RP_LPG_VEL, 1.0f }, { RP_ENV_ATK, 1.0f }, { RP_ENV_DEC, 0.85f }, { RP_ENV_MODE, 0.5f }, { RP_RND_RATE, 0.2f },
       { RP_RND_SMOOTH, 1.0f }, { RP_FINE, 0.515f }, { RP_SEND, 0.35f }, { RP_LEVEL, 0.5f }, END },
     { { ENV, RP_DST_LPG, 50 }, { MOD, RP_DST_PAN, 25 }, { PRS, RP_DST_LPG, 40 } } },
+  /* ---- the 606 kit of MOTM FULL (C01 .. D03, notes/motm-full.md): a TR-606 read additively from the instrument's own
+     modules – no noise source, no samples: the "noise" is FM / AM / fold sidebands, the VCA the vactrol in GATE mode ---- */
+  { "606 KICK",                 /* a sine (H1 alone) whose pitch falls two octaves (ENV -> PITCH +100 = 24 st) through
+                                   the GATE vactrol; the click is the strike's FM at 16:1 (ENV -> FM), gone in ~20 ms */
+    { HARM(1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f), { RP_FOLD, 0.0f }, { RP_WOOD, 0.0f }, { RP_MOD_RATE, 1.0f },
+      { RP_LPG_MODE, 1.0f }, { RP_LPG_DECAY, 0.6f }, { RP_LPG_RESO, 0.0f }, { RP_LPG_VEL, 1.0f }, { RP_ENV_ATK, 0.0f },
+      { RP_ENV_DEC, 0.5f }, { RP_SEND, 0.0f }, { RP_LEVEL, 1.0f }, END },
+    { { ENV, RP_DST_LPG, 50 }, { ENV, RP_DST_PITCH, 100 }, { ENV, RP_DST_FM, 22 } } },
+  { "606 SNARE",                /* eight sliders an octave down, FM'd by a near-sine at an inharmonic ratio (index ~1.2,
+                                   more on the strike) and ring-modulated: a band of close sidebands 1 - 11 kHz; WOOD shell */
+    { HARM(0.785f, 0.42f, 0.717f, 0.839f, 0.035f, 0.877f, 0.099f, 0.909f), { RP_TUNE, 0.25f }, { RP_SCAN_TILT, 0.468f },
+      { RP_FOLD, 0.041f }, { RP_SYM, 0.614f }, { RP_WOOD, 0.392f }, { RP_WOOD_TONE, 0.0f }, { RP_MOD_RATE, 0.841f },
+      { RP_MOD_SHAPE, 0.166f }, { RP_FM, 0.383f }, { RP_AM, 0.311f }, { RP_LPG_MODE, 1.0f }, { RP_LPG_DECAY, 0.765f },
+      { RP_LPG_VEL, 1.0f }, { RP_ENV_DEC, 0.455f }, { RP_SEND, 0.0f }, { RP_LEVEL, 0.92f }, END },
+    { { ENV, RP_DST_LPG, 50 }, { ENV, RP_DST_FM, 20 } } },
+  { "606 HAT",                  /* the series (SERIES) tilted up, folded hard and FM'd + AM'd by a bent square at an odd
+                                   ratio: a dense metallic band 4 - 12 kHz; a short GATE vactrol */
+    { HARM(0.557f, 1.0f, 0.065f, 0.062f, 0.496f, 0.082f, 0.286f, 0.827f), { RP_TUNE, 0.542f }, { RP_SERIES, 1.0f },
+      { RP_SCAN_TILT, 0.764f }, { RP_FOLD, 0.8f }, { RP_SYM, 0.603f }, { RP_WOOD, 0.313f }, { RP_WOOD_TONE, 0.221f },
+      { RP_MOD_RATE, 0.717f }, { RP_MOD_SHAPE, 0.862f }, { RP_FM, 0.269f }, { RP_AM, 0.525f }, { RP_LPG_MODE, 1.0f },
+      { RP_LPG_DECAY, 0.395f }, { RP_LPG_VEL, 1.0f }, { RP_ENV_DEC, 0.27f }, { RP_SEND, 0.0f }, { RP_LEVEL, 1.0f }, END },
+    { { ENV, RP_DST_LPG, 100 }, { PRS, RP_DST_FM, 30 } } },
+  { "606 OPENHAT",              /* full sliders under heavy sine FM (index 8) + AM: a peak near 5.8 kHz with skirts, longer */
+    { HARM(0.898f, 0.334f, 0.634f, 0.533f, 0.83f, 0.118f, 0.119f, 0.717f), { RP_TUNE, 0.479f }, { RP_SCAN_TILT, 0.525f },
+      { RP_FOLD, 0.101f }, { RP_SYM, 0.7f }, { RP_WOOD, 0.016f }, { RP_WOOD_TONE, 0.905f }, { RP_MOD_RATE, 0.53f },
+      { RP_MOD_SHAPE, 0.0f }, { RP_FM, 1.0f }, { RP_AM, 0.55f }, { RP_LPG_MODE, 1.0f }, { RP_LPG_DECAY, 0.73f },
+      { RP_LPG_VEL, 1.0f }, { RP_ENV_DEC, 0.344f }, { RP_SEND, 0.0f }, { RP_LEVEL, 1.0f }, END },
+    { { ENV, RP_DST_LPG, 50 }, { PRS, RP_DST_FM, 30 } } },
+  { "606 CYMBAL",               /* the series, folded, FM'd by a sine at a non-integer ratio: line clusters 2 - 14 kHz */
+    { HARM(0.176f, 0.655f, 0.482f, 0.683f, 0.607f, 0.251f, 0.0f, 0.826f), { RP_TUNE, 0.313f }, { RP_SERIES, 1.0f },
+      { RP_SCAN_TILT, 0.577f }, { RP_FOLD, 0.728f }, { RP_SYM, 0.497f }, { RP_WOOD, 0.083f }, { RP_WOOD_TONE, 0.571f },
+      { RP_MOD_RATE, 0.524f }, { RP_MOD_SHAPE, 0.034f }, { RP_FM, 0.754f }, { RP_AM, 0.128f }, { RP_LPG_MODE, 1.0f },
+      { RP_LPG_DECAY, 0.528f }, { RP_LPG_VEL, 1.0f }, { RP_ENV_DEC, 0.514f }, { RP_SEND, 0.0f }, { RP_LEVEL, 1.0f }, END },
+    { { ENV, RP_DST_LPG, 50 }, { PRS, RP_DST_FM, 30 } } },
+  { "606 TOM",                  /* the kick's recipe, a shorter and smaller fall (ENV -> PITCH +60 = 14 st), a little body */
+    { HARM(1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f), { RP_FOLD, 0.0f }, { RP_WOOD, 0.2f }, { RP_WOOD_TONE, 0.3f },
+      { RP_MOD_RATE, 1.0f }, { RP_LPG_MODE, 1.0f }, { RP_LPG_DECAY, 0.55f }, { RP_LPG_RESO, 0.0f }, { RP_LPG_VEL, 1.0f },
+      { RP_ENV_ATK, 0.0f }, { RP_ENV_DEC, 0.45f }, { RP_SEND, 0.05f }, { RP_LEVEL, 0.85f }, END },
+    { { ENV, RP_DST_LPG, 50 }, { ENV, RP_DST_PITCH, 60 }, { ENV, RP_DST_FM, 18 } } },
 };
 #define NSOUNDS ((int)(sizeof SOUNDS / sizeof SOUNDS[0]))
 #define SND_ACID292   19      /* the pool's order is permanent: append only */
@@ -260,6 +302,7 @@ static const fsound SOUNDS[] = {
 #define SND_HOLLOW    27
 #define SND_AIR       28
 #define SND_FULLSAW   29
+#define SND_606       30      /* 606 KICK, SNARE, HAT, OPENHAT, CYMBAL, TOM (30 .. 35; notes/motm-full.md) */
 
 int rp_factory_sound_count(void) { return NSOUNDS; }
 
@@ -736,6 +779,171 @@ static void lantern(rp_pattern *p, int sec)
   }
 }
 
+/* ---- MOTM FULL: the reference's whole synth segment (63.4 .. 247.6 s) as a chain of 4-bar patterns ------------ */
+#define MF_PAT   32             /* C01: the chain's first pattern (C01 .. D03) */
+#define MF_BARS  74
+#define MF_NPAT  ((MF_BARS + 3) / 4)
+#define MF_BASS_LV 0.757f       /* the bass's LEVEL in the chain (MOTM ACID's 0.85 - 2 dB: the drums sit 2 dB under it) */
+#define MF_AMT   72             /* the bass's ENV -> LPG amount in the chain: a gate's velocity v sets the sweep v x 72 / 127 */
+enum { MB_GATE, MB_PING, MB_HOLD };          /* the bass per bar: the 16-step gate pattern, a ping on every step, legato */
+enum { MD_NONE, MD_ENTRY, MD_E1, MD_E1S, MD_SN, MD_SNO, MD_CY, MD_K4, MD_END };   /* the drums per bar */
+/* MF-DATA BEGIN – written by tools/render/m606.py gen (the closed-loop sweep fit against the reference); do not edit by hand */
+#define MF_PING 3            /* a ping's length in 1/4 steps */
+static const uint8_t MF_MODE[MF_BARS] = {
+  MB_HOLD, MB_HOLD, MB_HOLD, MB_HOLD, MB_HOLD, MB_GATE, MB_GATE, MB_GATE,
+  MB_GATE, MB_GATE, MB_GATE, MB_GATE, MB_GATE, MB_GATE, MB_GATE, MB_GATE,
+  MB_GATE, MB_PING, MB_PING, MB_PING, MB_PING, MB_PING, MB_PING, MB_PING,
+  MB_PING, MB_PING, MB_PING, MB_PING, MB_PING, MB_PING, MB_PING, MB_PING,
+  MB_PING, MB_PING, MB_PING, MB_GATE, MB_GATE, MB_GATE, MB_GATE, MB_GATE,
+  MB_GATE, MB_GATE, MB_GATE, MB_GATE, MB_GATE, MB_GATE, MB_GATE, MB_GATE,
+  MB_GATE, MB_GATE, MB_GATE, MB_GATE, MB_GATE, MB_GATE, MB_GATE, MB_GATE,
+  MB_GATE, MB_GATE, MB_GATE, MB_GATE, MB_GATE, MB_GATE, MB_GATE, MB_GATE,
+  MB_GATE, MB_GATE, MB_GATE, MB_GATE, MB_GATE, MB_GATE, MB_GATE, MB_GATE,
+  MB_GATE, MB_GATE,
+};
+static const uint8_t MF_DRUM[MF_BARS] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 4, 4, 4, 4, 4, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+/* MF_VEL: the bass's velocity per step = the hand on the sweep knob (ENV -> LPG = v x MF_AMT / 127), 0 = no note */
+static const uint8_t MF_VEL[MF_BARS][16] = {
+  {   0,   0,   0,   0,   0,   0,   0,  15,  11,  20,  24,  35,  38,  43,  48,  49 },   /* bar  0   62.3 s H */
+  {  50,  51,  52,  46,  49,  41,  44,  46,  46,  46,  47,  44,  46,  44,  44,  44 },   /* bar  1   64.8 s H */
+  {  44,  44,  44,  44,  45,  44,  44,  44,  44,  44,  44,  44,  45,  44,  44,  44 },   /* bar  2   67.3 s H */
+  {  44,  44,  44,  44,  34,  31,  29,  30,  23,  17,  20,  16,  19,  22,  25,  28 },   /* bar  3   69.8 s H */
+  {  33,  36,  40,  43,  48,  50,  50,  50,  39,  33,  32,  26,  11,  22,  22,  23 },   /* bar  4   72.3 s H */
+  {  24,   0,  26,   0,  28,   0,   0,  31,   0,   0,   0,  36,   0,  38,   0,   0 },   /* bar  5   74.8 s G */
+  {  43,   0,  45,   0,  48,   0,   0,  53,   0,   0,   0,  59,   0,  77,   0,   0 },   /* bar  6   77.3 s G */
+  {  80,   0,  80,   0,  69,   0,   0,  58,   0,   0,   0,  50,   0,  54,   0,   0 },   /* bar  7   79.8 s G */
+  {  54,   0,  60,   0,  61,   0,   0,  64,   0,   0,   0,  82,   0, 111,   0,   0 },   /* bar  8   82.3 s G */
+  { 100,   0, 100,   0,  93,   0,   0,  75,   0,   0,   0,  57,   0,  46,   0,   0 },   /* bar  9   84.8 s G */
+  {  70,   0,  82,   0,  96,   0,   0, 106,   0,   0,   0,  65,   0,  60,   0,   0 },   /* bar 10   87.3 s G */
+  {  54,   0,  53,   0,  49,   0,   0,  39,   0,   0,   0,  37,   0,  26,   0,   0 },   /* bar 11   89.8 s G */
+  {  21,   0,  21,   0,  24,   0,   0,  29,   0,   0,   0,  35,   0,  36,   0,   0 },   /* bar 12   92.3 s G */
+  {  36,   0,  45,   0,  51,   0,   0,  55,   0,   0,   0,  61,   0,  62,   0,   0 },   /* bar 13   94.8 s G */
+  {  63,   0,  58,   0,  38,   0,   0,  30,   0,   0,   0,  28,   0,  31,   0,   0 },   /* bar 14   97.3 s G */
+  {  28,   0,  28,   0,  27,   0,   0,  27,   0,   0,   0,  27,   0,  27,   0,   0 },   /* bar 15   99.8 s G */
+  {  27,   0,  27,   0,  26,   0,   0,  27,   0,   0,   0,  27,   0,  27,   0,   0 },   /* bar 16  102.3 s G */
+  {  29,  32,  33,  35,  37,  38,  39,  41,  42,  45,  47,  48,  50,  51,  55,  59 },   /* bar 17  104.8 s P */
+  {  61,  60,  61,  62,  64,  66,  60,  56,  56,  52,  50,  47,  46,  44,  43,  41 },   /* bar 18  107.3 s P */
+  {  39,  37,  36,  34,  33,  30,  30,  29,  31,  33,  35,  36,  38,  39,  40,  42 },   /* bar 19  109.8 s P */
+  {  45,  48,  50,  51,  55,  59,  62,  66,  72,  75,  77,  81,  86, 123, 123,  87 },   /* bar 20  112.3 s P */
+  {  81,  77,  73,  70,  69,  66,  64,  61,  57,  53,  53,  51,  51,  49,  48,  47 },   /* bar 21  114.8 s P */
+  {  45,  42,  41,  40,  38,  36,  33,  31,  29,  28,  26,  27,  26,  27,  26,  26 },   /* bar 22  117.3 s P */
+  {  26,  26,  25,  27,  25,  27,  26,  26,  25,  26,  25,  27,  25,  26,  26,  26 },   /* bar 23  119.8 s P */
+  {  26,  26,  25,  26,  25,  26,  27,  26,  26,  26,  25,  30,  35,  37,  38,  39 },   /* bar 24  122.3 s P */
+  {  40,  39,  41,  42,  45,  46,  46,  42,  38,  44,  46,  49,  52,  55,  48,  51 },   /* bar 25  124.8 s P */
+  {  53,  51,  52,  50,  54,  51,  46,  49,  56,  63,  62,  58,  62,  58,  55,  55 },   /* bar 26  127.4 s P */
+  {  61,  66,  71,  70,  70,  70,  79,  86,  83,  81,  83, 117,  99, 123, 123, 109 },   /* bar 27  129.9 s P */
+  {  84,  67,  64,  61,  56,  60,  69,  56,  45,  39,  38,  37,  33,  32,  33,  36 },   /* bar 28  132.4 s P */
+  {  40,  43,  44,  39,  37,  35,  33,  33,  44,  47,  50,  50,  50,  47,  46,  45 },   /* bar 29  134.9 s P */
+  {  81,  93, 123,  85,  84,  85,  86,  90, 123, 114, 116, 123,  81,  70,  67,  63 },   /* bar 30  137.4 s P */
+  {  59,  55,  53,  50,  50,  50,  55,  56,  54,  47,  47,  46,  47,  45,  46,  46 },   /* bar 31  139.9 s P */
+  {  47,  47,  49,  45,  46,  50,  50,  51,  64,  81, 123,  86,  87,  85, 123,  91 },   /* bar 32  142.4 s P */
+  { 115,  87, 112,  88,  87,  89, 123,  87, 123,  87, 123, 100,  87,  93, 123,  92 },   /* bar 33  144.9 s P */
+  {  97,  87, 123,  94,  93, 123,  11, 120, 123, 118, 123, 123, 117, 123, 123,  81 },   /* bar 34  147.4 s P */
+  {  69,   0, 114,   0,  84,   0,   0,  87,   0,   0,   0,  54,   0,  42,   0,   0 },   /* bar 35  149.9 s G */
+  {  33,   0,  45,   0,  95,   0,   0,  90,   0,   0,   0,  77,   0, 108,   0,   0 },   /* bar 36  152.4 s G */
+  {  54,   0,  45,   0,  39,   0,   0,  44,   0,   0,   0,  36,   0,  36,   0,   0 },   /* bar 37  154.9 s G */
+  {  21,   0,  20,   0,  28,   0,   0,  35,   0,   0,   0,  44,   0,  45,   0,   0 },   /* bar 38  157.4 s G */
+  {  46,   0,  47,   0,  46,   0,   0,  47,   0,   0,   0,  47,   0,  46,   0,   0 },   /* bar 39  159.9 s G */
+  {  47,   0,  47,   0,  40,   0,   0,  37,   0,   0,   0,  25,   0,  26,   0,   0 },   /* bar 40  162.4 s G */
+  {  46,   0, 115,   0, 102,   0,   0,  93,   0,   0,   0, 105,   0,  97,   0,   0 },   /* bar 41  164.9 s G */
+  {  40,   0,  43,   0,  42,   0,   0,  44,   0,   0,   0,  51,   0,  49,   0,   0 },   /* bar 42  167.4 s G */
+  {  49,   0,  54,   0,  50,   0,   0,  36,   0,   0,   0,  45,   0,  39,   0,   0 },   /* bar 43  169.9 s G */
+  {  32,   0,  21,   0,  39,   0,   0,  42,   0,   0,   0,  43,   0,  35,   0,   0 },   /* bar 44  172.4 s G */
+  {  26,   0,  25,   0,  25,   0,   0,  24,   0,   0,   0,  26,   0,  26,   0,   0 },   /* bar 45  174.9 s G */
+  {  25,   0,  24,   0,  25,   0,   0,  27,   0,   0,   0,  28,   0,  28,   0,   0 },   /* bar 46  177.4 s G */
+  {  32,   0,  32,   0,  30,   0,   0,  39,   0,   0,   0, 122,   0, 112,   0,   0 },   /* bar 47  179.9 s G */
+  { 101,   0, 103,   0,  97,   0,   0,  93,   0,   0,   0, 120,   0, 112,   0,   0 },   /* bar 48  182.4 s G */
+  { 106,   0, 103,   0,  99,   0,   0,  92,   0,   0,   0, 123,   0, 114,   0,   0 },   /* bar 49  184.9 s G */
+  { 103,   0, 105,   0,  95,   0,   0,  89,   0,   0,   0,  30,   0,  29,   0,   0 },   /* bar 50  187.4 s G */
+  {  29,   0,  26,   0,  23,   0,   0,  34,   0,   0,   0,  29,   0,  26,   0,   0 },   /* bar 51  189.9 s G */
+  {  35,   0,  40,   0,  41,   0,   0,  42,   0,   0,   0,  36,   0,  29,   0,   0 },   /* bar 52  192.4 s G */
+  {  36,   0,  40,   0,  34,   0,   0,  28,   0,   0,   0,  30,   0,  30,   0,   0 },   /* bar 53  194.9 s G */
+  {  32,   0,  32,   0,  39,   0,   0,  40,   0,   0,   0,  44,   0,  45,   0,   0 },   /* bar 54  197.4 s G */
+  {  40,   0,  40,   0,  39,   0,   0,  44,   0,   0,   0,  49,   0,  50,   0,   0 },   /* bar 55  199.9 s G */
+  {  28,   0,  46,   0,  59,   0,   0,  87,   0,   0,   0, 123,   0, 122,   0,   0 },   /* bar 56  202.4 s G */
+  {  45,   0,  26,   0,  25,   0,   0,  85,   0,   0,   0,  29,   0, 119,   0,   0 },   /* bar 57  204.9 s G */
+  {  57,   0,  71,   0,  68,   0,   0,  69,   0,   0,   0,  70,   0,  76,   0,   0 },   /* bar 58  207.5 s G */
+  {  38,   0,  33,   0,  31,   0,   0,  44,   0,   0,   0,  42,   0,  42,   0,   0 },   /* bar 59  210.0 s G */
+  {  42,   0,  42,   0,  41,   0,   0,  42,   0,   0,   0,  42,   0,  42,   0,   0 },   /* bar 60  212.5 s G */
+  {  42,   0,  52,   0,  51,   0,   0,  53,   0,   0,   0,  56,   0,  42,   0,   0 },   /* bar 61  215.0 s G */
+  {  64,   0,  69,   0,  70,   0,   0,  64,   0,   0,   0,  64,   0,  63,   0,   0 },   /* bar 62  217.5 s G */
+  {  65,   0,  64,   0,  62,   0,   0,  64,   0,   0,   0,  64,   0,  61,   0,   0 },   /* bar 63  220.0 s G */
+  {  49,   0,  33,   0,  30,   0,   0,  19,   0,   0,   0,  20,   0,  21,   0,   0 },   /* bar 64  222.5 s G */
+  {  24,   0,  18,   0,  15,   0,   0,  16,   0,   0,   0,  18,   0,  16,   0,   0 },   /* bar 65  225.0 s G */
+  {  11,   0,  11,   0,  14,   0,   0,  16,   0,   0,   0,  17,   0,  16,   0,   0 },   /* bar 66  227.5 s G */
+  {  12,   0,  13,   0,  13,   0,   0,  15,   0,   0,   0,  18,   0,  18,   0,   0 },   /* bar 67  230.0 s G */
+  {  22,   0,  25,   0,  34,   0,   0,  31,   0,   0,   0,  34,   0,  41,   0,   0 },   /* bar 68  232.5 s G */
+  {  38,   0,  42,   0,  53,   0,   0,  43,   0,   0,   0,  61,   0,  69,   0,   0 },   /* bar 69  235.0 s G */
+  {  42,   0,  37,   0,  24,   0,   0,  39,   0,   0,   0,  45,   0,  45,   0,   0 },   /* bar 70  237.5 s G */
+  {  36,   0,  34,   0,  27,   0,   0,  24,   0,   0,   0,  26,   0,  26,   0,   0 },   /* bar 71  240.0 s G */
+  {  19,   0,  17,   0,  15,   0,   0,  24,   0,   0,   0,  33,   0,  32,   0,   0 },   /* bar 72  242.5 s G */
+  {  41,   0,  47,   0,  55,   0,   0,  55,   0,   0,   0, 123,   0, 108,   0,   0 },   /* bar 73  245.0 s G */
+};
+/* MF-DATA END */
+
+/* the drums of one bar into steps o .. o + 15: tracks 2 KICK, 3 SNARE, 4 HAT, 5 OPEN HAT, 6 CYMBAL */
+static void mf_drums(rp_pattern *p, int o, int sec)
+{
+  static const uint8_t KICK5[5] = { 0, 4, 8, 11, 12 };
+  if (sec == MD_NONE) return;
+  if (sec == MD_ENTRY) {
+    trig(&p->seq[1], o + 8, 30, 127, 4, 0, RP_C_NONE, 0); trig(&p->seq[1], o + 11, 30, 127, 4, 0, RP_C_NONE, 0);
+    trig(&p->seq[1], o + 12, 30, 127, 4, 0, RP_C_NONE, 0);
+    trig(&p->seq[3], o + 10, 66, 127, 2, 0, RP_C_NONE, 0); trig(&p->seq[3], o + 14, 66, 127, 2, 0, RP_C_NONE, 0);
+    return;
+  }
+  if (sec == MD_K4 || sec == MD_END) {
+    for (int i = 0; i < (sec == MD_END ? 2 : 4); i++) trig(&p->seq[1], o + 4 * i, 30, 127, 4, 0, RP_C_NONE, 0);
+    return;
+  }
+  for (int i = 0; i < 5; i++) trig(&p->seq[1], o + KICK5[i], 30, 127, 4, 0, RP_C_NONE, 0);
+  for (int s = 2; s < 16; s += 4) trig(&p->seq[3], o + s, 66, 127, 2, 0, RP_C_NONE, 0);
+  if (sec == MD_E1S) trig(&p->seq[2], o + 12, 55, 127, 4, 0, RP_C_NONE, 0);
+  if (sec >= MD_SN) { trig(&p->seq[2], o + 4, 55, 127, 4, 0, RP_C_NONE, 0); trig(&p->seq[2], o + 12, 55, 127, 4, 0, RP_C_NONE, 0); }
+  if (sec == MD_SNO) { trig(&p->seq[4], o + 13, 66, 100, 4, 0, RP_C_NONE, 0); trig(&p->seq[4], o + 15, 66, 100, 4, 0, RP_C_NONE, 0); }
+  if (sec == MD_CY) {
+    static const uint8_t OH[4] = { 1, 7, 9, 15 }, CY[4] = { 3, 5, 11, 13 }, CV[4] = { 127, 90, 127, 90 };
+    for (int i = 0; i < 4; i++) trig(&p->seq[4], o + OH[i], 66, 100, 4, 0, RP_C_NONE, 0);
+    for (int i = 0; i < 4; i++) trig(&p->seq[5], o + CY[i], 54, CV[i], 8, 0, RP_C_NONE, 0);
+  }
+}
+
+/* pattern `sec` of the chain (bars 4 sec .. 4 sec + 3) */
+static void motm_full(rp_pattern *p, int sec)
+{
+  static const int8_t GATE16[16] = { 1, 0, 1, 0, 2, -1, 0, 3, -1, -1, 0, 1, 0, 2, -1, 0 };
+  static const uint8_t PITCH8[8] = { 30, 48, 30, 42, 36, 42, 42, 27 };     /* F#1 C3 F#1 F#2 C2 F#2 F#2 D#1 */
+  int b0 = 4 * sec, nb = MF_BARS - b0 < 4 ? MF_BARS - b0 : 4, len = 16 * nb;
+  rp_track_seq *s;
+  p->used = 1; p->length = (uint8_t)len; p->swing = 50; p->scale = 4; p->per_track = 0; p->bpm = 95.9f;
+  p->name[0] = 'M'; p->name[1] = 'F'; p->name[2] = ' ';
+  p->name[3] = (char)('0' + (sec + 1) / 10); p->name[4] = (char)('0' + (sec + 1) % 10); p->name[5] = 0;
+  tracks_clear(p, len);
+  rp_factory_sound(SND_MOTM, &p->sound[0]);
+  p->sound[0].p[RP_LPG_VEL] = 1.0f;                                       /* the sweep rides on the velocity */
+  p->sound[0].mtx_amt[RP_SRC_ENV][RP_DST_LPG] = MF_AMT;
+  p->sound[0].p[RP_LEVEL] = MF_BASS_LV;                                   /* the drums' balance: the bass 4 dB down */
+  for (int k = 0; k < 5; k++) rp_factory_sound(SND_606 + k, &p->sound[1 + k]);
+  p->sound[4].p[RP_LEVEL] = 0.5f; p->sound[5].p[RP_LEVEL] = 0.6f;         /* the open hat's tick and the cymbal under the hats */
+  for (int t = 6; t < RP_TRACKS; t++) p->sound[t].p[RP_LEVEL] = 0.0f;
+  s = &p->seq[0];
+  for (int i = 0; i < nb; i++) {
+    int b = b0 + i, o = 16 * i, base = PITCH8[0];
+    for (int st = 0; st < 16; st++) {
+      int pitch = PITCH8[st & 7], v = MF_VEL[b][st];
+      if (MF_MODE[b] == MB_GATE) {
+        if (GATE16[st] > 0 && v) { trig(s, o + st, pitch, v, GATE16[st] * 4, 0, RP_C_NONE, 0); base = pitch; }
+        else s->step[o + st].flags = RP_ST_LOCK;
+        lock(s, 0, RP_TUNE, o + st, 0.5f + (float)(pitch - base) / 48.0f);
+      } else if (v) {
+        trig(s, o + st, pitch, v, MF_MODE[b] == MB_PING ? MF_PING : 4, 0, RP_C_NONE, 0);
+        lock(s, 0, RP_TUNE, o + st, 0.5f);
+      }
+    }
+    mf_drums(p, o, MF_DRUM[b]);
+  }
+}
+
 /* The factory song (RP.song_mode stays OFF: PLAY loops A01; SEQ > SONG > F1 SONG, then PLAY, runs it):
  * "LANTERN", seven rows B01 .. B07, one pass each, END on the last – EMBER (the opening), KINDLE, GLOW (the build),
  * BLAZE, BLAZE II (the peak), SMOULDER (the dissolve), ASH (the last A fades and rings out, then the song stops). 3 min 49 s. */
@@ -745,7 +953,10 @@ static void song(void)
   for (int i = 0; i < RP_SONG_ROWS; i++) RP.song[i].repeats = 1;
   for (int i = 0; i < LAN_N; i++) { RP.song[i].pattern = (uint8_t)(LAN_PAT + i); RP.song[i].repeats = 1; }
   RP.song[LAN_N - 1].flags = 1;
-  RP.song_len = LAN_N;
+  /* MOTM FULL after LANTERN's END: rows 8 .. 26 = C01 .. D03, END on the last (select row 8 while stopped, then PLAY) */
+  for (int i = 0; i < MF_NPAT; i++) { RP.song[LAN_N + i].pattern = (uint8_t)(MF_PAT + i); RP.song[LAN_N + i].repeats = 1; }
+  RP.song[LAN_N + MF_NPAT - 1].flags = 1;
+  RP.song_len = LAN_N + MF_NPAT;
   RP.song_loop = 0; RP.song_mode = 0;
 }
 
@@ -770,6 +981,7 @@ void rp_factory_load(void)
   memcpy(RP.pat[MOTM_PAT].sound, kit, sizeof kit);
   motm(&RP.pat[MOTM_PAT]);
   for (int i = 0; i < LAN_N; i++) lantern(&RP.pat[LAN_PAT + i], i);
+  for (int i = 0; i < MF_NPAT; i++) motm_full(&RP.pat[MF_PAT + i], i);
 
   RP.bpm = 108.0f;
   song();

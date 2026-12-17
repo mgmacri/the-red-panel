@@ -1,0 +1,446 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# THE RED PANEL – tools/render/m606.py: MOTM FULL (the reference's whole synth segment) and the additive 606 kit
+# (notes/motm-full.md). numpy (+ scipy for a few filters) + the reference scorer score.py (outside the tree, $MOTM_REF).
+#
+#   python3 tools/render/m606.py reftab                 the reference's per-step cutoff (90th pct of the 2-pole fits) ->
+#                                                       build/render/out/m606_ref_steps.npy + the per-bar table
+#   python3 tools/render/m606.py gen [iter]             rewrite rp_factory.c's MF-DATA block from the targets, the calibration
+#                                                       and (iter) the last measured per-step error (closed loop)
+#   python3 tools/render/m606.py chain [secs]           render the chain (bass solo + full mix) and measure the per-bar
+#                                                       sweep against the reference -> table + rms error in octaves
+#   python3 tools/render/m606.py kit [voice …]          render each 606 voice alone and print its measurements next to
+#                                                       the reference's (notes/motm-full.md, kit scores)
+#   python3 tools/render/m606.py drums                  the drum transcription of the reference and of our chain
+#   python3 tools/render/m606.py level                  levels: sections RMS / true peak, drum / bass balance
+#   python3 tools/render/m606.py listen                 build/listen/motm-full*.wav, motm-ab-drums.wav, 606-kit.wav
+# Build first: sh tools/render/m606_build.sh  (-> build/render/m606)
+import os, subprocess, sys, json
+import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from analyse import ROOT, OUT, SR, db, load, write_wav
+
+REFDIR = os.environ.get("MOTM_REF", "/tmp/claude-0/s/837901047886/scratchpad/ref")
+M606 = os.environ.get("M606_BIN", os.path.join(ROOT, "build/render/m606"))
+HERE = os.path.dirname(os.path.abspath(__file__))
+STEP = 0.15645                      # s per 16th in the reference (95.88 bpm)
+OSTEP = 15.0 / 95.9                 # s per 16th in our chain (the patterns store 95.9 bpm: 44 ms shorter over 185 s)
+K0 = 398                            # the reference step index of bar 0 (t = K0 * STEP = 62.27 s); 16-step position 0
+NB = 74                             # bars 0 .. 73 = 62.27 .. 247.5 s
+GATE = "O.O.OH.OHH.O.OH."
+ONS = [0, 2, 4, 7, 11, 13]
+PITCH_HZ = [45.43, 129.35, 45.43, 91.06, 64.40, 91.06, 91.06, 38.40]
+MF_AMT = 72
+LISTEN = os.path.join(ROOT, "build", "listen")
+
+# ---- the arc: the bass's regime per bar (notes/reference-analysis.md s. 1, checked bar by bar here) ---------------
+# H = legato (static, every step a full-length trig), P = a ping on every step, G = the 16-step gate pattern
+REGIME = "HHHHHGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG"
+assert len(REGIME) == NB
+# the drums per bar (MD_* in rp_factory.c): 0 none 1 entry 2 kick+hat 3 +snare on 12 4 +snare 4/12 5 +open-hat pickup
+# 6 cymbal section 7 four on the floor 8 the last two kicks
+DRUM = [0] * 24 + [1] + [2] * 14 + [3] + [4] * 5 + [5] + [6] * 12 + [7] * 5 + [8] + [0] * 10
+assert len(DRUM) == NB
+
+def bar_t(b, p=0): return (K0 + 16 * b + p) * STEP
+
+def score_mod():
+    sys.path.insert(0, REFDIR)
+    import score
+    return score
+
+def ref_mono():
+    sc = score_mod()
+    return sc.load(os.path.join(REFDIR, "ref.wav")).mean(axis=1)
+
+# ---- per-step cutoff, the reference's method (score.py frame fits on the known pitch loop) ------------------------
+def step_fc(m, t0_bar0, nbars, cache=None, step=STEP):
+    """m mono 48 k; bar 0 starts at t0_bar0 in m. Returns P90[nbars,16] (90th pct of the frame cutoffs in the step)."""
+    if cache and os.path.exists(cache): return np.load(cache)
+    sc = score_mod()
+    f0map = {}
+    for b in range(-1, nbars + 1):
+        for p in range(16): f0map[16 * b + p] = PITCH_HZ[p % 8]
+    FR = sc.frame_features(m, step, t0_bar0, f0map, hop=0.005, t0=max(0.0, t0_bar0 - 0.1), t1=t0_bar0 + nbars * 16 * step + 0.1)
+    P = np.full((nbars, 16), np.nan)
+    if len(FR):
+        t, k, f0, H1, lv, fc, Q, G, e, sl = FR.T
+        for b in range(nbars):
+            for p in range(16):
+                s = (k == 16 * b + p) & (e < 3.5)
+                if s.sum() >= 3: P[b, p] = np.percentile(fc[s], 90)
+    if cache: np.save(cache, P)
+    return P
+
+def ref_steps():
+    c = os.path.join(OUT, "m606_ref_steps.npy")
+    if os.path.exists(c): return np.load(c)
+    # the cached 2-pole fits of the reference (scratchpad ref/fit_clean.npy + fit_drum.npy: the drum section fitted above
+    # 250 Hz only, the kick's band), 90th percentile per step
+    R = np.vstack([np.load(os.path.join(REFDIR, "fit_clean.npy")), np.load(os.path.join(REFDIR, "fit_drum.npy"))])
+    t, k, j, f0, H1, lv, fc, Q, G, e = R.T
+    P = np.full((NB, 16), np.nan)
+    for b in range(NB):
+        for p in range(16):
+            s = (k == K0 + 16 * b + p) & (e < 3.5)
+            if s.sum() >= 3: P[b, p] = np.percentile(fc[s], 90)
+    np.save(c, P)
+    return P
+
+def bar_value(P, b, regime=None):
+    """the per-bar sweep figure: gated bars -> median of the ON-step peaks; others -> median of every step"""
+    regime = regime or REGIME[b]
+    v = P[b, ONS] if regime == "G" else P[b]
+    v = v[np.isfinite(v)]
+    return float(np.median(v)) if len(v) else np.nan
+
+# ---- targets: what each step should reach ------------------------------------------------------------------------
+# Steps whose reference value is lost (voice-overs 74.5-79 s and 100-103.7 s, the edit at 62.3-63.4 s) or obviously a
+# drum hit (> 2 oct above both neighbours of the same kind) are interpolated in log-f from their neighbours.
+VOICE = [(74.3, 79.0), (99.9, 104.0)]
+def targets():
+    P = ref_steps().copy()
+    L = np.log2(np.maximum(P, 20.0))
+    flat = L.reshape(-1).copy()
+    bad = ~np.isfinite(P.reshape(-1))
+    for i in range(len(flat)):
+        b, p = divmod(i, 16); tt = bar_t(b, p)
+        if any(a <= tt < c for a, c in VOICE): bad[i] = True
+        if b == 0 and p < 7: bad[i] = True
+    # drum-hit outliers: in the drum bars, a step more than 1.5 oct above the median of its 5 neighbours
+    for i in range(len(flat)):
+        b = i // 16
+        if DRUM[b] and np.isfinite(flat[i]):
+            nb = flat[max(0, i - 3): i + 4]; nb = nb[np.isfinite(nb)]
+            if len(nb) >= 3 and flat[i] - np.median(nb) > 1.5: bad[i] = True
+    x = np.arange(len(flat))
+    flat[bad] = np.interp(x[bad], x[~bad], flat[~bad])
+    T = 2 ** flat.reshape(NB, 16)
+    T[0, :7] = np.nan                              # silence before the synth enters
+    return T, bad.reshape(NB, 16)
+
+# ---- calibration: sweep amount -> per-step peak cutoff, per regime (measured on our chain sound) ------------------
+CAL = os.path.join(OUT, "m606_cal.json")
+def calib():
+    if os.path.exists(CAL): return json.load(open(CAL))
+    # first guess (notes/acid-tuning.md s. 4, ON-step peaks in the gated loop)
+    a = [6, 8, 12, 16, 20, 25, 30, 36, 42, 48, 55, 70]
+    f = [80, 120, 214, 381, 641, 1078, 1711, 2715, 4068, 5431, 6842, 15360]
+    return {r: [a, f] for r in "GHP"}
+
+def amount_for(fc, regime):
+    a, f = calib()[regime]
+    return float(np.interp(np.log2(max(fc, 1.0)), np.log2(f), a))
+
+def gen(corr=None, ping=3):
+    T, bad = targets()
+    vel = np.zeros((NB, 16), int)
+    for b in range(NB):
+        r = REGIME[b]
+        for p in range(16):
+            if not np.isfinite(T[b, p]): continue
+            if r == "G" and p not in ONS: continue
+            fc = T[b, p] * (2 ** corr[b, p] if corr is not None and np.isfinite(corr[b, p]) else 1.0)
+            a = amount_for(fc, r)
+            vel[b, p] = int(np.clip(round(a * 127 / MF_AMT), 1, 127))
+    MODE = {"G": "MB_GATE", "P": "MB_PING", "H": "MB_HOLD"}
+    out = [f"#define MF_PING {ping}            /* a ping's length in 1/4 steps */",
+           "static const uint8_t MF_MODE[MF_BARS] = {"]
+    for i in range(0, NB, 8): out.append("  " + ", ".join(MODE[REGIME[b]] for b in range(i, min(NB, i + 8))) + ",")
+    out.append("};")
+    out.append("static const uint8_t MF_DRUM[MF_BARS] = { " + ", ".join(str(d) for d in DRUM) + " };")
+    out.append("/* MF_VEL: the bass's velocity per step = the hand on the sweep knob (ENV -> LPG = v x MF_AMT / 127), 0 = no note */")
+    out.append("static const uint8_t MF_VEL[MF_BARS][16] = {")
+    for b in range(NB):
+        out.append("  { " + ", ".join(f"{v:3d}" for v in vel[b]) + " },   " + f"/* bar {b:2d} {bar_t(b):6.1f} s {REGIME[b]} */")
+    out.append("};")
+    F = os.path.join(ROOT, "firmware/red-panel/rp_factory.c"); src = open(F).read()
+    a = src.index("\n", src.index("/* MF-DATA BEGIN")) + 1; b = src.index("/* MF-DATA END */")
+    open(F, "w").write(src[:a] + "\n".join(out) + "\n" + src[b:])
+    np.save(os.path.join(OUT, "m606_vel.npy"), vel)
+    return vel
+
+
+# ---- the 606 voices: measurements (the same functions on the reference's averaged hits and on our renders) ---------
+TOB = 100 * 2 ** (np.arange(0, 21) / 3)          # 1/3-octave centres 100 Hz .. 10.2 kHz, then 12.9 / 16 k
+TOB = np.r_[TOB, 12900.0]
+def third_oct(S, f):
+    e = []
+    for c in TOB:
+        lo, hi = c / 2 ** (1 / 6), c * 2 ** (1 / 6); s = (f >= lo) & (f < hi)
+        e.append(10 * np.log10(S[s].sum() + 1e-15))
+    e = np.array(e); return e - e.max()
+
+def env_band(x, lo, hi, hop=0.002, win=0.005):
+    n = int(win * SR); w = np.hanning(n); f = np.fft.rfftfreq(n, 1 / SR); s = (f >= lo) & (f < hi)
+    h = int(hop * SR)
+    return np.array([10 * np.log10((np.abs(np.fft.rfft(x[i:i + n] * w)) ** 2)[s].sum() + 1e-20) for i in range(0, len(x) - n, h)])
+
+def decay_times(e, hop=0.002, ths=(-6, -10, -20, -30)):
+    ip = int(np.argmax(e)); out = {}
+    for th in ths:
+        j = np.where(e[ip:] < e[ip] + th)[0]
+        out[th] = round((ip + j[0]) * hop * 1000, 1) if len(j) else None
+    return out
+
+def pitch_track(x, ms_list=(1, 5, 10, 15, 20, 30, 40, 60, 80, 100, 130, 160, 200)):
+    """our renders are clean: the period between upward zero crossings of the low band (< 700 Hz)"""
+    from scipy.signal import butter, sosfiltfilt
+    y = sosfiltfilt(butter(4, 700, "lp", fs=SR, output="sos"), x)
+    z = np.where((y[:-1] <= 0) & (y[1:] > 0))[0].astype(float)
+    z += -y[z.astype(int)] / (y[z.astype(int) + 1] - y[z.astype(int)])
+    if len(z) < 3: return [0.0] * len(ms_list)
+    tm = 0.5 * (z[1:] + z[:-1]) / SR * 1000; fr = SR / np.diff(z)
+    return [float(np.interp(ms, tm, fr)) for ms in ms_list]
+
+def pitch_track_fft(x, ms_list=(1, 5, 10, 15, 20, 30, 40, 60, 80, 100, 130, 160, 200)):
+    N = int(0.016 * SR); w = np.hanning(N); f = np.fft.rfftfreq(1 << 15, 1 / SR); s = (f > 30) & (f < 600)
+    out = []
+    for ms in ms_list:
+        i = max(0, int(ms * SR / 1000) - N // 2)
+        S = np.abs(np.fft.rfft(x[i:i + N] * w, 1 << 15)) ** 2
+        out.append(float(f[s][np.argmax(S[s])]))
+    return out
+
+def voice_metrics(x, lo=150, hi=16000):
+    """x: mono, the hit at t = 0 (onset at the first sample above -40 dB of the peak)"""
+    i0 = int(np.argmax(np.abs(x) > np.abs(x).max() * 0.01)); x = x[max(0, i0 - 24):]
+    seg = x[:int(0.05 * SR)]; w = np.hanning(len(seg)); S = np.abs(np.fft.rfft(seg * w)) ** 2; f = np.fft.rfftfreq(len(seg), 1 / SR)
+    sel = (f >= lo) & (f < hi)
+    cen = float((f[sel] * S[sel]).sum() / max(S[sel].sum(), 1e-30))
+    return dict(peak=db(np.abs(x).max()), centroid=cen, toct=third_oct(S, f), x=x)
+
+# the reference, measured on its own averaged hits (scratchpad m6/ scripts, notes/motm-full.md s. A2)
+REF_VOICE = {
+    "kick": dict(pitch={1: 226, 5: 217, 10: 202, 15: 150, 30: 100, 60: 85, 100: 56, 160: 47},
+                 decay={-6: 17, -10: 20, -20: 84}, click_db=-12),
+    "snare": dict(centroid=3782, decay={-6: 24, -10: 66, -20: 126}, band=(1000, 16000),
+                  toct={897: 0.0, 1131: -8.5, 1425: -9.5, 1795: -8.3, 2262: -7.7, 2850: -6.5, 3591: -5.7, 4525: -4.6,
+                        5701: -3.8, 7183: -4.1, 9050: -3.9, 11403: -6.2}),
+    "hat": dict(centroid=5832, decay={-6: 12, -10: 18, -20: 42, -30: 54}, band=(4000, 16000),
+                toct={2850: -19.0, 3591: -11.2, 4525: -8.1, 5701: -4.4, 7183: -2.8, 9050: -0.2, 11403: -3.5}),
+    "ohat": dict(centroid=5800, decay={-6: 36, -10: 60, -20: 132}, band=(5000, 6500),
+                 toct={2262: -8.9, 2850: -11.5, 3591: -10.1, 4525: -8.5, 5701: 0.0, 7183: -8.6, 9050: -12.4, 11403: -15.0}),
+    "cym": dict(centroid=5767, decay={-20: 90}, band=(8500, 9000), linec=14.0,
+                toct={2262: -9.2, 2850: -13.3, 3591: -12.5, 4525: -6.2, 5701: -2.9, 7183: -6.7, 9050: 0.0, 11403: -1.3},
+                lines=[2666, 2848, 3032, 3410, 4099, 4374, 5080, 5540, 8748, 9920, 10233, 11520, 12296, 13122]),
+}
+VOICES = {"kick": (0, 30), "snare": (1, 55), "hat": (2, 66), "ohat": (3, 66), "cym": (4, 54), "tom": (5, 42)}
+
+def render_voice(name, vel=1.0, total=0.6, extra=None):
+    ids = [l.split("\t") for l in subprocess.run([M606, "list"], capture_output=True, text=True).stdout.strip().split("\n")]
+    idx = [int(l[0]) for l in ids if len(l) > 1 and l[1] == "606 KICK"][0] + VOICES[name][0]
+    p = os.path.join(OUT, f"v606_{name}.f32")
+    env = dict(os.environ); env.update(extra or {})
+    subprocess.run([M606, "sound", str(idx), str(VOICES[name][1]), str(vel), "0.05", str(total), p], check=True, env=env)
+    return load(p).mean(axis=1)
+
+def kit_report(names=None, extra=None):
+    for nm in names or ["kick", "snare", "hat", "ohat", "cym", "tom"]:
+        x = render_voice(nm, extra=extra); m = voice_metrics(x); r = REF_VOICE.get(nm, {})
+        print(f"== {nm}: peak {m['peak']:.1f} dBFS, centroid {m['centroid']:.0f} Hz" + (f" (ref {r['centroid']})" if 'centroid' in r else ""))
+        band = r.get("band", (20, 20000))
+        print("   decay", decay_times(env_band(m['x'], *band)), " ref", r.get("decay"))
+        if nm in ("kick", "tom"):
+            ms = (1, 5, 10, 15, 30, 60, 100, 160)
+            print("   pitch", [round(v) for v in pitch_track(m['x'], ms)], " ref", list(r.get("pitch", {}).values()) if r else "")
+            e_all = env_band(m['x'], 30, 16000); e_hf = env_band(m['x'], 2000, 8000)
+            print(f"   click (2-8 kHz re all, first 5 ms) {np.max(e_hf[:3]) - np.max(e_all[:3]):.1f} dB  ref {r.get('click_db')}")
+            print("   decay all-band", decay_times(env_band(m['x'], 30, 16000)), " HF 2-8k", decay_times(env_band(m['x'], 2000, 8000)), " ref HF {-6: 5, -10: 6.5, -20: 10}")
+        if "toct" in r:
+            ours = dict(zip(TOB.round(), m['toct']))
+            print("   1/3 oct  " + " ".join(f"{int(c):>6d}" for c in r['toct']))
+            print("     ref    " + " ".join(f"{v:6.1f}" for v in r['toct'].values()))
+            print("     ours   " + " ".join(f"{np.interp(np.log2(c), np.log2(TOB), m['toct']):6.1f}" for c in r['toct']))
+        else:
+            print("   1/3 oct " + " ".join(f"{int(c)}:{v:.0f}" for c, v in zip(TOB, m['toct']) if c >= 1000))
+
+# ---- a small random search for a voice's recipe (the kit was found this way, then rounded by hand) -----------------
+def line_contrast(x, a=0.01, b=0.11):
+    """metal: the mean height (dB) of the 15 strongest spectral lines over their local median, 2.5 - 15.5 kHz"""
+    from scipy.signal import find_peaks
+    seg = x[int(a * SR):int(b * SR)]; w = np.hanning(len(seg)); NF = 1 << 14
+    D = 10 * np.log10(np.abs(np.fft.rfft(seg * w, NF)) ** 2 + 1e-15); f = np.fft.rfftfreq(NF, 1 / SR)
+    med = np.convolve(D, np.ones(81) / 81, "same")
+    pk, _ = find_peaks(D - med, distance=40); pk = [p for p in pk if 2500 < f[p] < 15500]
+    h = np.sort((D - med)[pk])[::-1][:15]
+    return float(h.mean()) if len(h) else 0.0
+
+def voice_cost(nm, x):
+    m = voice_metrics(x); r = REF_VOICE[nm]; c = 0.0; parts = {}
+    if "toct" in r:
+        ours = np.array([np.interp(np.log2(k), np.log2(TOB), m['toct']) for k in r['toct']]); ref = np.array(list(r['toct'].values()))
+        d = (ours - ours.max()) - (ref - ref.max()); parts['spec'] = float(np.sqrt(np.mean((d - d.mean()) ** 2))); c += parts['spec'] / 3
+    if "centroid" in r: parts['cen'] = float(abs(np.log2(m['centroid'] / r['centroid']))); c += 2 * parts['cen']
+    if "linec" in r: parts['lines'] = line_contrast(m['x']); c += abs(parts['lines'] - r['linec']) / 4
+    dt = decay_times(env_band(m['x'], *r['band']), ths=tuple(r['decay']))
+    parts['dec'] = float(sum(abs(np.log2((dt[k] or 400) / v)) for k, v in r['decay'].items()) / len(r['decay'])); c += 2 * parts['dec']
+    if nm in PEAK_MIN: parts['peak'] = m['peak']; c += max(0.0, PEAK_MIN[nm] - m['peak']) / 3   # loud enough at LEVEL 1
+    return c, parts, m, dt
+
+PEAK_MIN = {"snare": -12.0, "hat": -20.0, "ohat": -22.0, "cym": -20.0}
+
+SPACE = {   # param: (lo, hi)
+    "h1": (0, 1), "h2": (0, 1), "h3": (0, 1), "h4": (0, 1), "h5": (0, 1), "h6": (0, 1), "h7": (0, 1), "h8": (0, 1),
+    "series": (0, 1), "scan_tilt": (0.3, 1), "fold": (0, 0.8), "sym": (0.3, 0.7), "mod_rate": (0.35, 1.0),
+    "mod_shape": (0, 1), "fm": (0, 1), "am": (0, 0.6), "lpg_decay": (0.1, 0.85), "env_dec": (0.05, 0.6), "tune": (0.25, 0.75), "wood": (0, 0.6), "wood_tone": (0, 1),
+}
+def search(nm, n=200, seed=1, fixed=None, routes=None, space=None):
+    rng = np.random.default_rng(seed); best = (1e9, None)
+    space = dict(space or SPACE)
+    if os.environ.get("START"):    # START="h1=..,..": begin the local search from this recipe
+        v0 = {k: float(x) for k, x in (kv.split("=") for kv in os.environ["START"].split(","))}
+        best = (1e9, {k: v0.get(k, (b[0] + b[1]) / 2) for k, b in space.items()})
+    for i in range(n):
+        if best[1] is None or rng.random() < 0.4:
+            v = {k: float(rng.uniform(*b)) for k, b in space.items()}
+        else:
+            v = {k: float(np.clip(best[1][k] + rng.normal(0, 0.08 * (b[1] - b[0])), *b)) for k, b in space.items()}
+        if "tune" in v: v["tune"] = round(v["tune"] * 48) / 48
+        if "series" in v: v["series"] = float(v["series"] > 0.5)
+        v2 = dict(v); v2.update(fixed or {})
+        e = {"OVR": ",".join(f"{k}={x:.4f}" for k, x in v2.items())}
+        if routes: e["ROUTES"] = routes
+        try: x = render_voice(nm, extra=e)
+        except subprocess.CalledProcessError: continue
+        if np.abs(x).max() < 1e-4: continue
+        c, parts, m, dt = voice_cost(nm, x)
+        if c < best[0]:
+            best = (c, v); print(f"{i:4d} cost {c:.3f} {parts} decay {dt} cen {m['centroid']:.0f}\n      OVR={e['OVR']}", flush=True)
+    return best
+
+# ---- the chain: render it and measure the per-bar sweep against the reference ------------------------------------
+SECS = NB * 16 * STEP + 1.5
+def render_chain(px="mf", solos="1", extra=None):
+    env = dict(os.environ); env.update(extra or {})
+    if solos: env["SOLOS"] = solos
+    subprocess.run([M606, "chain", f"{SECS:.2f}", os.path.join(OUT, px)], check=True, env=env)
+    return os.path.join(OUT, px)
+
+def chain_measure(px="mf", rerender=True, save_corr=False):
+    base = render_chain(px) if rerender else os.path.join(OUT, px)
+    x = load(base + ".solo1.f32").mean(axis=1)
+    cache = base + ".steps.npy"
+    if os.path.exists(cache): os.remove(cache)
+    P = step_fc(x, 0.0, NB, cache, step=OSTEP)
+    T, bad = targets()
+    err_bar = np.full(NB, np.nan); rows = []
+    for b in range(NB):
+        sel = ONS if REGIME[b] == "G" else list(range(16))
+        t = np.array([T[b, k] for k in sel]); o = np.array([P[b, k] for k in sel])
+        ok = np.isfinite(t) & np.isfinite(o)
+        if ok.sum():
+            err_bar[b] = float(np.log2(np.median(o[ok]) / np.median(t[ok])))
+        rows.append((b, REGIME[b], np.median(t[ok]) if ok.sum() else np.nan, np.median(o[ok]) if ok.sum() else np.nan, err_bar[b]))
+    for b, r, t, o, e in rows:
+        print(f"bar {b:2d} {bar_t(b):6.1f}s {r}  ref {t:7.0f} Hz  ours {o:7.0f} Hz  err {e:+.2f} oct")
+    e = err_bar[np.isfinite(err_bar)]
+    print(f"per-bar error: rms {np.sqrt(np.mean(e ** 2)):.3f} oct, max |e| {np.abs(e).max():.2f} oct, bars > 0.3 oct: {int((np.abs(e) > 0.3).sum())} / {len(e)}")
+    # per-step error for the closed loop
+    D = np.log2(np.where(np.isfinite(T) & np.isfinite(P), T / np.maximum(P, 1.0), 1.0))
+    if save_corr:
+        cp = os.path.join(OUT, "m606_corr.npy")
+        C = np.load(cp) if os.path.exists(cp) else np.zeros((NB, 16))
+        C = C + 0.8 * np.clip(D, -1.5, 1.5)
+        np.save(cp, C)
+    return err_bar, P
+
+# ---- levels: the chain through spring, leveller, master and soft clip (the default effects) ----------------------
+SECTIONS = [("bass alone, legato", 0, 5), ("bass alone, gated", 5, 17), ("pings", 17, 24), ("drums: kick + hat", 25, 39),
+            ("+ snare", 39, 46), ("+ cymbal (peak)", 46, 58), ("four on the floor", 58, 64), ("after the drums", 64, 74)]
+def level(px="mfl", rerender=True):
+    from scipy.signal import resample_poly
+    base = render_chain(px, solos="1,62") if rerender else os.path.join(OUT, px)
+    mix = load(base + ".mix.f32"); pre = load(base + ".pre.f32"); gr = np.fromfile(base + ".gr.f32", dtype=np.float32)
+    b1, d = load(base + ".solo1.f32").mean(axis=1), load(base + ".solo62.f32").mean(axis=1)
+    e = lambda x: 10 * np.log10(np.mean(x ** 2) + 1e-20)
+    sl = lambda x, a, b: x[int(16 * a * OSTEP * SR):int(16 * b * OSTEP * SR)]
+    end = int(NB * 16 * OSTEP * SR)
+    res = {}
+    for nm, a, b in SECTIONS:
+        r = e(sl(mix, a, b)); res[nm] = r
+        extra = f", drums {e(sl(d, a, b)) - e(sl(b1, a, b)):+.1f} dB re the bass (dry)" if a >= 25 and b <= 64 else ""
+        print(f"{nm:22s} bars {a:2d}-{b - 1:2d}: RMS {r:6.1f} dBFS{extra}")
+    tp = 20 * np.log10(np.abs(resample_poly(pre[:end], 4, 1, axis=0)).max())
+    print(f"whole: RMS {e(mix[:end]):.1f} dBFS; pre-clip sample peak {20 * np.log10(np.abs(pre[:end]).max()):.2f} dBFS, true peak (4x) {tp:.2f} dBFS;"
+          f" out peak {20 * np.log10(np.abs(mix).max()):.2f}; NaN {int((~np.isfinite(mix)).sum())}; mean GR {gr.mean():.1f} dB;"
+          f" after the END {e(mix[end + int(0.5 * SR):]) if len(mix) > end + SR else float('nan'):.1f} dBFS")
+    return res
+
+# ---- the drums of our render, transcribed per track (each track solo) against the reference's transcription ------
+def expect_mask(t, b):
+    """the reference's drum machine in bar b (notes/motm-full.md s. 2), t = 1 kick 2 snare 3 hat 4 open hat 5 cymbal"""
+    M = lambda *st: sum(1 << x for x in st)
+    if t == 1:
+        return M(8, 11, 12) if b == 24 else M(0, 4, 8, 11, 12) if 25 <= b <= 57 else M(0, 4, 8, 12) if 58 <= b <= 62 else M(0, 4) if b == 63 else 0
+    if t == 2: return M(12) if b == 39 else M(4, 12) if 40 <= b <= 57 else 0
+    if t == 3: return M(10, 14) if b == 24 else M(2, 6, 10, 14) if 25 <= b <= 57 else 0
+    if t == 4: return M(13, 15) if b == 45 else M(1, 7, 9, 15) if 46 <= b <= 57 else 0
+    if t == 5: return M(3, 5, 11, 13) if 46 <= b <= 57 else 0
+    return 0
+
+def drums(px="mfd"):
+    base = render_chain(px, solos="2,4,8,16,32")
+    ok = tot = 0; offs = []
+    for t in range(1, 6):
+        x = load(base + f".solo{1 << t}.f32").mean(axis=1); e = x ** 2
+        thr = e.max() * 10 ** (-30 / 10); bad = []
+        for b in range(NB):
+            m = 0
+            for st in range(16):
+                a = int((16 * b + st) * OSTEP * SR)
+                pre = e[max(0, a - 960):max(1, a - 480)].mean()            # 20 .. 10 ms before the step
+                seg = e[a:a + 720]                                        # the first 15 ms of the step
+                post = np.convolve(seg, np.ones(48) / 48, "same")
+                if seg.max() > thr and post.max() > 10 * pre:            # a new hit: 10 dB over what rang before
+                    m |= 1 << st
+                    env = np.convolve(e[a - 480:a + 720], np.ones(24) / 24, "same")
+                    on = np.argmax(env > 4 * max(pre, 1e-12)) - 480; offs.append(on / SR * 1000)
+            tot += 1; ok += m == expect_mask(t, b)
+            if m != expect_mask(t, b): bad.append(b)
+        print(f"track {t + 1}: {NB - len(bad)} / {NB} bars as the reference" + (f"; differ: {bad}" if bad else ""))
+    print(f"drum bars right: {ok} / {tot}; onsets re the grid: median {np.median(offs):+.1f} ms, max |.| {np.abs(offs).max():.1f} ms")
+
+# ---- the listening files (build/listen/, 48 kHz 16-bit) ------------------------------------------------------------
+def listen():
+    os.makedirs(LISTEN, exist_ok=True)
+    base = render_chain("mfl", solos="1,62")
+    end = int(NB * 16 * OSTEP * SR) + int(1.0 * SR)
+    dry = load(base + ".dry.f32").mean(axis=1)[:end]; mix = load(base + ".mix.f32")[:end]; drm = load(base + ".solo62.f32").mean(axis=1)
+    g = 10 ** (-1 / 20) / np.abs(dry).max()                 # the dry sum peaks over full scale: normalised to -1 dBFS
+    write_wav(os.path.join(LISTEN, "motm-full.wav"), dry * g, ch=1)
+    write_wav(os.path.join(LISTEN, "motm-full-fx.wav"), mix, ch=2)
+    # A/B: bars 46 .. 50 (the fullest kit, 177.4 s in the reference), loudness (RMS) matched
+    ref = ref_mono(); a, b = int(bar_t(46) * SR), int(bar_t(51) * SR)
+    r = ref[a:b]; o = dry[int(16 * 46 * OSTEP * SR):int(16 * 51 * OSTEP * SR)]
+    o = o * np.sqrt(np.mean(r ** 2) / np.mean(o ** 2))
+    pk = max(np.abs(r).max(), np.abs(o).max()); k = min(1.0, 10 ** (-1 / 20) / pk)
+    write_wav(os.path.join(LISTEN, "motm-ab-drums.wav"), np.concatenate([r * k, np.zeros(int(0.5 * SR)), o * k]), ch=1)
+    # the kit: each voice alone, four hits a beat apart, then the kit's pattern alone for four bars (bars 46 .. 49)
+    parts = []
+    for nm in ["kick", "snare", "hat", "ohat", "cym", "tom"]:
+        x = render_voice(nm, total=4 * 4 * OSTEP)
+        hit = x[:int(4 * OSTEP * SR)]
+        parts += [np.tile(hit, 4), np.zeros(int(0.4 * SR))]
+    parts.append(drm[int(16 * 46 * OSTEP * SR):int(16 * 50 * OSTEP * SR)])
+    kit = np.concatenate(parts); kit *= min(1.0, 10 ** (-1 / 20) / np.abs(kit).max())
+    write_wav(os.path.join(LISTEN, "606-kit.wav"), kit, ch=1)
+    for f in ["motm-full.wav", "motm-full-fx.wav", "motm-ab-drums.wav", "606-kit.wav"]:
+        print(os.path.join(LISTEN, f), f"{os.path.getsize(os.path.join(LISTEN, f)) / 1e6:.1f} MB")
+
+def build():
+    subprocess.run(["sh", os.path.join(HERE, "m606_build.sh")], check=True)
+
+if __name__ == "__main__":
+    c = sys.argv[1] if len(sys.argv) > 1 else ""
+    if c == "gen":
+        cp = os.path.join(OUT, "m606_corr.npy")
+        gen(np.load(cp) if len(sys.argv) > 2 and os.path.exists(cp) else None, ping=int(os.environ.get("PING", "3"))); build()
+    elif c == "level": level()
+    elif c == "drums": drums()
+    elif c == "listen": listen()
+    elif c == "chain": chain_measure(save_corr=len(sys.argv) > 2 and sys.argv[2] == "iter")
+    elif c == "kit": kit_report(sys.argv[2:] or None)
+    elif c == "search": search(sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 200, seed=int(os.environ.get("SEED", "1")), routes=os.environ.get("ROUTES"),
+                                     fixed={k: float(x) for k, x in (kv.split("=") for kv in os.environ["FIXED"].split(","))} if os.environ.get("FIXED") else None)
+    else: print(open(__file__).read().split("import os")[0])

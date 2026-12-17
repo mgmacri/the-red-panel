@@ -7,7 +7,10 @@
  * the acid sounds (an additive 1/n saw, accent, slide, the resonant sweep) and pattern A03 "ACID" (notes/acid.md);
  * the factory song "LANTERN" (bank B, notes/demo-song.md): its patterns and sounds valid, its rows ending, its render
  * shaped (quiet opening, louder peak, quiet end), without a gap, a clip or a NaN, silent after its END; and the factory
- * content that came before it (sounds 0-22, patterns A01-A04) bit-identical to what it was.
+ * content that came before it (sounds 0-22, patterns A01-A04) bit-identical to what it was; MOTM FULL (C01 .. D03 after
+ * LANTERN's END, notes/motm-full.md): its additive 606 kit (sounds 30 .. 35: level, decay, centroid, the kick's fall),
+ * its patterns (the reference's drum transcription bar by bar, the sweep in the bass's velocities) and its render from
+ * row 8 (its length, level, no gap, no clip, silent after its END), with sounds 23-29, B01-B07 and rows 1-7 bit-identical.
  *   sh tests/native/run.sh tests/native/test_factory.c firmware/red-panel/rp_factory.c firmware/red-panel/rp_params.c firmware/red-panel/rp_core.c firmware/red-panel/rp_voice.c firmware/red-panel/rp_mod.c firmware/red-panel/rp_keys.c firmware/red-panel/rp_osc.c firmware/red-panel/rp_lpg.c firmware/red-panel/rp_seq.c firmware/red-panel/rp_edit.c firmware/red-panel/rp_spring.c firmware/red-panel/rp_comp.c firmware/red-panel/rp_fx_params.c
  * The measurement tools behind the numbers: tools/render/ (render.c + analyse.py).
  */
@@ -317,6 +320,8 @@ static void test_demo_mix(void)
 /* ---- 5. the factory song "LANTERN" (bank B, notes/demo-song.md) ------------------------------------------------ */
 #define LAN_FIRST 16                                  /* B01 */
 #define LAN_ROWS  7
+#define MF_FIRST  32                                  /* C01: MOTM FULL, song rows 8 .. 26 after LANTERN's END (section 8) */
+#define MF_ROWS   19
 static const char *const LAN_NAMES[LAN_ROWS] = { "EMBER", "KINDLE", "GLOW", "BLAZE", "BLAZE II", "SMOULDER", "ASH" };
 static double speed_of(int scale) { static const double SPEED[7] = { 0.125, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0 }; return SPEED[scale >= 0 && scale < 7 ? scale : 4]; }
 static double pat_secs(const rp_pattern *p)           /* one pass at the project's tempo: master length x master speed */
@@ -339,17 +344,20 @@ static void test_song_data(void)
   static const char *const NEW[7] = { "ROOT", "PEDAL", "BLOOM", "GLASS", "HOLLOW", "AIR", "FULL SAW" };
   CHECK(rp_factory_sound_count() >= 30, "%d factory sounds, want 30", rp_factory_sound_count());
   for (int i = 0; i < 7; i++) CHECK(!strcmp(rp_factory_sound_name(23 + i), NEW[i]), "sound %d is '%s', want '%s'", 23 + i, rp_factory_sound_name(23 + i), NEW[i]);
-  /* the song: B01 .. B07 once each, the END on the last row, no loop, song mode off; bank A plays no part */
+  /* the song: B01 .. B07 once each, the END on row 7, no loop, song mode off; bank A plays no part. After that END the
+     second piece, MOTM FULL (C01 .. D03 once each, its own END on the last row; section 8) */
   CHECK(!RP.song_mode && !RP.song_loop, "song mode and song loop are off by default");
-  CHECK(RP.song_len == LAN_ROWS, "song: %d rows, want %d", RP.song_len, LAN_ROWS);
+  CHECK(RP.song_len == LAN_ROWS + MF_ROWS, "song: %d rows, want %d", RP.song_len, LAN_ROWS + MF_ROWS);
   int ends = 0;
   for (int r = 0; r < RP.song_len && r < RP_SONG_ROWS; r++) {
     const rp_song_row *w = &RP.song[r];
-    CHECK(w->pattern == LAN_FIRST + r && w->repeats == 1 && !w->mutes, "song row %d: pattern %d x%d mutes %02x", r + 1, w->pattern, w->repeats, w->mutes);
+    int want = r < LAN_ROWS ? LAN_FIRST + r : MF_FIRST + r - LAN_ROWS;
+    CHECK(w->pattern == want && w->repeats == 1 && !w->mutes, "song row %d: pattern %d x%d mutes %02x", r + 1, w->pattern, w->repeats, w->mutes);
     ends += w->flags & 1;
-    if (r < RP.song_len - 1) CHECK(!(w->flags & 1), "song row %d ends the song early", r + 1);
+    if (r != LAN_ROWS - 1 && r < RP.song_len - 1) CHECK(!(w->flags & 1), "song row %d ends the song early", r + 1);
   }
-  CHECK(ends == 1 && (RP.song[RP.song_len - 1].flags & 1), "the song has one END, on its last row");
+  CHECK(ends == 2 && (RP.song[LAN_ROWS - 1].flags & 1) && (RP.song[RP.song_len - 1].flags & 1),
+        "the song table has two ENDs: LANTERN's on row %d, MOTM FULL's on its last row", LAN_ROWS);
   for (int r = RP.song_len; r < RP_SONG_ROWS; r++) CHECK(RP.song[r].repeats >= 1 && RP.song[r].pattern < RP_PATTERNS, "unused row %d valid", r + 1);
   double total = 0;
   for (int r = 0; r < LAN_ROWS; r++) total += pat_secs(&RP.pat[LAN_FIRST + r]);
@@ -412,8 +420,8 @@ static void test_song_data(void)
 /* 5b. the song rendered through spring, leveller, master and soft clip, as main.c does it */
 static void test_song_mix(void)
 {
-  float len = 0.0f;
-  for (int r = 0; r < RP.song_len; r++) len += (float)(pat_secs(&RP.pat[RP.song[r].pattern]) * RP.song[r].repeats);
+  float len = 0.0f;                                   /* LANTERN: the rows up to its END (row 7) */
+  for (int r = 0; r < LAN_ROWS; r++) len += (float)(pat_secs(&RP.pat[RP.song[r].pattern]) * RP.song[r].repeats);
   mixres m;
   song_on = 1;
   play(0, -1, len + 4.0f, &m);
@@ -431,7 +439,7 @@ static void test_song_mix(void)
   double tail = -200.0;                                /* 3 .. 4 s after the stop: nothing may still sound */
   for (int i = 0; i < win_n; i++) if (i * 0.25 >= secs + 3.0 && win_db[i] > tail) tail = win_db[i];
   printf("  song: %.1f s (%d rows), RMS %.1f dBFS, peak before the clipper %.1f dBFS, mean gain reduction %.1f dB\n",
-         secs, RP.song_len, rms, pk, m.grn ? m.gr / (double)m.grn : 0.0);
+         secs, LAN_ROWS, rms, pk, m.grn ? m.gr / (double)m.grn : 0.0);
   printf("  song rows RMS:"); for (int r = 0; r < LAN_ROWS; r++) printf(" %s %.1f", LAN_NAMES[r], rr[r]);
   printf("\n  longest stretch under -40 dBFS before the last row %.2f s; after the stop %.1f dBFS\n", gap * 0.25, tail);
   CHECK(!m.bad, "song: %d NaN samples", m.bad);
@@ -782,6 +790,187 @@ static void test_acid_pattern(void)
   tempo_pp = 0;
 }
 
+/* ---- 8. MOTM FULL (C01 .. D03, song rows 8 .. 26) and its additive 606 kit (sounds 30 .. 35; notes/motm-full.md) -- */
+#define K606 30
+static const char *const K606_NAMES[6] = { "606 KICK", "606 SNARE", "606 HAT", "606 OPENHAT", "606 CYMBAL", "606 TOM" };
+
+/* the time (ms) from the peak of the 5 ms RMS envelope of mono[a ..) until it stays below -thr dB of it */
+static double decay_ms(int a, int n, double thr)
+{
+  const int w = 240; double pk = -300; int ip = 0, last = 0;
+  for (int i = a; i + w < a + n; i += w / 2) {
+    double e = 0; for (int j = 0; j < w; j++) e += (double)mono[i + j] * mono[i + j];
+    double l = 10 * log10(e / w + 1e-30);
+    if (l > pk) { pk = l; ip = i; last = i; }
+    if (l > pk - thr) last = i;
+  }
+  return (last - ip) * 1000.0 / SR;
+}
+/* power-weighted centroid of the first 50 ms from a, 150 Hz .. 16 kHz (Hann; as tools/render/m606.py voice_metrics) */
+static double centroid16(int a)
+{
+  const int n = 2400; double num = 0, den = 0;
+  for (int k = 8; k * SR / n < 16000.0f; k++) {
+    double re = 0, im = 0, w = 6.283185307179586 * k / n;
+    for (int i = 0; i < n; i++) { double x = mono[a + i] * (0.5 - 0.5 * cos(6.283185307179586 * i / n)); re += x * cos(w * i); im -= x * sin(w * i); }
+    double p = re * re + im * im, f = (double)k * SR / n;
+    num += f * p; den += p;
+  }
+  return den > 0 ? num / den : 0.0;
+}
+/* the fundamental from the zero crossings in mono[a .. b) (rising ones, mean period), after two one-pole low passes
+   at 400 Hz that take the strike's FM click away (run from 20 ms before a, so they have settled) */
+static double zc_hz(int a, int b)
+{
+  int first = -1, last = -1, n = 0; double y1 = 0, y2 = 0, prev = 0, k = 1.0 - exp(-6.283185307179586 * 400.0 / SR);
+  for (int i = a - (int)(0.02f * SR); i < b; i++) {
+    y1 += k * ((i >= 0 ? mono[i] : 0.0f) - y1); y2 += k * (y1 - y2);
+    if (i > a && prev < 0.0 && y2 >= 0.0) { if (first < 0) first = i; last = i; n++; }
+    prev = y2;
+  }
+  return n >= 2 ? (n - 1) * SR / (double)(last - first) : 0.0;
+}
+static int onset(void) { for (int i = 0; i < (int)(1.5f * SR); i++) if (fabsf(mono[i]) > 0.01f) return i; return 0; }
+
+static void test_606_sounds(void)
+{
+  boot();
+  uint32_t h = 2166136261u;
+  for (int i = 23; i < 30; i++) { rp_sound o; rp_factory_sound(i, &o); h = fnv(&o, sizeof o, h); }
+  CHECK(h == 0x0fe5ade9u, "sounds 23-29 changed (hash %08x)", h);
+  h = 2166136261u; for (int i = 16; i < 23; i++) h = fnv(&RP.pat[i], sizeof RP.pat[i], h);
+  CHECK(h == 0xa5f4f1a8u, "B01-B07 changed (hash %08x)", h);
+  h = 2166136261u; for (int r = 0; r < LAN_ROWS; r++) h = fnv(&RP.song[r], sizeof RP.song[r], h);
+  CHECK(h == 0x410dcee2u, "song rows 1-7 changed (hash %08x)", h);
+  CHECK(rp_factory_sound_count() >= K606 + 6, "%d factory sounds, want %d", rp_factory_sound_count(), K606 + 6);
+  for (int i = 0; i < 6; i++) CHECK(!strcmp(rp_factory_sound_name(K606 + i), K606_NAMES[i]), "sound %d is '%s', want '%s'", K606 + i, rp_factory_sound_name(K606 + i), K606_NAMES[i]);
+  /* no noise, no samples: every voice is the harmonic oscillator through the vactrol in GATE mode */
+  for (int i = 0; i < 6; i++) { rp_sound o; rp_factory_sound(K606 + i, &o); CHECK(rp_param_choice(RP_LPG_MODE, o.p[RP_LPG_MODE]) == 2 && o.p[RP_LPG_VEL] == 1.0f, "%s: GATE mode, LPG VEL 1", K606_NAMES[i]); }
+
+  /* each voice alone, one hit at its note in the chain, velocity 1: level, length, and the character measured in the
+     reference (notes/motm-full.md s. 2): kick 165 -> 50 Hz; snare centroid 3.8 kHz, -20 dB in ~125 ms; hat 5.8 kHz,
+     -20 dB in ~40 ms; open hat 5.8 kHz, ~130 ms; cymbal 5.8 kHz */
+  static const int NOTE[6] = { 30, 55, 66, 66, 54, 42 };
+  static const float PK[6][2] = { { -8, -2 }, { -11, -5 }, { -12, -6 }, { -11, -4 }, { -8, -2 }, { -11, -5 } };
+  static const float D20[6][2] = { { 60, 160 }, { 100, 230 }, { 20, 70 }, { 80, 200 }, { 60, 180 }, { 40, 130 } };
+  static const float CEN[6][2] = { { 0, 1e9f }, { 3000, 4700 }, { 4800, 7000 }, { 4500, 6500 }, { 4800, 7000 }, { 0, 1e9f } };
+  for (int i = 0; i < 6; i++) {
+    float t = 0.02f, v = 1.0f, l = 0.05f; int nt = NOTE[i], sl = 0;
+    render_notes(K606 + i, 1, &t, &nt, &v, &l, &sl, (int)(0.7f * SR));
+    int a = onset();
+    double pk = peak_db_of(0, (int)(0.7f * SR)), d20 = decay_ms(a, (int)(0.6f * SR), 20.0), cen = centroid16(a);
+    printf("  %-11s peak %6.1f dBFS, -20 dB after %5.0f ms, centroid %5.0f Hz", K606_NAMES[i], pk, d20, cen);
+    CHECK(pk >= PK[i][0] && pk <= PK[i][1], "%s: peak %.1f dBFS outside %.0f .. %.0f", K606_NAMES[i], pk, PK[i][0], PK[i][1]);
+    CHECK(d20 >= D20[i][0] && d20 <= D20[i][1], "%s: -20 dB after %.0f ms, want %.0f .. %.0f", K606_NAMES[i], d20, D20[i][0], D20[i][1]);
+    CHECK(cen >= CEN[i][0] && cen <= CEN[i][1], "%s: centroid %.0f Hz, want %.0f .. %.0f", K606_NAMES[i], cen, CEN[i][0], CEN[i][1]);
+    if (i == 0 || i == 5) {
+      double f0 = zc_hz(a + (int)(0.004f * SR), a + (int)(0.016f * SR)), f1 = zc_hz(a + (int)(0.1f * SR), a + (int)(0.18f * SR));
+      printf(", pitch %.0f Hz -> %.0f Hz", f0, f1);
+      if (i == 0) CHECK(f0 >= 120.0 && f0 <= 260.0 && f1 >= 40.0 && f1 <= 70.0, "606 KICK: pitch %.0f -> %.0f Hz, 4 .. 16 ms -> 100 .. 180 ms (want ~150 -> ~50)", f0, f1);
+      else CHECK(f0 > 1.5 * f1 && f1 >= 70.0, "606 TOM: pitch %.0f -> %.0f Hz (a falling tom)", f0, f1);
+    }
+    printf("\n");
+  }
+}
+
+/* what the reference's drum machine plays in bar b (0 = the synth's first bar, 62.27 s), per track (2 .. 6) */
+static int mf_expect(int t, int b)
+{
+  int m = 0;
+  if (t == 1) {                                                           /* kick */
+    if (b == 24) m = 1 << 8 | 1 << 11 | 1 << 12;
+    else if (b >= 25 && b <= 57) m = 1 << 0 | 1 << 4 | 1 << 8 | 1 << 11 | 1 << 12;
+    else if (b >= 58 && b <= 62) m = 1 << 0 | 1 << 4 | 1 << 8 | 1 << 12;
+    else if (b == 63) m = 1 << 0 | 1 << 4;
+  } else if (t == 2) {                                                    /* snare */
+    if (b == 39) m = 1 << 12; else if (b >= 40 && b <= 57) m = 1 << 4 | 1 << 12;
+  } else if (t == 3) {                                                    /* closed hat: the off-beat 8ths */
+    if (b == 24) m = 1 << 10 | 1 << 14; else if (b >= 25 && b <= 57) m = 1 << 2 | 1 << 6 | 1 << 10 | 1 << 14;
+  } else if (t == 4) {                                                    /* open hat: the pickup, then the ticks */
+    if (b == 45) m = 1 << 13 | 1 << 15; else if (b >= 46 && b <= 57) m = 1 << 1 | 1 << 7 | 1 << 9 | 1 << 15;
+  } else if (t == 5) {                                                    /* cymbal */
+    if (b >= 46 && b <= 57) m = 1 << 3 | 1 << 5 | 1 << 11 | 1 << 13;
+  }
+  return m;
+}
+
+static void test_mf_data(void)
+{
+  boot();
+  int drum_ok = 1, bad_bar = -1, bad_t = -1, vmin[74], vmed = 0;
+  for (int i = 0; i < MF_ROWS; i++) {
+    const rp_pattern *p = &RP.pat[MF_FIRST + i];
+    char nm[8]; snprintf(nm, sizeof nm, "MF %02d", i + 1);
+    CHECK(p->used && !strcmp(p->name, nm) && fabsf(p->bpm - 95.9f) < 0.01f && p->length == (i < MF_ROWS - 1 ? 64 : 32) && !p->per_track && p->scale == 4,
+          "%c%02d: used, '%s', 95.9 bpm, %d steps ('%s', %d)", 'A' + (MF_FIRST + i) / 16, (MF_FIRST + i) % 16 + 1, nm, i < MF_ROWS - 1 ? 64 : 32, p->name, p->length);
+    CHECK(!strcmp(p->sound[0].name, "MOTM ACID") && p->sound[0].p[RP_LPG_VEL] == 1.0f && (p->sound[0].mtx_on[RP_SRC_ENV] >> RP_DST_LPG & 1) &&
+          p->sound[0].mtx_amt[RP_SRC_ENV][RP_DST_LPG] == 72, "MF %02d: T1 MOTM ACID, the sweep on the velocity (LPG VEL 1, ENV -> LPG 72)", i + 1);
+    for (int t = 1; t < 6; t++) CHECK(!strcmp(p->sound[t].name, K606_NAMES[t - 1]), "MF %02d: T%d %s", i + 1, t + 1, K606_NAMES[t - 1]);
+    for (int t = 6; t < RP_TRACKS; t++) CHECK(p->sound[t].p[RP_LEVEL] == 0.0f, "MF %02d: T%d silent", i + 1, t + 1);
+    for (int t = 0; t < RP_TRACKS; t++) {
+      const rp_track_seq *s = &p->seq[t];
+      for (int st = 0; st < RP_STEPS; st++) {
+        const rp_step *x = &s->step[st];
+        if (!(x->flags & (RP_ST_TRIG | RP_ST_LOCK))) continue;
+        CHECK(st < p->length && x->note <= 127 && x->vel >= 1 && x->vel <= 127 && x->len >= 1 && !x->micro && x->cond == RP_C_NONE,
+              "MF %02d t%d s%d: a valid step, no condition (the drums are not behind FILL any more)", i + 1, t + 1, st + 1);
+      }
+      for (int k = 0; k < RP_LOCK_LANES; k++) {
+        int lp = s->lock_param[k];
+        CHECK(lp == 0xFF || (t == 0 && lp == RP_TUNE), "MF %02d t%d lane %d: param %d", i + 1, t + 1, k, lp);
+        for (int st = 0; st < RP_STEPS; st++) if (s->lock_val[k][st]) CHECK(s->step[st].flags & (RP_ST_TRIG | RP_ST_LOCK), "MF %02d t%d s%d: a lock without a trig", i + 1, t + 1, st + 1);
+      }
+    }
+    for (int bb = 0; bb < p->length / 16; bb++) {
+      int b = 4 * i + bb, lo = 127;
+      for (int t = 1; t < 6; t++) {
+        int m = 0;
+        for (int st = 0; st < 16; st++) if (p->seq[t].step[16 * bb + st].flags & RP_ST_TRIG) m |= 1 << st;
+        if (m != mf_expect(t, b) && drum_ok) { drum_ok = 0; bad_bar = b; bad_t = t; }
+      }
+      for (int st = 0; st < 16; st++) { const rp_step *x = &p->seq[0].step[16 * bb + st]; if (x->flags & RP_ST_TRIG && x->vel < lo) lo = x->vel; }
+      vmin[b] = lo;
+    }
+  }
+  CHECK(drum_ok, "the drums play the reference's pattern bar by bar (first difference: bar %d, track %d)", bad_bar, bad_t + 1);
+  /* the hand sweep is in the velocities: the dark passage (bars 65 .. 67, 225 .. 232 s) far below the bright bars 48 / 49 */
+  for (int b = 46; b < 50; b++) if (vmin[b] > vmed) vmed = vmin[b];
+  CHECK(vmin[65] < 40 && vmin[66] < 40 && vmed > 70, "MOTM FULL: the sweep in the velocities (dark bars %d %d, bright %d)", vmin[65], vmin[66], vmed);
+}
+
+static void mf_start(void) { rp_send(RP_CMD_SONG_ROW, 0, LAN_ROWS, 0, 0.0f); }   /* row 8 selected while stopped, then PLAY */
+static void test_mf_mix(void)
+{
+  double len = 0;
+  for (int i = 0; i < MF_ROWS; i++) len += RP.pat[MF_FIRST + i].length * 0.25 * 60.0 / 95.9;
+  mixres m;
+  song_on = 1; tempo_pp = 1; pre_play = mf_start;
+  play(0, -1, (float)len + 4.0f, &m);
+  song_on = 0; tempo_pp = 0; pre_play = 0;
+  double rms = dB(sqrt(m.e)), pk = dB(m.pre_peak), secs = (double)played / SR;
+  /* per section (bars, 2.503 s each): the bass alone (5 .. 16) and the drums at their fullest (46 .. 57) */
+  double ea = 0, eb = 0; int na = 0, nb = 0, run = 0, gap = 0, pats = 0;
+  for (int i = 0; i < win_n; i++) {
+    double tb = i * 0.25 / (16 * 0.15645);
+    if (tb >= 5 && tb < 17) { ea += pow(10.0, win_db[i] / 10.0); na++; }
+    if (tb >= 46 && tb < 58) { eb += pow(10.0, win_db[i] / 10.0); nb++; }
+    if (win_play[i] && win_db[i] < -40.0f) { if (++run > gap) gap = run; } else run = 0;
+  }
+  for (int i = 0; i < MF_ROWS; i++) pats += seen_pat[MF_FIRST + i];
+  double ra = 10 * log10(ea / (na ? na : 1)), rb = 10 * log10(eb / (nb ? nb : 1)), tail = -200.0;
+  for (int i = 0; i < win_n; i++) if (i * 0.25 >= secs + 3.0 && win_db[i] > tail) tail = win_db[i];
+  printf("  MOTM FULL: %.1f s (want %.1f), RMS %.1f dBFS, bass alone %.1f, drums at their fullest %.1f, peak before the clipper %.1f dBFS,\n"
+         "    longest stretch under -40 dBFS %.2f s, after the stop %.1f dBFS, %d of %d patterns heard\n", secs, len, rms, ra, rb, pk, gap * 0.25, tail, pats, MF_ROWS);
+  CHECK(!m.bad, "MOTM FULL: %d NaN samples", m.bad);
+  CHECK(pats == MF_ROWS && !seen_pat[LAN_FIRST], "MOTM FULL: played C01 .. D03 (%d) and nothing of LANTERN", pats);
+  CHECK(fabs(secs - len) < 0.5, "MOTM FULL: stopped after %.1f s, want %.1f s (its END)", secs, len);
+  CHECK(pk < -1.0, "MOTM FULL: peak %.1f dBFS before the soft clip (want < -1)", pk);
+  CHECK(rms >= -23.0 && rms <= -16.0, "MOTM FULL: RMS %.1f dBFS outside -23 .. -16", rms);
+  CHECK(rb >= -21.0 && rb <= -16.0 && rb - ra >= 0.3 && rb - ra <= 4.0, "MOTM FULL: drums %.1f dBFS, %.1f dB over the bass alone (0.3 .. 4)", rb, rb - ra);
+  CHECK(gap * 0.25 <= 2.0, "MOTM FULL: %.2f s under -40 dBFS (a gap)", gap * 0.25);
+  CHECK(tail < -70.0, "MOTM FULL: %.1f dBFS 3 s after its END (a stuck note?)", tail);
+}
+
 int main(void)
 {
   test_tables();
@@ -796,6 +985,7 @@ int main(void)
   test_acid_sounds();
   test_acid_pattern();
   test_motm(); test_motm_dark();
+  test_606_sounds(); test_mf_data(); test_mf_mix();
   if (fails) { printf("FAIL: %d of %d checks\n", fails, checks); return 1; }
   printf("PASS (%d checks)\n", checks);
   return 0;
