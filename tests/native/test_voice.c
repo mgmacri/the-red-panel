@@ -1,7 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Native tests of rp_voice.c, rp_params.c and rp_factory.c (with rp_mod.c and rp_keys.c linked in for the torture):
  * mapping round trips and format strings, the matrix, locks, strike / velocity, portamento, pan law, idle voices,
- * click-free all_off, the factory sounds and patterns, and 30 s of random events with no NaN.
+ * click-free all_off, the factory sounds and patterns, and 30 s of random events with no NaN; the appended noise and
+ * function generator (bit-identical when unused, the noise's level law and VCA, FG -> PITCH sample-accurate to a
+ * 226 -> 46 Hz kick sweep, FG -> LPG, ST.fg, a cycling FG keeps its voice awake only while the gate is up).
  *   with the stubs (exact expectations):
  *     sh tests/native/run.sh tests/native/test_voice.c firmware/red-panel/rp_voice.c firmware/red-panel/rp_mod.c \
  *        firmware/red-panel/rp_keys.c firmware/red-panel/rp_params.c firmware/red-panel/rp_factory.c \
@@ -118,7 +120,10 @@ static void params(void)
       mr[i] = d->def;
     }
   }
-  CHECK(daw >= 10 && daw <= 14, "%d parameters for the DAW (want about 12)", daw);
+  /* about 12 performable ones, plus SERIES and the noise / FG depths (notes/noise-fg.md) – and they must fit the host's
+     list with the mixer (4 per track: level and pan are in it already), the select, the effects and the tempo */
+  CHECK(daw >= 10 && daw <= 20, "%d parameters for the DAW (want 12 .. 20)", daw);
+  CHECK(RP_TRACKS * (daw - 2) + RP_TRACKS * 4 + 1 + RP_FX_COUNT + 1 <= VIBE_MAX_PARAMS, "%d per track do not fit the host's list", daw);
   for (int i = 0; i < RP_G_COUNT; i++) CHECK(RP_GROUP_NAME[i] && RP_GROUP_NAME[i][0], "group name %d", i);
   for (int i = 0; i < RP_SRC_COUNT; i++) CHECK(RP_SRC_NAME[i] && RP_SRC_NAME[i][0] && strlen(RP_SRC_NAME[i]) <= 7, "source name %d", i);
   for (int i = 0; i < RP_DST_COUNT; i++) CHECK(RP_DST_NAME[i] && RP_DST_NAME[i][0] && strlen(RP_DST_NAME[i]) <= 7, "destination name %d", i);
@@ -144,6 +149,7 @@ static void params(void)
     { rp_map_fine_st, rp_unmap_fine_st, "fine" }, { rp_map_lfo_hz, rp_unmap_lfo_hz, "lfo" }, { rp_map_atk_s, rp_unmap_atk_s, "atk" },
     { rp_map_sus_s, rp_unmap_sus_s, "sus" }, { rp_map_dec_s, rp_unmap_dec_s, "dec" }, { rp_map_pulse_hz, rp_unmap_pulse_hz, "pulse" },
     { rp_map_rnd_hz, rp_unmap_rnd_hz, "rnd" }, { rp_map_porta_s, rp_unmap_porta_s, "porta" }, { rp_map_level, rp_unmap_level, "level" },
+    { rp_map_fg_s, rp_unmap_fg_s, "fg time" }, { rp_map_fg_pitch_st, rp_unmap_fg_pitch_st, "fg pitch" }, { rp_map_noise, rp_unmap_noise, "noise" },
   };
   for (unsigned m = 0; m < sizeof M / sizeof M[0]; m++) {
     float prev = -1e9f;
@@ -175,7 +181,21 @@ static void params(void)
   fmt_is(RP_PAN, 0.5f, "C"); fmt_is(RP_PAN, 0.0f, "L 100"); fmt_is(RP_PAN, 0.75f, "R 50");
   fmt_is(RP_SCAN_TILT, 0.5f, "0"); fmt_is(RP_SCAN_TILT, 1.0f, "+100"); fmt_is(RP_SYM, 0.25f, "-50");
   fmt_is(RP_PORTA, 0.0f, "OFF"); fmt_is(RP_ENV_SUS, 0.0f, "0 ms"); fmt_is(RP_ENV_ATK, 0.0f, "1.0 ms"); fmt_is(RP_ENV_DEC, 1.0f, "10.00 s");
-  fmt_is(RP_LEVEL, 1.0f, "0.0 dB"); fmt_is(RP_LEVEL, 0.0f, "OFF"); fmt_is(RP_MOD_RATE, 1.0f, "50.0 Hz"); fmt_is(RP_RND_RATE, 0.0f, "0.05 Hz");
+  fmt_is(RP_LEVEL, 1.0f, "0.0 dB"); fmt_is(RP_LEVEL, 0.0f, "OFF");
+  /* the appended ones */
+  CHECK(near(rp_map_fg_s(0), 0.001f, 0.01f) && near(rp_map_fg_s(1), 10.0f, 0.01f), "FG times 1 ms..10 s");
+  CHECK(rp_map_fg_pitch_st(0.5f) == 0.0f && rp_map_fg_pitch_st(1) == 48.0f && rp_map_fg_pitch_st(0) == -48.0f, "FG -> PITCH +-48 st, 0 at the centre");
+  CHECK(rp_map_fg_pitch_st(0.5f + 1.0f / 254.0f) < 0.1f, "FG -> PITCH is fine near zero (one lock step: %g st)", rp_map_fg_pitch_st(0.5f + 1.0f / 254.0f));
+  CHECK(rp_map_noise(0) == 0.0f && rp_map_noise(1) == 1.0f && near(rp_map_noise(0.5f), 0.25f, 1e-5f), "noise: square law");
+  fmt_is(RP_NOISE, 0.0f, "OFF"); fmt_is(RP_NOISE, 1.0f, "0.0 dB"); fmt_is(RP_NOISE, 0.5f, "-12.0 dB");
+  fmt_is(RP_NOISE_COLOR, 0.0f, "LOW"); fmt_is(RP_NOISE_COLOR, 0.5f, "FLAT"); fmt_is(RP_NOISE_COLOR, 1.0f, "HIGH");
+  fmt_is(RP_FG_MODE, 0.0f, "TRANSIENT"); fmt_is(RP_FG_MODE, 0.5f, "SUSTAINED"); fmt_is(RP_FG_MODE, 1.0f, "CYCLE");
+  fmt_is(RP_FG_ATK, 0.0f, "1.0 ms"); fmt_is(RP_FG_DEC, 1.0f, "10.00 s"); fmt_is(RP_FG_DEC, 0.5f, "100 ms");
+  fmt_is(RP_FG_PITCH, 0.5f, "0.00 st"); fmt_is(RP_FG_PITCH, 1.0f, "+48.0 st"); fmt_is(RP_FG_PITCH, 0.0f, "-48.0 st");
+  fmt_is(RP_FG_PITCH, rp_unmap_fg_pitch_st(27.5f), "+27.5 st"); fmt_is(RP_FG_PITCH, rp_unmap_fg_pitch_st(-3.0f), "-3.00 st");
+  fmt_is(RP_FG_LPG, 0.5f, "0"); fmt_is(RP_FG_LPG, 1.0f, "+100"); fmt_is(RP_FG_LPG, 0.25f, "-50"); fmt_is(RP_FG_NOISE, 1.0f, "100 %");
+  CHECK(RP_PARAM[RP_NOISE].def == 0.0f && RP_PARAM[RP_FG_NOISE].def == 0.0f && RP_PARAM[RP_FG_PITCH].def == 0.5f && RP_PARAM[RP_FG_LPG].def == 0.5f,
+        "the noise and the FG's depths are off by default"); fmt_is(RP_MOD_RATE, 1.0f, "50.0 Hz"); fmt_is(RP_RND_RATE, 0.0f, "0.05 Hz");
   { char b[32]; float v;
     rp_param_format(RP_ENV_DEC, rp_unmap_dec_s(0.25f), b); v = fnum(b);
     CHECK(near(v, 250.0f, 0.01f) && strstr(b, " ms"), "250 ms prints as \"%s\"", b);
@@ -582,7 +602,7 @@ static void factory(void)
     CHECK(routes >= 2 && routes <= 7, "%s has %d routes", nm, routes);
     CHECK(s.p[RP_LEVEL] >= 0.4f, "%s is audible", nm);
     float hs = 0; for (int h = 0; h < RP_HARM; h++) hs += s.p[RP_H1 + h];
-    CHECK(hs >= 0.9f, "%s has harmonics", nm);
+    CHECK(hs >= 0.9f || (hs >= 0.5f && s.p[RP_NOISE] >= 0.5f), "%s has harmonics (or harmonics + noise)", nm);
   }
   CHECK(rp_factory_sound_name(-1)[0] == 0 && rp_factory_sound_name(n)[0] == 0, "names out of range are empty");
   { rp_sound a, b; rp_factory_sound(-4, &a); rp_factory_sound(0, &b); CHECK(!memcmp(&a, &b, sizeof a), "a wrong index gives sound 0"); }
@@ -724,6 +744,115 @@ static void torture(float sr, float seconds)
   CHECK(peak < 1e-3f, "sr %g: silent 40 s after ALL OFF with the factory kit (peak %g)", sr, peak);
 }
 
+#ifndef REAL_DSP
+/* ---- the noise and the function generator (appended; notes/noise-fg.md) ------------------------------------------- */
+#define NFG_N (48000 / 32)
+static float nfg_l[NFG_N * 32];
+/* one second of a struck note on track 2 from init, L into nfg_l; `setup` shapes the sound */
+static void nfg_render(void (*setup)(rp_sound *), int note)
+{
+  start(48000);
+  rp_factory_sound(3, snd(2));                                      /* LOG BASS: strike, matrix, wood – a real patch */
+  setup(snd(2));
+  rp_voice_note_on(2, note, 0.9f, 0, 0);
+  for (int c = 0; c < NFG_N; c++) {
+    if (c == NFG_N / 4) rp_voice_note_off(2, note);
+    chunk(32, 120); memcpy(nfg_l + 32 * c, L, sizeof L);
+  }
+}
+static void set_none(rp_sound *s) { (void)s; }
+static void set_unused(rp_sound *s)                                 /* everything moved but the four that act */
+{
+  s->p[RP_NOISE_COLOR] = 0.0f; s->p[RP_FG_ATK] = 0.3f; s->p[RP_FG_DEC] = 0.2f; s->p[RP_FG_MODE] = 1.0f; s->p[RP_FG_NOISE] = 1.0f;
+}
+static void set_open(rp_sound *s) { memset(s->mtx_on, 0, sizeof s->mtx_on); s->p[RP_LPG_LEVEL] = 1.0f; s->p[RP_LPG_MODE] = 1.0f; s->p[RP_PAN] = 0.0f; }
+static void set_n1(rp_sound *s) { set_open(s); s->p[RP_NOISE] = 1.0f; }
+static void set_nhalf(rp_sound *s) { set_open(s); s->p[RP_NOISE] = 0.5f; }
+static void set_vca(rp_sound *s)
+{
+  set_open(s); s->p[RP_NOISE] = 1.0f; s->p[RP_FG_NOISE] = 1.0f; s->p[RP_FG_ATK] = 0.0f; s->p[RP_FG_DEC] = rp_unmap_fg_s(0.05f);
+}
+static void set_vca_half(rp_sound *s) { set_vca(s); s->p[RP_FG_NOISE] = 0.5f; }
+static float seg_rms(const float *a, const float *b, int from, int to)
+{
+  double e = 0; for (int i = from; i < to; i++) { double d = (double)a[i] - (b ? b[i] : 0.0f); e += d * d; }
+  return (float)sqrt(e / (to - from));
+}
+
+static void noise_fg(void)
+{
+  static float ref[NFG_N * 32], x[NFG_N * 32];
+  /* 1. nothing changes while the noise is off and the depths are at the centre, whatever the rest of them says */
+  nfg_render(set_none, 48); memcpy(ref, nfg_l, sizeof ref);
+  nfg_render(set_unused, 48);
+  CHECK(!memcmp(ref, nfg_l, sizeof ref), "NOISE 0 and the FG depths at 0: the voice must be bit-identical");
+  /* 2. the noise's level: a square law on RP_NOISE_RMS, through an open gate (difference to the same note without it) */
+  nfg_render(set_open, 48); memcpy(ref, nfg_l, sizeof ref);
+  nfg_render(set_n1, 48); memcpy(x, nfg_l, sizeof x);
+  rp_sound lb; rp_factory_sound(3, &lb);
+  float g = rp_map_level(lb.p[RP_LEVEL]);                           /* the sound's level; PAN hard left: the left gain is it */
+  float r1 = seg_rms(x, ref, 4800, 24000);
+  CHECK(near(r1, RP_NOISE_RMS * g, 0.05f), "NOISE 1: RMS %.4f, want %.4f", r1, RP_NOISE_RMS * g);
+  nfg_render(set_nhalf, 48);
+  float rh = seg_rms(nfg_l, ref, 4800, 24000);
+  CHECK(near(20.0f * log10f(r1 / rh), 12.04f, 0.03f), "NOISE 0.5 is %.2f dB under 1, want 12.0 (square law)", 20.0f * log10f(r1 / rh));
+  /* 3. the FG as the noise's VCA: a 50 ms burst, then nothing (FG_NOISE 1) or half (0.5); never a jump */
+  nfg_render(set_vca, 48);
+  float early = seg_rms(nfg_l, ref, 0, 480), late = seg_rms(nfg_l, ref, 4800, 24000);
+  CHECK(early > 0.5f * RP_NOISE_RMS * g && late == 0.0f, "FG -> NOISE 1: a burst (%.4f in the first 10 ms), then silence (%g)", early, late);
+  float jump = 0; for (int i = 1; i < 4800; i++) { float d = fabsf((nfg_l[i] - ref[i]) - (nfg_l[i - 1] - ref[i - 1])); if (d > jump) jump = d; }
+  CHECK(jump < 8.0f * RP_NOISE_RMS * g, "the burst does not click (largest step %.3f)", jump);
+  nfg_render(set_vca_half, 48);
+  late = seg_rms(nfg_l, ref, 4800, 24000);
+  CHECK(near(late, 0.5f * RP_NOISE_RMS * g, 0.06f), "FG -> NOISE 0.5: half the noise stays after the FG (%.4f, want %.4f)", late, 0.5f * RP_NOISE_RMS * g);
+
+  /* 4. FG -> PITCH: a 226 -> 46 Hz kick sweep (note 30 + 27.5 st), every chunk's frequency against the FG's own curve */
+  start(48000);
+  rp_sound *s = snd(1);
+  route(1, RP_SRC_ENV, RP_DST_LPG, 50, 1);
+  s->p[RP_FG_PITCH] = rp_unmap_fg_pitch_st(27.5f); s->p[RP_FG_ATK] = 0.0f; s->p[RP_FG_DEC] = rp_unmap_fg_s(0.2f);
+  float depth = rp_map_fg_pitch_st(s->p[RP_FG_PITCH]);
+  CHECK(fabsf(depth - 27.5f) < 0.01f, "FG -> PITCH depth %g st", depth);
+  rp_voice_note_on(1, 30, 1.0f, 0, 0);
+  float t = 0, worst = 0, f_top = 0; int n = 0;
+  for (int c = 0; c < 600; c++) {
+    chunk(32, 120); t += 32.0f / 48000.0f;
+    float fg = ST.fg[1], st = 12.0f * log2f(stub_osc_in[1].freq / 440.0f) + 69.0f;
+    CHECK(fabsf(st - (30.0f + fg * 27.5f)) < 0.01f, "chunk %d: the pitch is the FG's (%.3f st, want %.3f)", c, st, 30.0f + fg * 27.5f);
+    if (stub_osc_in[1].freq > f_top) f_top = stub_osc_in[1].freq;
+    float ta = rp_map_fg_s(0.0f);                                    /* the 1 ms attack, then the decay's curve */
+    if (t > ta + 0.0005f && t < ta + 0.2f) {
+      float ph = (t - ta) / 0.2f, want = (exp2f(-6.0f * ph) - 0.015625f) / 0.984375f;
+      if (fabsf(fg - want) * 27.5f > worst) worst = fabsf(fg - want) * 27.5f;
+      n++;
+    }
+  }
+  printf("  FG -> PITCH sweep: top %.1f Hz, worst %.3f st from the curve over %d chunks\n", f_top, worst, n);
+  /* the chunk ends straddle the 1 ms top: the highest target is ~0.2 st under it (the phase glides between targets) */
+  CHECK(f_top > 222.0f && f_top < 227.0f, "the sweep starts at %.1f Hz, want ~226", f_top);
+  CHECK(worst < 0.05f, "the sweep follows its curve within %.3f st", worst);
+  CHECK(near(stub_osc_in[1].freq, 46.25f, 0.002f) || !stub_osc_calls[1], "and lands on the note (%.2f Hz)", stub_osc_in[1].freq);
+  /* 5. FG -> LPG adds to the gate's control (velocity through LPG VEL, as ENV -> LPG); negative closes it */
+  start(48000);
+  s = snd(3); s->p[RP_FG_LPG] = 0.75f; s->p[RP_FG_DEC] = rp_unmap_fg_s(0.3f); s->p[RP_LPG_VEL] = 1.0f;
+  rp_voice_note_on(3, 60, 1.0f, 0, 0); render(0.02f);
+  CHECK(near(stub_lpg_cv_max[3], 0.5f, 0.02f), "FG -> LPG +50 opens the gate to %.3f, want 0.5", stub_lpg_cv_max[3]);
+  start(48000);
+  s = snd(3); s->p[RP_FG_LPG] = 0.25f; s->p[RP_FG_DEC] = rp_unmap_fg_s(0.3f); s->p[RP_LPG_LEVEL] = 0.8f;
+  rp_voice_note_on(3, 60, 1.0f, 0, 0); chunk(32, 120); chunk(32, 120);
+  CHECK(near(stub_lpg_in[3].cv, 0.8f - 0.5f * ST.fg[3], 0.01f) && ST.fg[3] > 0.9f, "FG -> LPG -50 closes it (cv %.3f, fg %.3f)", stub_lpg_in[3].cv, ST.fg[3]);
+  /* 6. a cycling FG into the gate plays the voice while the gate is up, and lets it idle after */
+  start(48000);
+  s = snd(4); s->p[RP_FG_LPG] = 1.0f; s->p[RP_FG_MODE] = 1.0f; s->p[RP_FG_ATK] = rp_unmap_fg_s(0.05f); s->p[RP_FG_DEC] = rp_unmap_fg_s(0.05f);
+  rp_voice_note_on(4, 60, 1.0f, 0, 0); render(1.0f);
+  int c0 = stub_osc_calls[4]; render(1.0f);
+  CHECK(stub_osc_calls[4] - c0 == 1500, "FG CYCLE -> LPG keeps the voice running while held (%d)", stub_osc_calls[4] - c0);
+  rp_voice_note_off(4, 60); render(1.5f);
+  c0 = stub_osc_calls[4]; render(0.5f);
+  CHECK(stub_osc_calls[4] == c0, "and it idles after the release");
+}
+#endif
+
 int main(void)
 {
   params();
@@ -736,6 +865,7 @@ int main(void)
   mixer();
   idle();
   all_off();
+  noise_fg();
 #endif
   plays_at_once();
   torture(44100, 20.0f);

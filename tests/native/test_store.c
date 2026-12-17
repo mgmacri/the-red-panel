@@ -291,7 +291,12 @@ int main(void)
     const int per_track = RP_P_COUNT * 4 + RP_SRC_COUNT * RP_DST_COUNT + RP_SRC_COUNT + 4 + 12 + RP_STEPS * 8 + RP_LOCK_LANES + RP_LOCK_LANES * RP_STEPS + 2;
     const int head = 16 + 8 + 4 + 4 + 16;
     CHECK(p->len == head + RP_TRACKS * per_track, "pattern file size %d, expected %d (the layout this test knows)", p->len, head + RP_TRACKS * per_track);
-    for (int delta = -3; delta <= 2; delta += 5) {
+    /* -3 / +2: a few parameters fewer / more; RP_SERIES + 1 - RP_P_COUNT: a file saved before the noise and the function
+       generator were appended (49 per sound; notes/noise-fg.md) – they must load at their defaults */
+    static const int DELTA[3] = { -3, 2, RP_SERIES + 1 - RP_P_COUNT };
+    CHECK(RP_SERIES + 1 == 49 && RP_P_COUNT > 49, "the layout this test knows: 49 parameters before the noise / FG");
+    for (int di = 0; di < 3; di++) {
+      int delta = DELTA[di];
       int o = head; memcpy(out, p->data, (size_t)head); out[16 + 1] = (uint8_t)(RP_P_COUNT + delta);
       for (int t = 0; t < RP_TRACKS; t++) {
         const uint8_t *src = p->data + head + t * per_track;

@@ -93,7 +93,17 @@ enum rp_param {
   /* appended (notes/acid-tuning.md) */
   RP_SERIES,        /* additive extension: 0 = the 8 harmonics alone .. 1 = harmonics 9..N continue the sliders' series
                        (odd ones from H7, even ones from H8, falling as 1/k), band-limited below Nyquist. Default 0. */
-  RP_P_COUNT        /* = 49 */
+  /* appended (notes/noise-fg.md): the noise of a Buchla 266-style source of uncertainty and one channel of a
+     281-style function generator. Every one at its default leaves the voice bit-identical to before. */
+  RP_NOISE,         /* noise level into the gate's signal input, next to the oscillator: 0 = off .. 1 (square law, dB) */
+  RP_NOISE_COLOR,   /* 3 steps: 0 = LOW (-3 dB/oct), 1 = FLAT (white), 2 = HIGH (+3 dB/oct). Default FLAT */
+  RP_FG_ATK,        /* function generator attack 1 ms .. 10 s (exp), linear rise */
+  RP_FG_DEC,        /* function generator decay 1 ms .. 10 s (exp), exponential-looking fall that ends on time */
+  RP_FG_MODE,       /* 3 steps: 0 = TRANSIENT, 1 = SUSTAINED, 2 = CYCLE */
+  RP_FG_PITCH,      /* bipolar: FG -> pitch, +-48 semitones at the ends, square law (fine near the centre) */
+  RP_FG_LPG,        /* bipolar: FG -> the gate's control, +-1.0 (as the matrix's LPG destination at +-100) */
+  RP_FG_NOISE,      /* 0..1: the FG as a VCA on the noise only: noise gain = NOISE x (1 - FG_NOISE x (1 - fg)) */
+  RP_P_COUNT        /* = 57 */
 };
 
 enum rp_group { RP_G_OSC, RP_G_TIMBRE, RP_G_MOD, RP_G_LPG, RP_G_ENV, RP_G_SOURCES, RP_G_KEYS, RP_G_MIX, RP_G_COUNT };
@@ -279,6 +289,7 @@ typedef struct {
   int32_t gate[RP_TRACKS];         /* 1 while the track's note gate is high */
   int32_t note[RP_TRACKS];         /* the track's last note */
   int32_t svs_stage[RP_TRACKS];    /* the sequential voltage source's stage that is up, 0..4 (0 before the first step) */
+  float   fg[RP_TRACKS];           /* appended: each track's function generator now, 0..1 (notes/noise-fg.md) */
 } rp_status;
 extern rp_status ST;               /* rp_core.c */
 
@@ -349,12 +360,19 @@ void  rp_lpg_render(int track, const rp_lpg_in *in, float *io, int frames);    /
 float rp_lpg_glow(int track);                                      /* [A] the vactrol's lamp / conductance 0..1 */
 
 /* ---- rp_mod.c : envelope, pulser, random, sequential voltage source (per track, control rate) -------------------- */
-typedef struct { float env, pulser, random, svs; int pulse_fired; int env_fired; int svs_stage; } rp_mod_out;   /* svs_stage: 0..4, the stage up */
+/* svs_stage: 0..4, the stage up. fg: the function generator (RP_FG_*) at the END of the tick, 0..1 – not a matrix
+   source: the voice applies it through RP_FG_PITCH / _LPG / _NOISE, interpolating from the last tick's value. */
+typedef struct { float env, pulser, random, svs; int pulse_fired; int env_fired; int svs_stage; float fg; } rp_mod_out;
 void rp_mod_init(float sr);                                        /* [I] */
 void rp_mod_reset(int track);                                      /* [A] */
 void rp_mod_gate(int track, int on, int retrig);                   /* [A] a note / trig: on = gate high; retrig = strike again */
 /* advance `frames` (<= RP_MAX_CHUNK); p = the track's parameters in force (normalised, after locks); bpm for SYNC */
 void rp_mod_tick(int track, const float *p, float bpm, int frames, rp_mod_out *out);   /* [A] */
+/* [A] the noise of the source of uncertainty: `frames` (<= RP_MAX_CHUNK) samples of colour 0 LOW / 1 FLAT / 2 HIGH
+   (RP_NOISE_COLOR's choice), each colour at the same RMS, RP_NOISE_RMS. Per track, its own deterministic generator:
+   only called while the track's noise is up, so a sound without noise costs nothing and renders as before. */
+#define RP_NOISE_RMS 0.25f
+void rp_noise_render(int track, int color, float *out, int frames);
 
 /* ---- rp_voice.c : one West Coast voice per track + the mixer ---------------------------------------------------- */
 void rp_voice_init(float sr);                                      /* [I] calls rp_osc_init, rp_lpg_init, rp_mod_init */
@@ -367,7 +385,7 @@ void rp_voice_bend(int track, float semitones);                    /* [A] */
 void rp_voice_preset(int track, int which);                        /* [A] 0..3: the PRESET source jumps to preset_v[which] until RP.keys.preset changes */
 void rp_voice_all_off(int track);                                  /* [A] track < 0: all; releases gates, no click */
 /* renders all tracks (frames <= RP_MAX_CHUNK): level, pan, send. ADDS into l / r / send (mono). Fills ST.glow, ST.harm,
-   ST.src, ST.gate, ST.note, ST.svs_stage. bpm = the tempo in force. */
+   ST.src, ST.gate, ST.note, ST.svs_stage, ST.fg. bpm = the tempo in force. */
 void rp_voice_render(float *l, float *r, float *send, int frames, float bpm);   /* [A] */
 /* [A] frames rendered by rp_voice_render since init: the audio flow's sample clock. The keyboard / arpeggiator keeps
    its time on it, so it stays sample accurate however main.c nests the event horizons of rp_seq_run and rp_keys_run. */

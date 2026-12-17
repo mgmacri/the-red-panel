@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * THE RED PANEL – rp_params.c: the table of the 49 track parameters, their names, and their natural units.
+ * THE RED PANEL – rp_params.c: the table of the 57 track parameters, their names, and their natural units.
  *
  * Every sound parameter is stored normalised (0..1). This file is the one place that knows what a normalised value
  * MEANS: the mapping functions (rp_map.h) turn it into semitones, Hz, seconds or a ratio for the voice and the
@@ -20,6 +20,7 @@ static const char *const CH_TRIG[]   = { "KEY", "PULSER", "BOTH" };
 static const char *const CH_PULSE[]  = { "OFF", "FREE", "SYNC" };
 static const char *const CH_STAGES[] = { "3", "4", "5" };
 static const char *const CH_CLOCK[]  = { "KEY", "PULSER" };
+static const char *const CH_COLOR[]  = { "LOW", "FLAT", "HIGH" };
 
 #define O RP_G_OSC
 #define T RP_G_TIMBRE
@@ -79,7 +80,16 @@ const rp_param_desc RP_PARAM[RP_P_COUNT] = {
   { "level",        "Level",         "LEVEL",   0.8f,    0, 0, X, 1, 0 },
   { "pan",          "Pan",           "PAN",     0.5f,    0, 1, X, 1, 0 },
   { "send",         "Spring Send",   "SEND",    0.2f,    0, 0, X, 1, 0 },
-  { "series",       "Series",        "SERIES",  0.0f,    0, 0, O, 0, 0 },      /* appended: harmonics 9..N */
+  { "series",       "Series",        "SERIES",  0.0f,    0, 0, O, 1, 0 },      /* appended: harmonics 9..N */
+  /* appended (notes/noise-fg.md): the 266-style noise and the 281-style function generator */
+  { "noise",        "Noise",         "NOISE",   0.0f,    0, 0, S, 1, 0 },
+  { "noise_color",  "Noise Color",   "N.COLOR", 0.5f,    3, 0, S, 0, CH_COLOR },
+  { "fg_atk",       "FG Attack",     "F.ATK",   0.0f,    0, 0, E, 0, 0 },
+  { "fg_dec",       "FG Decay",      "F.DEC",   0.5f,    0, 0, E, 1, 0 },
+  { "fg_mode",      "FG Mode",       "F.MODE",  0.0f,    3, 0, E, 0, CH_ENVMD },
+  { "fg_pitch",     "FG > Pitch",    "F>PITCH", 0.5f,    0, 1, E, 1, 0 },
+  { "fg_lpg",       "FG > Gate",     "F>GATE",  0.5f,    0, 1, E, 1, 0 },
+  { "fg_noise",     "FG > Noise",    "F>NOISE", 0.0f,    0, 0, E, 1, 0 },
 };
 #undef O
 #undef T
@@ -107,6 +117,7 @@ static float zexpunmap(float x, float mx) { return x <= 0.0f ? 0.0f : c01(vd_log
 #define L2_1000 9.9657843f     /* log2(1000) */
 #define L2_2000 10.9657843f    /* log2(2000) */
 #define L2_400  8.6438562f     /* log2(400)  */
+#define L2_10000 13.2877124f   /* log2(10000) */
 
 float rp_map_tune_st(float v) { int i = (int)(c01(v) * 48.0f + 0.5f); return (float)(i - 24); }
 float rp_unmap_tune_st(float st) { return c01((st + 24.0f) * (1.0f / 48.0f)); }
@@ -128,6 +139,17 @@ float rp_map_porta_s(float v) { return zexpmap(v, 2.0f); }
 float rp_unmap_porta_s(float s) { return zexpunmap(s, 2.0f); }
 float rp_map_level(float v) { v = c01(v); return v * v; }
 float rp_unmap_level(float g) { return c01(vd_sqrt(g)); }
+float rp_map_fg_s(float v) { return expmap(v, 0.001f, L2_10000); }
+float rp_unmap_fg_s(float s) { return expunmap(s, 0.001f, L2_10000); }
+/* square law around the centre: 0.25 st steps near zero (a kick's few semitones), +-48 at the ends */
+float rp_map_fg_pitch_st(float v) { float b = c01(v) * 2.0f - 1.0f; return 48.0f * b * (b < 0.0f ? -b : b); }
+float rp_unmap_fg_pitch_st(float st)
+{
+  float a = st < 0.0f ? -st : st; float b = a >= 48.0f ? 1.0f : vd_sqrt(a * (1.0f / 48.0f));
+  return c01(0.5f + 0.5f * (st < 0.0f ? -b : b));
+}
+float rp_map_noise(float v) { v = c01(v); return v * v; }
+float rp_unmap_noise(float g) { return c01(vd_sqrt(g)); }
 
 /* the ratios the HIGH range snaps to, as octaves above 0.25 (log2(ratio / 0.25)) */
 static const float RATIO[] = { 0.25f, 0.5f, 0.75f, 1.0f, 1.5f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f, 10.0f, 12.0f, 16.0f };
@@ -216,7 +238,15 @@ static void format(int p, float v, int hi_ratio, int sync, char *b)
       break;
     case RP_RND_RATE:    fmt_hz(b, rp_map_rnd_hz(v)); break;
     case RP_PORTA:       if (v <= 0.0f) put_s(b, "OFF"); else fmt_time(b, rp_map_porta_s(v)); break;
+    case RP_FG_ATK:
+    case RP_FG_DEC:      fmt_time(b, rp_map_fg_s(v)); break;
+    case RP_FG_PITCH: {
+      float st = rp_map_fg_pitch_st(v);
+      put_s(put_f(b, st, (st > -9.95f && st < 9.95f) ? 2 : 1, 1), " st");
+    } break;
+    case RP_FG_LPG:      put_f(b, (v - 0.5f) * 200.0f, 0, 1); break;
     case RP_LEVEL:
+    case RP_NOISE:
       if (v < 0.001f) put_s(b, "OFF");
       else put_s(put_f(b, 12.0412f * vd_log2(v), 1, 1), " dB");                /* 20 log10(v^2) */
       break;

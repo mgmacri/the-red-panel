@@ -15,6 +15,17 @@
  *   - velocity also scales the ENV -> LPG route (same law as the strike), so sustained sounds answer to touch;
  *   - when ENV -> LPG is ON and the attack is slow, the strike is softened in proportion: a swell stays a swell.
  *
+ * NOISE AND THE FUNCTION GENERATOR (appended, notes/noise-fg.md). A 266 -> 292 patch: the source of uncertainty's noise
+ * goes into the gate's SIGNAL input next to the oscillator complex – after the wood body, which does not ring on it
+ * (measured on the 606 SNARE with the noise fed into the body as well: the best WOOD setting scored the same, cost
+ * 1.04 against 1.05, and every stronger body pulled the centroid down a further 300 - 1000 Hz and lengthened the decay,
+ * notes/noise-fg.md) – so the vactrol strikes, colours and silences it together with the tone. Its gain is RP_NOISE (square law) times the FG's VCA,
+ * NOISE x (1 - FG_NOISE x (1 - fg)), ramped per sample across the chunk. The 281-style FG (rp_mod.c) is no matrix
+ * source (the 8 x 8 matrix keeps its shape); it has its own depths, which locks can reach: FG_PITCH (semitones, the
+ * value at the chunk's END – rp_osc glides the phase increment linearly to it within the chunk, so a sweep is
+ * piecewise linear at <= 0.67 ms), FG_LPG (added to the gate's control, scaled by velocity like ENV -> LPG) and
+ * FG_NOISE. With RP_NOISE at 0 and the three depths at their centre / 0 nothing of this runs: bit-identical.
+ *
  * Everything here runs per chunk (<= 32 frames): a few vd_exp2 per sounding voice, nothing per sample but the mix.
  * A voice whose gate cannot open (no strike, control at zero) and whose vactrol has gone dark for 100 ms is IDLE:
  * its oscillator and gate are not rendered at all, only the (cheap) modulation sources keep running so that a
@@ -42,6 +53,7 @@ typedef struct {
   float gl, gr, gs;            /* mixer gains at the end of the last chunk */
   float quiet;                 /* seconds the voice has been silent */
   int   idle;
+  float ng;                    /* the noise gain at the end of the last chunk (0 = no noise ran) */
 } voice;
 
 static voice vc[RP_TRACKS];
@@ -185,6 +197,8 @@ void rp_voice_render(float *l, float *r, float *send, int frames, float bpm)
     ST.svs_stage[t] = mo.svs_stage;
     src[RP_SRC_PRESET] = v->preset;
     for (int s = 0; s < RP_SRC_COUNT; s++) { if (!finite_f(src[s])) src[s] = 0.0f; ST.src[t][s] = src[s]; }
+    float fg = finite_f(mo.fg) ? c01(mo.fg) : 0.0f;
+    ST.fg[t] = fg;
 
     /* ---- the matrix ---- */
     float vscale = 1.0f - p[RP_LPG_VEL] * (1.0f - v->vel);              /* velocity through RP_LPG_VEL */
@@ -222,7 +236,14 @@ void rp_voice_render(float *l, float *r, float *send, int frames, float bpm)
       } else if (env_on && env_amt == 0) strike = 0.0f;   /* ... and the knob's bottom end is no strike at all */
       v->strike = 0;
     }
+    float fg_lpg = p[RP_FG_LPG] * 2.0f - 1.0f;                       /* exactly 0 at the centre */
+    if (fg_lpg != 0.0f) dst[RP_DST_LPG] += fg * fg_lpg * vscale;
     float cv = vd_clamp(p[RP_LPG_LEVEL] + dst[RP_DST_LPG], 0.0f, 1.5f);
+
+    /* the noise's gain at the end of this chunk; it ramps from the last chunk's (a burst cannot click) */
+    float ng0 = v->ng, ng1 = 0.0f;
+    if (p[RP_NOISE] > 0.0f) ng1 = rp_map_noise(p[RP_NOISE]) * (1.0f - p[RP_FG_NOISE] * (1.0f - fg));
+    v->ng = ng1;
 
     ST.gate[t] = v->gate;
     ST.note[t] = v->note_i;
@@ -238,6 +259,7 @@ void rp_voice_render(float *l, float *r, float *send, int frames, float bpm)
     /* ---- oscillator ---- */
     rp_osc_in oi;
     float pitch = v->cur + rp_map_tune_st(p[RP_TUNE]) + rp_map_fine_st(p[RP_FINE]) + v->bend + dst[RP_DST_PITCH] * 24.0f;
+    if (p[RP_FG_PITCH] != 0.5f) pitch += fg * rp_map_fg_pitch_st(p[RP_FG_PITCH]);
     oi.freq = vd_clamp(vd_mtof(vd_clamp(pitch, -36.0f, 140.0f)), 4.0f, sr_hz * 0.45f);
     for (int i = 0; i < RP_HARM; i++) oi.slider[i] = p[RP_H1 + i];
     oi.center = c01(p[RP_SCAN_CENTER] + dst[RP_DST_SCAN]);
@@ -257,6 +279,14 @@ void rp_voice_render(float *l, float *r, float *send, int frames, float bpm)
     oi.series = p[RP_SERIES];
     float buf[RP_MAX_CHUNK];
     rp_osc_render(t, &oi, buf, frames);
+
+    /* ---- the noise, into the gate's signal input next to the oscillator ---- */
+    if (ng0 > 0.0f || ng1 > 0.0f) {
+      float nb[RP_MAX_CHUNK];
+      rp_noise_render(t, rp_param_choice(RP_NOISE_COLOR, p[RP_NOISE_COLOR]), nb, frames);
+      float g = ng0, dg = (ng1 - ng0) * inv_n;
+      for (int i = 0; i < frames; i++) { g += dg; buf[i] += g * nb[i]; }
+    }
 
     /* ---- low pass gate ---- */
     rp_lpg_in li;

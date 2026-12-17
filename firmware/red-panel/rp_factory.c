@@ -40,7 +40,7 @@
 
 typedef struct { uint8_t p; float v; } fpar;
 typedef struct { uint8_t src, dst; int8_t amt; } froute;
-#define NPAR 28
+#define NPAR 32
 #define NROUTE 7
 #define END { 0xFF, 0.0f }
 typedef struct {
@@ -250,27 +250,32 @@ static const fsound SOUNDS[] = {
       { RP_LPG_VEL, 1.0f }, { RP_ENV_ATK, 1.0f }, { RP_ENV_DEC, 0.85f }, { RP_ENV_MODE, 0.5f }, { RP_RND_RATE, 0.2f },
       { RP_RND_SMOOTH, 1.0f }, { RP_FINE, 0.515f }, { RP_SEND, 0.35f }, { RP_LEVEL, 0.5f }, END },
     { { ENV, RP_DST_LPG, 50 }, { MOD, RP_DST_PAN, 25 }, { PRS, RP_DST_LPG, 40 } } },
-  /* ---- the 606 kit of MOTM FULL (C01 .. D03, notes/motm-full.md): a TR-606 read additively from the instrument's own
-     modules – no noise source, no samples: the "noise" is FM / AM / fold sidebands, the VCA the vactrol in GATE mode ---- */
-  { "606 KICK",                 /* a sine (H1 alone) whose pitch falls two octaves (ENV -> PITCH +100 = 24 st) through
-                                   the GATE vactrol; the click is the strike's FM at 16:1 (ENV -> FM), gone in ~20 ms */
-    { HARM(1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f), { RP_FOLD, 0.0f }, { RP_WOOD, 0.0f }, { RP_MOD_RATE, 1.0f },
-      { RP_LPG_MODE, 1.0f }, { RP_LPG_DECAY, 0.6f }, { RP_LPG_RESO, 0.0f }, { RP_LPG_VEL, 1.0f }, { RP_ENV_ATK, 0.0f },
-      { RP_ENV_DEC, 0.5f }, { RP_SEND, 0.0f }, { RP_LEVEL, 1.0f }, END },
-    { { ENV, RP_DST_LPG, 50 }, { ENV, RP_DST_PITCH, 100 }, { ENV, RP_DST_FM, 22 } } },
-  { "606 SNARE",                /* eight sliders an octave down, FM'd by a near-sine at an inharmonic ratio (index ~1.2,
-                                   more on the strike) and ring-modulated: a band of close sidebands 1 - 11 kHz; WOOD shell */
-    { HARM(0.785f, 0.42f, 0.717f, 0.839f, 0.035f, 0.877f, 0.099f, 0.909f), { RP_TUNE, 0.25f }, { RP_SCAN_TILT, 0.468f },
-      { RP_FOLD, 0.041f }, { RP_SYM, 0.614f }, { RP_WOOD, 0.392f }, { RP_WOOD_TONE, 0.0f }, { RP_MOD_RATE, 0.841f },
-      { RP_MOD_SHAPE, 0.166f }, { RP_FM, 0.383f }, { RP_AM, 0.311f }, { RP_LPG_MODE, 1.0f }, { RP_LPG_DECAY, 0.765f },
-      { RP_LPG_VEL, 1.0f }, { RP_ENV_DEC, 0.455f }, { RP_SEND, 0.0f }, { RP_LEVEL, 0.92f }, END },
-    { { ENV, RP_DST_LPG, 50 }, { ENV, RP_DST_FM, 20 } } },
-  { "606 HAT",                  /* the series (SERIES) tilted up, folded hard and FM'd + AM'd by a bent square at an odd
-                                   ratio: a dense metallic band 4 - 12 kHz; a short GATE vactrol */
-    { HARM(0.557f, 1.0f, 0.065f, 0.062f, 0.496f, 0.082f, 0.286f, 0.827f), { RP_TUNE, 0.542f }, { RP_SERIES, 1.0f },
-      { RP_SCAN_TILT, 0.764f }, { RP_FOLD, 0.8f }, { RP_SYM, 0.603f }, { RP_WOOD, 0.313f }, { RP_WOOD_TONE, 0.221f },
-      { RP_MOD_RATE, 0.717f }, { RP_MOD_SHAPE, 0.862f }, { RP_FM, 0.269f }, { RP_AM, 0.525f }, { RP_LPG_MODE, 1.0f },
-      { RP_LPG_DECAY, 0.395f }, { RP_LPG_VEL, 1.0f }, { RP_ENV_DEC, 0.27f }, { RP_SEND, 0.0f }, { RP_LEVEL, 1.0f }, END },
+  /* ---- the 606 kit of MOTM FULL (C01 .. D03, notes/motm-full.md, notes/noise-fg.md): a TR-606 read from the
+     instrument's own modules – the additive oscillator, the 266-style NOISE source and the 281-style function generator
+     (FG) – through the vactrol in GATE mode; no samples ---- */
+  { "606 KICK",                 /* a sine (H1 alone) whose pitch the FG pulls 30 semitones down (FG > PITCH, decay
+                                   ~200 ms: 228 -> 48 Hz at note 30), through the GATE vactrol; the click is the
+                                   strike's FM (ENV -> FM) on a 36 ms envelope */
+    { HARM(1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f), { RP_FOLD, 0.0f }, { RP_WOOD, 0.0f }, { RP_MOD_RATE, 0.865f },
+      { RP_LPG_MODE, 1.0f }, { RP_LPG_DECAY, 0.692f }, { RP_LPG_RESO, 0.0f }, { RP_LPG_VEL, 1.0f }, { RP_ENV_ATK, 0.0f },
+      { RP_ENV_DEC, 0.261f }, { RP_SEND, 0.0f }, { RP_LEVEL, 1.0f }, { RP_FG_DEC, 0.573f }, { RP_FG_PITCH, 0.898f }, END },
+    { { ENV, RP_DST_LPG, 50 }, { ENV, RP_DST_FM, 25 } } },
+  { "606 SNARE",                /* a tone (H1 + H3, 4 st down, FM'd at an inharmonic ratio) under a FLAT noise burst
+                                   that the FG opens on the strike (FG > NOISE 53 %, ~150 ms); COMBO vactrol */
+    { HARM(0.551f, 0.01f, 0.205f, 0.082f, 0.0f, 0.0f, 0.0f, 0.0f), { RP_TUNE, 0.4167f }, { RP_SCAN_TILT, 0.468f },
+      { RP_FOLD, 0.0f }, { RP_SYM, 0.614f }, { RP_WOOD, 0.0f }, { RP_WOOD_TONE, 0.0f }, { RP_MOD_RATE, 0.703f },
+      { RP_MOD_SHAPE, 0.166f }, { RP_FM, 0.394f }, { RP_AM, 0.311f }, { RP_LPG_MODE, 0.5f }, { RP_LPG_DECAY, 0.763f },
+      { RP_LPG_RESO, 0.0f }, { RP_LPG_VEL, 1.0f }, { RP_ENV_ATK, 0.0f }, { RP_ENV_DEC, 0.388f }, { RP_SEND, 0.0f },
+      { RP_LEVEL, 1.0f }, { RP_NOISE, 0.943f }, { RP_NOISE_COLOR, 0.5f }, { RP_FG_DEC, 0.545f }, { RP_FG_NOISE, 0.534f },
+      END },
+    { { ENV, RP_DST_LPG, 50 }, { PRS, RP_DST_FM, 30 } } },
+  { "606 HAT",                  /* the series (SERIES) folded and FM'd + AM'd by a bent square at an odd ratio – the
+                                   metallic body 4 - 12 kHz – with HIGH noise as the sizzle; a short GATE vactrol */
+    { HARM(0.557f, 1.0f, 0.065f, 0.062f, 0.496f, 0.082f, 0.286f, 0.827f), { RP_TUNE, 0.5417f }, { RP_SERIES, 1.0f },
+      { RP_SCAN_TILT, 0.760f }, { RP_FOLD, 0.687f }, { RP_SYM, 0.603f }, { RP_WOOD, 0.313f }, { RP_WOOD_TONE, 0.221f },
+      { RP_MOD_RATE, 0.754f }, { RP_MOD_SHAPE, 0.862f }, { RP_FM, 0.283f }, { RP_AM, 0.202f }, { RP_LPG_MODE, 1.0f },
+      { RP_LPG_DECAY, 0.410f }, { RP_LPG_VEL, 1.0f }, { RP_ENV_DEC, 0.196f }, { RP_SEND, 0.0f }, { RP_LEVEL, 1.0f },
+      { RP_NOISE, 0.894f }, { RP_NOISE_COLOR, 1.0f }, { RP_FG_DEC, 0.522f }, { RP_FG_NOISE, 0.272f }, END },
     { { ENV, RP_DST_LPG, 100 }, { PRS, RP_DST_FM, 30 } } },
   { "606 OPENHAT",              /* full sliders under heavy sine FM (index 8) + AM: a peak near 5.8 kHz with skirts, longer */
     { HARM(0.898f, 0.334f, 0.634f, 0.533f, 0.83f, 0.118f, 0.119f, 0.717f), { RP_TUNE, 0.479f }, { RP_SCAN_TILT, 0.525f },
@@ -278,17 +283,20 @@ static const fsound SOUNDS[] = {
       { RP_MOD_SHAPE, 0.0f }, { RP_FM, 1.0f }, { RP_AM, 0.55f }, { RP_LPG_MODE, 1.0f }, { RP_LPG_DECAY, 0.73f },
       { RP_LPG_VEL, 1.0f }, { RP_ENV_DEC, 0.344f }, { RP_SEND, 0.0f }, { RP_LEVEL, 1.0f }, END },
     { { ENV, RP_DST_LPG, 50 }, { PRS, RP_DST_FM, 30 } } },
-  { "606 CYMBAL",               /* the series, folded, FM'd by a sine at a non-integer ratio: line clusters 2 - 14 kHz */
-    { HARM(0.176f, 0.655f, 0.482f, 0.683f, 0.607f, 0.251f, 0.0f, 0.826f), { RP_TUNE, 0.313f }, { RP_SERIES, 1.0f },
-      { RP_SCAN_TILT, 0.577f }, { RP_FOLD, 0.728f }, { RP_SYM, 0.497f }, { RP_WOOD, 0.083f }, { RP_WOOD_TONE, 0.571f },
-      { RP_MOD_RATE, 0.524f }, { RP_MOD_SHAPE, 0.034f }, { RP_FM, 0.754f }, { RP_AM, 0.128f }, { RP_LPG_MODE, 1.0f },
-      { RP_LPG_DECAY, 0.528f }, { RP_LPG_VEL, 1.0f }, { RP_ENV_DEC, 0.514f }, { RP_SEND, 0.0f }, { RP_LEVEL, 1.0f }, END },
+  { "606 CYMBAL",               /* the series an octave up (TUNE +12 st), folded, FM'd + AM'd by a near-square
+                                   at a non-integer ratio – line clusters 4.5 - 14 kHz – over HIGH noise the FG lifts */
+    { HARM(0.0f, 0.266f, 0.315f, 0.544f, 0.409f, 0.188f, 0.921f, 0.720f), { RP_TUNE, 0.75f }, { RP_SERIES, 1.0f },
+      { RP_SCAN_TILT, 0.5f }, { RP_FOLD, 0.430f }, { RP_SYM, 0.497f }, { RP_WOOD, 0.083f }, { RP_WOOD_TONE, 0.571f },
+      { RP_MOD_RATE, 0.890f }, { RP_MOD_SHAPE, 0.728f }, { RP_FM, 0.335f }, { RP_AM, 0.482f }, { RP_LPG_MODE, 1.0f },
+      { RP_LPG_DECAY, 0.7f }, { RP_LPG_RESO, 0.3f }, { RP_LPG_VEL, 1.0f }, { RP_ENV_DEC, 0.303f }, { RP_SEND, 0.0f }, { RP_LEVEL, 1.0f },
+      { RP_NOISE, 0.732f }, { RP_NOISE_COLOR, 1.0f }, { RP_FG_DEC, 0.536f }, { RP_FG_NOISE, 0.205f }, END },
     { { ENV, RP_DST_LPG, 50 }, { PRS, RP_DST_FM, 30 } } },
-  { "606 TOM",                  /* the kick's recipe, a shorter and smaller fall (ENV -> PITCH +60 = 14 st), a little body */
+  { "606 TOM",                  /* the kick's recipe a fifth higher: the FG pulls 14 semitones in ~100 ms, a little body */
     { HARM(1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f), { RP_FOLD, 0.0f }, { RP_WOOD, 0.2f }, { RP_WOOD_TONE, 0.3f },
-      { RP_MOD_RATE, 1.0f }, { RP_LPG_MODE, 1.0f }, { RP_LPG_DECAY, 0.55f }, { RP_LPG_RESO, 0.0f }, { RP_LPG_VEL, 1.0f },
-      { RP_ENV_ATK, 0.0f }, { RP_ENV_DEC, 0.45f }, { RP_SEND, 0.05f }, { RP_LEVEL, 0.85f }, END },
-    { { ENV, RP_DST_LPG, 50 }, { ENV, RP_DST_PITCH, 60 }, { ENV, RP_DST_FM, 18 } } },
+      { RP_MOD_RATE, 0.865f }, { RP_LPG_MODE, 1.0f }, { RP_LPG_DECAY, 0.6f }, { RP_LPG_RESO, 0.0f }, { RP_LPG_VEL, 1.0f },
+      { RP_ENV_ATK, 0.0f }, { RP_ENV_DEC, 0.3f }, { RP_SEND, 0.05f }, { RP_LEVEL, 0.85f }, { RP_FG_DEC, 0.5f },
+      { RP_FG_PITCH, 0.770f }, END },
+    { { ENV, RP_DST_LPG, 50 }, { ENV, RP_DST_FM, 18 } } },
 };
 #define NSOUNDS ((int)(sizeof SOUNDS / sizeof SOUNDS[0]))
 #define SND_ACID292   19      /* the pool's order is permanent: append only */
@@ -924,7 +932,9 @@ static void motm_full(rp_pattern *p, int sec)
   p->sound[0].mtx_amt[RP_SRC_ENV][RP_DST_LPG] = MF_AMT;
   p->sound[0].p[RP_LEVEL] = MF_BASS_LV;                                   /* the drums' balance: the bass 4 dB down */
   for (int k = 0; k < 5; k++) rp_factory_sound(SND_606 + k, &p->sound[1 + k]);
-  p->sound[4].p[RP_LEVEL] = 0.5f; p->sound[5].p[RP_LEVEL] = 0.6f;         /* the open hat's tick and the cymbal under the hats */
+  /* the kit's balance (notes/noise-fg.md): snare, hat and cymbal 0.7 dB down (the noise made them louder than the first
+     kit), the open hat's tick 6 dB down; the drums sit 1.9 .. 2.3 dB under the bass, true peak -1.8 dBFS */
+  p->sound[2].p[RP_LEVEL] = 0.93f; p->sound[3].p[RP_LEVEL] = 0.92f; p->sound[4].p[RP_LEVEL] = 0.5f; p->sound[5].p[RP_LEVEL] = 0.92f;
   for (int t = 6; t < RP_TRACKS; t++) p->sound[t].p[RP_LEVEL] = 0.0f;
   s = &p->seq[0];
   for (int i = 0; i < nb; i++) {

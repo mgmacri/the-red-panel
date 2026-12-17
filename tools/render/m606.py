@@ -13,7 +13,11 @@
 #                                                       the reference's (notes/motm-full.md, kit scores)
 #   python3 tools/render/m606.py drums                  the drum transcription of the reference and of our chain
 #   python3 tools/render/m606.py level                  levels: sections RMS / true peak, drum / bass balance
-#   python3 tools/render/m606.py listen                 build/listen/motm-full*.wav, motm-ab-drums.wav, 606-kit.wav
+#   python3 tools/render/m606.py listen                 build/listen/motm-full*.wav (+ .m4a), motm-ab-drums.wav, 606-kit.wav,
+#                                                       606-kit-before-after.wav (M606_OLD = a build of the kit before;
+#                                                       or its pattern cached in build/render/out/m606_old_kit.npy), noise-fg-demo.wav
+#   python3 tools/render/m606.py score                  the kit's before -> after table (notes/noise-fg.md): every voice
+#                                                       through the same cost as the search; "before" from M606_OLD
 # Build first: sh tools/render/m606_build.sh  (-> build/render/m606)
 import os, subprocess, sys, json
 import numpy as np
@@ -230,10 +234,11 @@ VOICES = {"kick": (0, 30), "snare": (1, 55), "hat": (2, 66), "ohat": (3, 66), "c
 def render_voice(name, vel=1.0, total=0.6, extra=None):
     ids = [l.split("\t") for l in subprocess.run([M606, "list"], capture_output=True, text=True).stdout.strip().split("\n")]
     idx = [int(l[0]) for l in ids if len(l) > 1 and l[1] == "606 KICK"][0] + VOICES[name][0]
-    p = os.path.join(OUT, f"v606_{name}.f32")
+    p = os.path.join(OUT, f"v606_{name}.{os.getpid()}.f32")            # per process: searches run side by side
     env = dict(os.environ); env.update(extra or {})
     subprocess.run([M606, "sound", str(idx), str(VOICES[name][1]), str(vel), "0.05", str(total), p], check=True, env=env)
-    return load(p).mean(axis=1)
+    x = load(p).mean(axis=1); os.remove(p)
+    return x
 
 def kit_report(names=None, extra=None):
     for nm in names or ["kick", "snare", "hat", "ohat", "cym", "tom"]:
@@ -425,8 +430,93 @@ def listen():
     parts.append(drm[int(16 * 46 * OSTEP * SR):int(16 * 50 * OSTEP * SR)])
     kit = np.concatenate(parts); kit *= min(1.0, 10 ** (-1 / 20) / np.abs(kit).max())
     write_wav(os.path.join(LISTEN, "606-kit.wav"), kit, ch=1)
-    for f in ["motm-full.wav", "motm-full-fx.wav", "motm-ab-drums.wav", "606-kit.wav"]:
+    # before -> after: the kit's pattern (bars 46 .. 49) as it was, 0.5 s, as it is now; one gain for both
+    new = drm[int(16 * 46 * OSTEP * SR):int(16 * 50 * OSTEP * SR)]
+    cache = os.path.join(OUT, "m606_old_kit.npy")
+    old = kit_pattern(os.environ["M606_OLD"]) if os.environ.get("M606_OLD") else (np.load(cache) if os.path.exists(cache) else None)
+    files = ["motm-full.wav", "motm-full.m4a", "motm-full-fx.wav", "motm-full-fx.m4a", "motm-ab-drums.wav", "606-kit.wav"]
+    if old is not None:
+        np.save(cache, old)
+        ba = np.concatenate([old, np.zeros(int(0.5 * SR)), new]); ba *= min(1.0, 10 ** (-1 / 20) / np.abs(ba).max())
+        write_wav(os.path.join(LISTEN, "606-kit-before-after.wav"), ba, ch=1); files.append("606-kit-before-after.wav")
+    write_wav(os.path.join(LISTEN, "noise-fg-demo.wav"), noise_fg_demo(), ch=1); files.append("noise-fg-demo.wav")
+    m4a(os.path.join(LISTEN, "motm-full.wav")); m4a(os.path.join(LISTEN, "motm-full-fx.wav"))
+    for f in files:
         print(os.path.join(LISTEN, f), f"{os.path.getsize(os.path.join(LISTEN, f)) / 1e6:.1f} MB")
+
+# ---- the kit's score, before -> after (notes/noise-fg.md) ----------------------------------------------------------
+def kick_figures(x):
+    m = voice_metrics(x); xx = m['x']
+    pt = pitch_track(xx, (1, 5, 10, 15, 30, 60, 100, 160))
+    e_all = env_band(xx, 30, 16000); e_hf = env_band(xx, 2000, 8000)
+    return dict(peak=m['peak'], pitch=[round(v) for v in pt], decay=decay_times(e_all, ths=(-6, -10, -20)),
+                click=float(np.max(e_hf[:3]) - np.max(e_all[:3])), hf=decay_times(e_hf, ths=(-6, -10, -20)))
+
+def score(old=None):
+    old = old or os.environ.get("M606_OLD")
+    global M606
+    rows = []
+    for tag, binary in (("before", old), ("after", M606)):
+        if not binary or not os.path.exists(binary): continue
+        keep = M606; M606 = binary
+        for nm in ["kick", "snare", "hat", "ohat", "cym", "tom"]:
+            x = render_voice(nm)
+            if nm in ("kick", "tom"):
+                k = kick_figures(x)
+                print(f"{tag:6s} {nm:5s} peak {k['peak']:.1f} pitch {k['pitch']} decay {k['decay']} click {k['click']:.1f} dB HF {k['hf']}")
+            else:
+                c, parts, m, dt = voice_cost(nm, x)
+                r = REF_VOICE[nm]
+                ours = [float(np.interp(np.log2(c_), np.log2(TOB), m['toct'])) for c_ in r['toct']]
+                print(f"{tag:6s} {nm:5s} cost {c:.3f} " + " ".join(f"{k_} {float(v):.2f}" for k_, v in parts.items()) +
+                      f" centroid {m['centroid']:.0f} decay {dt}\n        1/3 oct " + " ".join(f"{int(c_)}:{o:.1f}" for c_, o in zip(r['toct'], ours)))
+        M606 = keep
+
+# ---- the listening files of the noise / FG pass (notes/noise-fg.md) -------------------------------------------------
+def render_notes(idx, total, events, ovr="", routes=None):
+    """`m606 notes`: one factory sound on track 1, dry; events (t, note, vel, len)"""
+    p = os.path.join(OUT, f"nfg_{os.getpid()}.f32")
+    env = dict(os.environ); env.pop("ROUTES", None); env["OVR"] = ovr
+    if routes: env["ROUTES"] = routes
+    subprocess.run([M606, "notes", str(idx), f"{total:.3f}", p] + [f"{t:.4f}:{n}:{v:.3f}:{l:.4f}:0" for t, n, v, l in events], check=True, env=env)
+    x = load(p).mean(axis=1); os.remove(p); return x
+
+def noise_fg_demo():
+    """the three noise colours through the gate (held open, then struck), an FG pitch sweep at three decays, FG CYCLE as an LFO"""
+    mute = "h1=0,h2=0,h3=0,h4=0,h5=0,h6=0,h7=0,h8=0,fold=0,wood=0,level=1,pan=0.5"
+    parts = []
+    for col in (0.0, 0.5, 1.0):                               # LOW, FLAT, HIGH: 1.5 s through the open gate, 4 strikes
+        parts.append(render_notes(0, 1.5, [(9.0, 60, 0.0, 0.01)],          # (a note after the end: `notes` wants one)
+                                  f"{mute},noise=1,noise_color={col},lpg_mode=0.5,lpg_level=0.75,lpg_decay=0.5"))
+        parts.append(render_notes(0, 2.2, [(0.05 + 0.5 * i, 60, 1.0, 0.05) for i in range(4)],
+                                  f"{mute},noise=1,noise_color={col},lpg_mode=0.5,lpg_decay=0.62,lpg_vel=1", "ENV:LPG:50"))
+        parts.append(np.zeros(int(0.4 * SR)))
+    sine = "h1=1,h2=0,h3=0,h4=0,h5=0,h6=0,h7=0,h8=0,fold=0,wood=0,fm=0,level=1,lpg_mode=1,lpg_vel=1,lpg_decay=0.7,lpg_reso=0"
+    for dec in (0.05, 0.2, 1.0):                              # FG -> PITCH +24 st, decay 50 ms / 200 ms / 1 s
+        v = np.log2(dec / 0.001) / np.log2(10000.0)
+        parts.append(render_notes(0, 2.6, [(0.05 + 0.65 * i, 36, 1.0, 0.3) for i in range(4)],
+                                  f"{sine},fg_pitch=0.8536,fg_dec={v:.4f},fg_atk=0", "ENV:LPG:60"))
+    parts.append(np.zeros(int(0.4 * SR)))
+    # FG CYCLE as an LFO: 150 ms up / 250 ms down, +2 st of vibrato and a tremolo through the gate, one held note
+    parts.append(render_notes(0, 4.5, [(0.05, 57, 1.0, 4.0)],
+                              f"{sine},lpg_level=0.35,lpg_mode=0.5,fg_mode=1,fg_atk={np.log2(150) / np.log2(10000):.4f},"
+                              f"fg_dec={np.log2(250) / np.log2(10000):.4f},fg_pitch={0.5 + 0.5 * np.sqrt(2 / 48):.4f},fg_lpg=0.8"))
+    x = np.concatenate(parts)
+    return x * min(1.0, 10 ** (-1 / 20) / np.abs(x).max())
+
+def kit_pattern(m606_bin):
+    """the drums alone for bars 46 .. 49 of the chain (the full kit), dry and mono"""
+    global M606
+    keep = M606; M606 = m606_bin
+    base = render_chain("kitp", solos="62")
+    M606 = keep
+    d = load(base + ".solo62.f32").mean(axis=1)
+    return d[int(16 * 46 * OSTEP * SR):int(16 * 50 * OSTEP * SR)]
+
+def m4a(wav):
+    out = wav[:-4] + ".m4a"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", wav, "-c:a", "aac", "-b:a", "160k", out], check=True)
+    return out
 
 def build():
     subprocess.run(["sh", os.path.join(HERE, "m606_build.sh")], check=True)
@@ -441,6 +531,7 @@ if __name__ == "__main__":
     elif c == "listen": listen()
     elif c == "chain": chain_measure(save_corr=len(sys.argv) > 2 and sys.argv[2] == "iter")
     elif c == "kit": kit_report(sys.argv[2:] or None)
+    elif c == "score": score()
     elif c == "search": search(sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 200, seed=int(os.environ.get("SEED", "1")), routes=os.environ.get("ROUTES"),
                                      fixed={k: float(x) for k, x in (kv.split("=") for kv in os.environ["FIXED"].split(","))} if os.environ.get("FIXED") else None)
     else: print(open(__file__).read().split("import os")[0])

@@ -15,6 +15,7 @@
  * The measurement tools behind the numbers: tools/render/ (render.c + analyse.py).
  */
 #include <stdio.h>
+#include <stddef.h>
 #include <string.h>
 #include <math.h>
 #include <stdlib.h>
@@ -95,7 +96,8 @@ static void test_sounds(void)
     CHECK(!bad, "%s: %d NaN / inf samples", nm, bad);
     /* plucks sit at -9 .. -5.5, sustained sounds (low crest factor) lower: the window leaves room for oscillator re-voicing */
     CHECK(pk >= -18.0 && pk <= -4.0, "%s: peak %.1f dBFS outside -18 .. -4", nm, pk);
-    CHECK(rms >= -32.0, "%s: loudest 200 ms only %.1f dBFS RMS (silent?)", nm, rms);
+    /* the 606 kit's cymbal is a ~100 ms hit (its level is checked at its own note in section 8) */
+    CHECK(rms >= (i >= 30 && i <= 35 ? -36.0 : -32.0), "%s: loudest 200 ms only %.1f dBFS RMS (silent?)", nm, rms);
     CHECK(dc < -40.0, "%s: DC %.1f dB re. peak", nm, dc);
     CHECK(!clip, "%s: %d samples at full scale", nm, clip);
     printf("  %-11s peak %6.1f  rms(200 ms) %6.1f  dc %6.1f\n", nm, pk, rms, dc);
@@ -331,15 +333,35 @@ static double pat_secs(const rp_pattern *p)           /* one pass at the project
 
 /* 5a. the data: every B pattern valid, the song's rows valid and ending, its sounds in place, the old content untouched */
 static uint32_t fnv(const void *d, size_t n, uint32_t h) { const uint8_t *b = d; for (size_t i = 0; i < n; i++) { h ^= b[i]; h *= 16777619u; } return h; }
+/* The hashes below were taken when a sound had 49 parameters (RP_SERIES the last). Parameters appended since (the noise
+   and the function generator, notes/noise-fg.md) grow the structs, so a sound is hashed in that layout – its first 49
+   parameters, then everything after p[] – and the appended ones must sit at their defaults: together that is "the
+   content is what it was". A pattern: its eight sounds so, then everything from seq[] on (unchanged layout). */
+#define P_LEGACY (RP_SERIES + 1)
+static int appended_ok = 1;
+static uint32_t fnv_snd(const rp_sound *o, uint32_t h)
+{
+  h = fnv(o->p, P_LEGACY * sizeof o->p[0], h);
+  h = fnv(o->mtx_amt, sizeof *o - offsetof(rp_sound, mtx_amt), h);
+  for (int i = P_LEGACY; i < RP_P_COUNT; i++) if (o->p[i] != RP_PARAM[i].def) appended_ok = 0;
+  return h;
+}
+static uint32_t fnv_pat(const rp_pattern *p, uint32_t h)
+{
+  for (int t = 0; t < RP_TRACKS; t++) h = fnv_snd(&p->sound[t], h);
+  return fnv(&p->seq, sizeof *p - offsetof(rp_pattern, seq), h);
+}
 static void test_song_data(void)
 {
   boot();
   /* the factory content that came before the song is bit-identical (sounds 0-22, A01-A04: hashes taken before it) */
   uint32_t h = 2166136261u;
-  for (int i = 0; i < 23; i++) { rp_sound o; rp_factory_sound(i, &o); h = fnv(&o, sizeof o, h); }
+  appended_ok = 1;
+  for (int i = 0; i < 23; i++) { rp_sound o; rp_factory_sound(i, &o); h = fnv_snd(&o, h); }
   CHECK(h == 0xfff0e51cu, "sounds 0-22 changed (hash %08x)", h);
   static const uint32_t PH[4] = { 0xc998f207u, 0xfedbda10u, 0x7e9e752du, 0xecc0478fu };
-  for (int i = 0; i < 4; i++) { uint32_t g = fnv(&RP.pat[i], sizeof RP.pat[i], 2166136261u); CHECK(g == PH[i], "A0%d changed (hash %08x)", i + 1, g); }
+  for (int i = 0; i < 4; i++) { uint32_t g = fnv_pat(&RP.pat[i], 2166136261u); CHECK(g == PH[i], "A0%d changed (hash %08x)", i + 1, g); }
+  CHECK(appended_ok, "sounds 0-22 / A01-A04: an appended parameter is not at its default");
   /* the song's sounds, appended after the 23 (ids are permanent) */
   static const char *const NEW[7] = { "ROOT", "PEDAL", "BLOOM", "GLASS", "HOLLOW", "AIR", "FULL SAW" };
   CHECK(rp_factory_sound_count() >= 30, "%d factory sounds, want 30", rp_factory_sound_count());
@@ -836,22 +858,34 @@ static void test_606_sounds(void)
 {
   boot();
   uint32_t h = 2166136261u;
-  for (int i = 23; i < 30; i++) { rp_sound o; rp_factory_sound(i, &o); h = fnv(&o, sizeof o, h); }
+  appended_ok = 1;
+  for (int i = 23; i < 30; i++) { rp_sound o; rp_factory_sound(i, &o); h = fnv_snd(&o, h); }
   CHECK(h == 0x0fe5ade9u, "sounds 23-29 changed (hash %08x)", h);
-  h = 2166136261u; for (int i = 16; i < 23; i++) h = fnv(&RP.pat[i], sizeof RP.pat[i], h);
+  h = 2166136261u; for (int i = 16; i < 23; i++) h = fnv_pat(&RP.pat[i], h);
+  CHECK(appended_ok, "sounds 23-29 / B01-B07: an appended parameter is not at its default");
   CHECK(h == 0xa5f4f1a8u, "B01-B07 changed (hash %08x)", h);
   h = 2166136261u; for (int r = 0; r < LAN_ROWS; r++) h = fnv(&RP.song[r], sizeof RP.song[r], h);
   CHECK(h == 0x410dcee2u, "song rows 1-7 changed (hash %08x)", h);
   CHECK(rp_factory_sound_count() >= K606 + 6, "%d factory sounds, want %d", rp_factory_sound_count(), K606 + 6);
   for (int i = 0; i < 6; i++) CHECK(!strcmp(rp_factory_sound_name(K606 + i), K606_NAMES[i]), "sound %d is '%s', want '%s'", K606 + i, rp_factory_sound_name(K606 + i), K606_NAMES[i]);
-  /* no noise, no samples: every voice is the harmonic oscillator through the vactrol in GATE mode */
-  for (int i = 0; i < 6; i++) { rp_sound o; rp_factory_sound(K606 + i, &o); CHECK(rp_param_choice(RP_LPG_MODE, o.p[RP_LPG_MODE]) == 2 && o.p[RP_LPG_VEL] == 1.0f, "%s: GATE mode, LPG VEL 1", K606_NAMES[i]); }
+  /* no samples: the harmonic oscillator (+ the NOISE source on snare, hats and cymbal) through the vactrol in GATE mode
+     (COMBO on the snare), LPG VEL 1; kick and tom fall by the FG (FG > PITCH), the snare's noise is an FG burst */
+  for (int i = 0; i < 6; i++) {
+    rp_sound o; rp_factory_sound(K606 + i, &o);
+    int md = rp_param_choice(RP_LPG_MODE, o.p[RP_LPG_MODE]);
+    CHECK((md == 2 || (i == 1 && md == 1)) && o.p[RP_LPG_VEL] == 1.0f, "%s: GATE mode (COMBO on the snare), LPG VEL 1", K606_NAMES[i]);
+    if (i == 0 || i == 5) CHECK(o.p[RP_NOISE] == 0.0f && rp_map_fg_pitch_st(o.p[RP_FG_PITCH]) > 10.0f && !(o.mtx_on[RP_SRC_ENV] >> RP_DST_PITCH & 1),
+                                "%s: a sine pulled by FG > PITCH (%.1f st), no noise", K606_NAMES[i], rp_map_fg_pitch_st(o.p[RP_FG_PITCH]));
+    if (i == 1) CHECK(o.p[RP_NOISE] > 0.5f && o.p[RP_FG_NOISE] > 0.3f && rp_param_choice(RP_NOISE_COLOR, o.p[RP_NOISE_COLOR]) == 1, "606 SNARE: an FG-shaped FLAT noise burst");
+    if (i == 2 || i == 4) CHECK(o.p[RP_NOISE] > 0.5f && rp_param_choice(RP_NOISE_COLOR, o.p[RP_NOISE_COLOR]) == 2 && o.p[RP_SERIES] == 1.0f,
+                                "%s: the additive metal (SERIES) with HIGH noise as the sizzle", K606_NAMES[i]);
+  }
 
   /* each voice alone, one hit at its note in the chain, velocity 1: level, length, and the character measured in the
-     reference (notes/motm-full.md s. 2): kick 165 -> 50 Hz; snare centroid 3.8 kHz, -20 dB in ~125 ms; hat 5.8 kHz,
-     -20 dB in ~40 ms; open hat 5.8 kHz, ~130 ms; cymbal 5.8 kHz */
+     reference (notes/motm-full.md s. 2, notes/noise-fg.md): kick 226 -> 47 Hz; snare centroid 3.8 kHz, -20 dB in
+     ~125 ms; hat 5.8 kHz, -20 dB in ~40 ms; open hat 5.8 kHz, ~130 ms; cymbal 5.8 kHz */
   static const int NOTE[6] = { 30, 55, 66, 66, 54, 42 };
-  static const float PK[6][2] = { { -8, -2 }, { -11, -5 }, { -12, -6 }, { -11, -4 }, { -8, -2 }, { -11, -5 } };
+  static const float PK[6][2] = { { -8, -2 }, { -10, -4 }, { -8, -2 }, { -11, -4 }, { -13, -7 }, { -11, -5 } };
   static const float D20[6][2] = { { 60, 160 }, { 100, 230 }, { 20, 70 }, { 80, 200 }, { 60, 180 }, { 40, 130 } };
   static const float CEN[6][2] = { { 0, 1e9f }, { 3000, 4700 }, { 4800, 7000 }, { 4500, 6500 }, { 4800, 7000 }, { 0, 1e9f } };
   for (int i = 0; i < 6; i++) {
@@ -866,7 +900,7 @@ static void test_606_sounds(void)
     if (i == 0 || i == 5) {
       double f0 = zc_hz(a + (int)(0.004f * SR), a + (int)(0.016f * SR)), f1 = zc_hz(a + (int)(0.1f * SR), a + (int)(0.18f * SR));
       printf(", pitch %.0f Hz -> %.0f Hz", f0, f1);
-      if (i == 0) CHECK(f0 >= 120.0 && f0 <= 260.0 && f1 >= 40.0 && f1 <= 70.0, "606 KICK: pitch %.0f -> %.0f Hz, 4 .. 16 ms -> 100 .. 180 ms (want ~150 -> ~50)", f0, f1);
+      if (i == 0) CHECK(f0 >= 180.0 && f0 <= 240.0 && f1 >= 40.0 && f1 <= 60.0, "606 KICK: pitch %.0f -> %.0f Hz, 4 .. 16 ms -> 100 .. 180 ms (want ~210 -> ~50)", f0, f1);
       else CHECK(f0 > 1.5 * f1 && f1 >= 70.0, "606 TOM: pitch %.0f -> %.0f Hz (a falling tom)", f0, f1);
     }
     printf("\n");

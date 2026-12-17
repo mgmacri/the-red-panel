@@ -24,6 +24,9 @@ const char *rp_map_pulse_div_name(int i);   /* "1/8T" */
 float rp_map_rnd_hz(float v);         /* RP_RND_RATE: 0.05..50 Hz */
 float rp_map_porta_s(float v);        /* RP_PORTA: 0..2 s (0 = off) */
 float rp_map_level(float v);          /* RP_LEVEL: linear gain 0..1 (square law) */
+float rp_map_fg_s(float v);           /* RP_FG_ATK / RP_FG_DEC: 0.001..10 s (exp) */
+float rp_map_fg_pitch_st(float v);    /* RP_FG_PITCH: -48..+48 semitones, 48 b |b| with b = 2v - 1 (0.5 = exactly 0) */
+float rp_map_noise(float v);          /* RP_NOISE: gain 0..1 on rp_noise_render's level (square law, as RP_LEVEL) */
 
 /* the inverses (natural -> normalised, clamped to 0..1) – for the factory tables, the tests and editors */
 float rp_unmap_tune_st(float st);
@@ -38,6 +41,9 @@ float rp_unmap_pulse_div(int i);
 float rp_unmap_rnd_hz(float hz);
 float rp_unmap_porta_s(float s);
 float rp_unmap_level(float gain);
+float rp_unmap_fg_s(float s);
+float rp_unmap_fg_pitch_st(float st);
+float rp_unmap_noise(float gain);
 
 /* rp_param_format_snd() and rp_voice_frames() are part of the contract now: rp.h. */
 

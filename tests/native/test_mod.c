@@ -1,11 +1,15 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Native tests of rp_mod.c: envelope stage timings per mode (44.1k and 96k, fixed and ragged chunks), the pulser's
- * period FREE and SYNC, the random source's statistics and smoothness, the sequential voltage source's stepping.
+ * period FREE and SYNC, the random source's statistics and smoothness, the sequential voltage source's stepping;
+ * the function generator (times at both ends of its range, its three modes, retriggers without a jump, triggers per
+ * RP_ENV_TRIG) and the noise (each colour's slope within +-1 dB of +-3 dB/oct from 50 Hz to 15 kHz at 44.1 / 48 / 96 kHz,
+ * equal RMS, repeatable, independent between tracks).
  *   sh tests/native/run.sh tests/native/test_mod.c firmware/red-panel/rp_mod.c firmware/red-panel/rp_params.c \
  *      firmware/red-panel/rp_factory.c firmware/red-panel/rp_core.c tests/native/stub_seq_for_voice.c
  */
 #include <stdio.h>
 #include <math.h>
+#include <string.h>
 #include "rp_map.h"
 
 static int fails;
@@ -272,6 +276,209 @@ static void svs(void)
   CHECK(ok && stage >= 0, "SVS follows the pulser");
 }
 
+/* ---- the function generator ------------------------------------------------------------------------------------ */
+/* ticks of n frames until `seconds`; returns the first time (s) at which pred(fg) held, or -1 */
+static float fg_tick(int n, rp_mod_out *o) { rp_mod_tick(0, p, 120, n, o); return (float)n / SR; }
+
+static void fg_times(float sr)
+{
+  /* the ends of the range: 1 ms and 10 s, attack and decay, within 10 % (ticks of 1 frame for the short ones) */
+  static const float T[2] = { 0.001f, 10.0f };
+  for (int k = 0; k < 2; k++) {
+    start(sr);
+    p[RP_FG_ATK] = rp_unmap_fg_s(T[k]); p[RP_FG_DEC] = rp_unmap_fg_s(T[k]);
+    CHECK(near(rp_map_fg_s(p[RP_FG_ATK]), T[k], 0.001f), "fg map %g s", T[k]);
+    rp_mod_out o; int n = k ? 32 : 1;
+    rp_mod_gate(0, 1, 1);
+    /* the top is the tick where it stops rising (the decay may begin within the same tick) */
+    float t = 0, t_top = -1, t_end = -1, prev = 0, tp = 0; int mono = 1;
+    for (int guard = 0; t < 3.0f * T[k] && guard < 4000000; guard++) {
+      tp = t; t += fg_tick(n, &o);
+      if (guard == 0) rp_mod_gate(0, 0, 0);                         /* TRANSIENT: the gate's length does not matter */
+      if (t_top < 0 && o.fg < prev) t_top = tp;
+      if (t_top >= 0 && t_end < 0 && o.fg <= 0.0f) t_end = t;
+      if (t_top >= 0 && o.fg > prev) mono = 0;
+      CHECK(o.fg >= 0.0f && o.fg <= 1.0f, "fg out of range %g", o.fg);
+      prev = o.fg;
+    }
+    CHECK(mono, "fg: attack rises, decay falls (%g s)", T[k]);
+    CHECK(near(t_top, T[k], 0.1f), "sr %g: FG attack %g s, want %g", sr, t_top, T[k]);
+    CHECK(near(t_end - t_top, T[k], 0.1f), "sr %g: FG decay %g s, want %g", sr, t_end - t_top, T[k]);
+  }
+  /* the attack is linear: half way at half the time; the decay's shape is the envelope's (-6 dB near 17 % of it) */
+  start(sr);
+  p[RP_FG_ATK] = rp_unmap_fg_s(0.1f); p[RP_FG_DEC] = rp_unmap_fg_s(1.0f);
+  rp_mod_out o; float t = 0, at_half = -1, dec_half = -1;
+  rp_mod_gate(0, 1, 1);
+  while (t < 1.5f) {
+    t += fg_tick(16, &o);
+    if (at_half < 0 && o.fg >= 0.5f) at_half = t;
+    if (t > 0.1001f && dec_half < 0 && o.fg <= 0.5f) dec_half = t - rp_map_fg_s(p[RP_FG_ATK]);
+  }
+  CHECK(near(at_half, 0.05f, 0.03f), "FG attack is linear: 50 %% at %g s, want 0.05", at_half);
+  CHECK(dec_half > 0.12f && dec_half < 0.20f, "FG decay: 50 %% after %g s of a 1 s decay (exponential-looking)", dec_half);
+}
+
+static void fg_modes(void)
+{
+  rp_mod_out o;
+  /* SUSTAINED holds at the top while the gate is high, then decays */
+  start(48000);
+  p[RP_FG_MODE] = rp_param_from_choice(RP_FG_MODE, 1); p[RP_FG_ATK] = rp_unmap_fg_s(0.01f); p[RP_FG_DEC] = rp_unmap_fg_s(0.05f);
+  rp_mod_gate(0, 1, 1);
+  float t = 0; int held = 1;
+  while (t < 0.5f) { t += tick(0, 120, &o); if (t > 0.02f && o.fg < 0.9999f) held = 0; }
+  CHECK(held, "FG SUSTAINED holds at the top while the gate is high");
+  rp_mod_gate(0, 0, 0); t = 0;
+  while (t < 0.06f) t += tick(0, 120, &o);
+  CHECK(o.fg == 0.0f, "FG SUSTAINED decays after the gate (%g)", o.fg);
+  /* TRANSIENT does not hold */
+  start(48000);
+  p[RP_FG_ATK] = rp_unmap_fg_s(0.01f); p[RP_FG_DEC] = rp_unmap_fg_s(0.05f);
+  rp_mod_gate(0, 1, 1); t = 0;
+  while (t < 0.1f) t += tick(0, 120, &o);
+  CHECK(o.fg == 0.0f, "FG TRANSIENT ignores a held gate (%g)", o.fg);
+  /* CYCLE: an LFO while the gate is high, its period attack + decay; it stops at the end of a cycle once released */
+  start(48000);
+  p[RP_FG_MODE] = rp_param_from_choice(RP_FG_MODE, 2); p[RP_FG_ATK] = rp_unmap_fg_s(0.04f); p[RP_FG_DEC] = rp_unmap_fg_s(0.06f);
+  rp_mod_gate(0, 1, 1); t = 0;
+  int tops = 0, rising = 1; float first = -1, last = -1, prev = 0;
+  while (t < 1.0f) {
+    t += tick(1, 120, &o);
+    if (rising && o.fg < prev) { tops++; if (first < 0) first = t; last = t; rising = 0; }
+    if (o.fg > prev) rising = 1;
+    prev = o.fg;
+  }
+  CHECK(tops >= 9 && tops <= 11, "FG CYCLE: %d cycles in 1 s, want 10", tops);
+  CHECK(tops > 1 && near((last - first) / (float)(tops - 1), 0.1f, 0.05f), "FG CYCLE period %g s, want 0.1", (last - first) / (float)(tops - 1));
+  rp_mod_gate(0, 0, 0); t = 0;
+  while (t < 0.2f) t += tick(0, 120, &o);
+  CHECK(o.fg == 0.0f, "FG CYCLE stops with the gate (%g)", o.fg);
+  /* a retrigger starts the attack from where it is: no jump, whatever the moment */
+  start(48000);
+  p[RP_FG_ATK] = rp_unmap_fg_s(0.002f); p[RP_FG_DEC] = rp_unmap_fg_s(0.08f);
+  float worst = 0; prev = 0; t = 0;
+  for (int i = 0; t < 2.0f; i++) {
+    if (rnd(40) == 0) rp_mod_gate(0, 1, 1);
+    float dt = tick(1, 120, &o);                                    /* ragged chunks */
+    float slope = fabsf(o.fg - prev) / dt;                          /* per second */
+    if (slope * 0.002f > worst) worst = slope * 0.002f;             /* the step over a 2 ms attack */
+    prev = o.fg; t += dt;
+  }
+  CHECK(worst <= 1.05f, "FG retrigger: no faster than its attack (%.2f of full scale per attack time)", worst);
+  /* triggers: RP_ENV_TRIG = PULSER fires it from the pulser (gate high), not from a note; KEY not from the pulser */
+  start(48000);
+  p[RP_FG_DEC] = rp_unmap_fg_s(0.005f);
+  p[RP_ENV_TRIG] = rp_param_from_choice(RP_ENV_TRIG, 1);
+  rp_mod_gate(0, 1, 1); tick(0, 120, &o);
+  CHECK(o.fg == 0.0f, "E.TRIG PULSER: a note alone does not fire the FG");
+  p[RP_PULSE_MODE] = rp_param_from_choice(RP_PULSE_MODE, 1); p[RP_PULSE_RATE] = rp_unmap_pulse_hz(10.0f);
+  tick(0, 120, &o);
+  CHECK(o.pulse_fired && o.fg > 0.0f, "E.TRIG PULSER: the pulser fires the FG");
+  start(48000);
+  p[RP_FG_DEC] = rp_unmap_fg_s(0.005f);
+  p[RP_PULSE_MODE] = rp_param_from_choice(RP_PULSE_MODE, 1); p[RP_PULSE_RATE] = rp_unmap_pulse_hz(10.0f);
+  rp_mod_gate(0, 1, 0);                                             /* gate high, no strike */
+  tick(0, 120, &o);
+  CHECK(o.pulse_fired && o.fg == 0.0f, "E.TRIG KEY: the pulser does not fire the FG");
+}
+
+/* ---- the noise -------------------------------------------------------------------------------------------------- */
+static void fft(double *re, double *im, int n)                      /* in place, radix 2 */
+{
+  for (int i = 1, j = 0; i < n; i++) {
+    int b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b;
+    if (i < j) { double t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
+  }
+  for (int len = 2; len <= n; len <<= 1) {
+    double a = -6.283185307179586 / len, wr = cos(a), wi = sin(a);
+    for (int i = 0; i < n; i += len) {
+      double cr = 1, ci = 0;
+      for (int k = 0; k < len / 2; k++) {
+        double ur = re[i + k], ui = im[i + k], vr = re[i + k + len / 2] * cr - im[i + k + len / 2] * ci, vi = re[i + k + len / 2] * ci + im[i + k + len / 2] * cr;
+        re[i + k] = ur + vr; im[i + k] = ui + vi; re[i + k + len / 2] = ur - vr; im[i + k + len / 2] = ui - vi;
+        double t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t;
+      }
+    }
+  }
+}
+
+#define NFFT 32768
+static double psd[NFFT / 2], fre[NFFT], fim[NFFT];
+static float nbuf[NFFT];
+
+static void noise_block(int track, int color, float *out, int n)
+{
+  for (int i = 0; i < n; i += RP_MAX_CHUNK) rp_noise_render(track, color, out + i, n - i < RP_MAX_CHUNK ? n - i : RP_MAX_CHUNK);
+}
+
+static void noise_colours(float sr)
+{
+  static const char *const NAME[3] = { "LOW", "FLAT", "HIGH" };
+  for (int c = 0; c < 3; c++) {
+    rp_mod_init(sr);
+    memset(psd, 0, sizeof psd);
+    double e = 0; int segs = 24;
+    noise_block(0, c, nbuf, 4096);                                  /* let the filter settle */
+    for (int sgm = 0; sgm < segs; sgm++) {
+      noise_block(0, c, nbuf, NFFT);
+      for (int i = 0; i < NFFT; i++) {
+        double w = 0.5 - 0.5 * cos(6.283185307179586 * i / NFFT);
+        fre[i] = nbuf[i] * w; fim[i] = 0; e += (double)nbuf[i] * nbuf[i];
+      }
+      fft(fre, fim, NFFT);
+      for (int k = 0; k < NFFT / 2; k++) psd[k] += fre[k] * fre[k] + fim[k] * fim[k];
+    }
+    float rms = (float)sqrt(e / ((double)segs * NFFT));
+    CHECK(fabsf(20.0f * log10f(rms / RP_NOISE_RMS)) < 0.3f, "sr %g %s: RMS %.4f, want %.4f (equal for every colour)", sr, NAME[c], rms, RP_NOISE_RMS);
+    /* third-octave bands 50 Hz .. 15 kHz: the density against a straight line of the colour's slope, offset removed */
+    double dev[32]; int nb = 0; double mean = 0;
+    for (double fc = 50.0; fc <= 15001.0; fc *= 1.2599210498948732) {
+      int a = (int)(fc / 1.122462 * NFFT / sr), b = (int)(fc * 1.122462 * NFFT / sr);
+      double s = 0; for (int k = a; k <= b; k++) s += psd[k];
+      double d = 10.0 * log10(s / (b - a + 1)) - (c - 1) * 3.0103 * log2(fc / 1000.0);
+      dev[nb++] = d; mean += d;
+    }
+    mean /= nb; double worst = 0;
+    for (int i = 0; i < nb; i++) if (fabs(dev[i] - mean) > worst) worst = fabs(dev[i] - mean);
+    printf("  noise %-4s at %5.0f Hz: RMS %.4f, worst deviation from %+d dB/oct over 50 Hz - 15 kHz: %.2f dB\n", NAME[c], sr, rms, (c - 1) * 3, worst);
+    CHECK(worst <= 1.0, "sr %g %s: the slope deviates %.2f dB from %+d dB/oct (50 Hz - 15 kHz)", sr, NAME[c], worst, (c - 1) * 3);
+  }
+}
+
+static void noise_tracks(void)
+{
+  /* repeatable from init; independent between tracks (cross-correlation ~ 0 at any small lag); finite */
+  /* LOW's long memory leaves fewer independent samples per second: it gets the longer run (the bound is ~4 sigma) */
+#define NX 262144
+  static float a[NX], b[NX], a2[NX];
+  for (int c = 0; c < 3; c++) {
+    rp_mod_init(48000); noise_block(0, c, a, NX); noise_block(1, c, b, NX);
+    rp_mod_init(48000); noise_block(0, c, a2, NX);
+    CHECK(!memcmp(a, a2, sizeof a), "colour %d: the noise is not repeatable from init", c);
+    double ea = 0, eb = 0; int fin = 1;
+    for (int i = 0; i < NX; i++) { ea += (double)a[i] * a[i]; eb += (double)b[i] * b[i]; if (!isfinite(a[i]) || !isfinite(b[i])) fin = 0; }
+    CHECK(fin, "colour %d: NaN / inf in the noise", c);
+    double worst = 0;
+    for (int lag = -64; lag <= 64; lag++) {
+      double x = 0;
+      for (int i = 64; i < NX - 64; i++) x += (double)a[i] * b[i + lag];
+      x /= sqrt(ea * eb); if (fabs(x) > worst) worst = fabs(x);
+    }
+    CHECK(worst < (c ? 0.01 : 0.03), "colour %d: tracks 1 and 2 correlate (%.3f)", c, worst);
+    printf("  noise colour %d: |cross-correlation| tracks 1-2, lags +-64: max %.4f\n", c, worst);
+  }
+  /* every track's noise differs from every other's */
+  rp_mod_init(48000);
+  static float tr[RP_TRACKS][256];
+  for (int t = 0; t < RP_TRACKS; t++) noise_block(t, 1, tr[t], 256);
+  int same = 0;
+  for (int t = 0; t < RP_TRACKS; t++) for (int u = t + 1; u < RP_TRACKS; u++) if (!memcmp(tr[t], tr[u], sizeof tr[t])) same++;
+  CHECK(!same, "%d pairs of tracks share their noise", same);
+  /* out-of-range calls do nothing */
+  rp_noise_render(-1, 1, a, 32); rp_noise_render(RP_TRACKS, 1, a, 32); rp_noise_render(0, 7, a, 0);
+}
+
 int main(void)
 {
   RP_SR = 48000.0f; rp_core_init();
@@ -282,6 +489,10 @@ int main(void)
   pulser(44100); pulser(96000);
   random_src();
   svs();
+  fg_times(44100); fg_times(96000);
+  fg_modes();
+  noise_colours(44100); noise_colours(48000); noise_colours(96000);
+  noise_tracks();
   /* out-of-range calls are ignored */
   rp_mod_out o; rp_mod_gate(-1, 1, 1); rp_mod_gate(99, 1, 1); rp_mod_reset(-3); rp_mod_tick(42, p, 120, 32, &o);
   printf(fails ? "FAIL test_mod (%d)\n" : "PASS test_mod\n", fails);

@@ -19,14 +19,39 @@
  *             the move, the "fluctuating" voltage.
  *   SVS       the sequential voltage source: 3, 4 or 5 stage sliders, stepped by the key gates or by the pulser.
  *
+ *   FG        one channel of a Buchla 281-style function generator (appended, notes/noise-fg.md): a second, independent
+ *             envelope. Linear attack from wherever it is (a retrigger never jumps), then the same exponential-looking
+ *             decay as the envelope's, which lands on 0 exactly at RP_FG_DEC. TRANSIENT runs attack + decay whatever the
+ *             gate does; SUSTAINED holds at the top while the gate is high; CYCLE starts over at the end of each decay
+ *             while the gate is high (an LFO / clock; tied to the gate for the reason the envelope's cycle is). It
+ *             fires on the events RP_ENV_TRIG picks for the envelope (KEY / PULSER / BOTH), not on the envelope's own
+ *             cycle. Not a matrix source: the voice applies it through dedicated depths (RP_FG_PITCH / _LPG / _NOISE).
+ *   NOISE     the noise section of a Buchla 266-style source of uncertainty (appended): rp_noise_render() makes audio-
+ *             rate noise per track – white from a xorshift32 generator seeded from the track index (renders are
+ *             repeatable; tracks are independent), coloured to -3 dB/oct (LOW) or +3 dB/oct (HIGH) by a cascade of five
+ *             first-order pole / zero sections (corners fitted numerically for 50 Hz - 15 kHz, within +-0.25 dB at
+ *             44.1 / 48 / 96 kHz; HIGH is the exact inverse of LOW). Each colour is scaled to the same RMS at init.
+ *
  * rp_mod_tick() runs once per audio chunk (<= 32 frames), so time is counted in seconds per tick and stage changes
  * carry their remainder over: timings do not depend on the chunk size or the sample rate. The only transcendental
- * maths per tick is one vd_exp2 for the decay shape; the five rate / time mappings are cached per track.
+ * maths per tick is one vd_exp2 for each decay shape that is running; the rate / time mappings are cached per track.
  */
 #include "rp_map.h"
 
 enum { E_IDLE, E_ATK, E_SUS, E_DEC };
-enum { C_ATK, C_SUS, C_DEC, C_PULSE, C_RND, C_N };
+enum { C_ATK, C_SUS, C_DEC, C_PULSE, C_RND, C_FGA, C_FGD, C_N };
+
+/* ---- the noise (per track; only ever run while a track's noise is up) ---- */
+#define NZ_SEC 5
+/* LOW's corners in Hz: poles and zeros of (1 - z_i / z) / (1 - p_i / z), each pair -6 dB/oct between its pole and zero,
+   alternating to an average of -3 dB/oct. Fitted with a 20 Hz floor (below that LOW stays flat: no sub-audio rumble
+   into the gate), the fit's worst deviation from a straight -3 dB/oct line 50 Hz - 15 kHz: 0.08 dB at 48 kHz. */
+static const float NZ_POLE[NZ_SEC] = { 20.0f, 79.9f, 289.0f, 1144.1f, 5680.8f };
+static const float NZ_ZERO[NZ_SEC] = { 43.0f, 150.5f, 566.4f, 2434.0f, 16883.6f };
+typedef struct { uint32_t s; float x1[2][NZ_SEC], y1[2][NZ_SEC]; } noise_t;   /* [0 LOW, 1 HIGH] */
+static noise_t nz[RP_TRACKS];
+static float nz_p[NZ_SEC], nz_z[NZ_SEC];        /* the sections' coefficients at this sample rate */
+static float nz_gain[3];                        /* LOW, FLAT, HIGH: to RP_NOISE_RMS */
 
 typedef struct {
   int   gate, key_trig;
@@ -40,6 +65,8 @@ typedef struct {
   vd_noise rng;
   int   svs;                   /* the stage, -1 = before the first step */
   int   was_playing;
+  int   fg_stage;              /* the function generator: E_* (E_SUS = held at the top, SUSTAINED only) */
+  float fg, fg_t, fg_from;     /* its output, the phase 0..1 of its decay, the level the decay started from */
   float cv[C_N], cm[C_N];      /* cache: normalised value -> mapped value */
 } mod_t;
 
@@ -55,10 +82,57 @@ static void reset(mod_t *m, int track)
   for (int i = 0; i < C_N; i++) m->cv[i] = -1.0f;
 }
 
+/* one sample of the colour filter: LOW runs the sections as written, HIGH with poles and zeros swapped (its inverse) */
+static inline float nz_filter(noise_t *n, int high, float x)
+{
+  for (int i = 0; i < NZ_SEC; i++) {
+    const float a = high ? nz_p[i] : nz_z[i], b = high ? nz_z[i] : nz_p[i];
+    const float y = x - a * n->x1[high][i] + b * n->y1[high][i];
+    n->x1[high][i] = x; n->y1[high][i] = y; x = y;
+  }
+  return x;
+}
+
+static void noise_seed(int t)
+{
+  memset(&nz[t], 0, sizeof nz[t]);
+  nz[t].s = 0x2545F491u * (uint32_t)(t + 1) ^ 0xA511E9B3u;    /* not RANDOM's seed: the two must not move together */
+}
+
 void rp_mod_init(float sr)
 {
-  inv_sr = 1.0f / (sr > 1000.0f ? sr : 48000.0f);
+  float s = sr > 1000.0f ? sr : 48000.0f;
+  inv_sr = 1.0f / s;
   for (int t = 0; t < RP_TRACKS; t++) { md[t].rng.s = 0; reset(&md[t], t); }
+  /* matched z: a corner at f Hz is the root e^(-2 pi f / sr) */
+  for (int i = 0; i < NZ_SEC; i++) {
+    nz_p[i] = vd_exp2(-9.0647202f * NZ_POLE[i] * inv_sr);
+    nz_z[i] = vd_exp2(-9.0647202f * NZ_ZERO[i] * inv_sr);
+  }
+  /* each colour's RMS for unit white: the energy of its impulse response (0.5 s holds all of it: the slowest root
+     lets go within ~10 ms), times the uniform generator's 1/3 */
+  for (int high = 0; high < 2; high++) {
+    noise_t n; memset(&n, 0, sizeof n);
+    double e = 0.0;
+    int len = (int)(0.5f * s);
+    for (int k = 0; k < len; k++) { float y = nz_filter(&n, high, k == 0 ? 1.0f : 0.0f); e += (double)y * (double)y; }
+    nz_gain[high ? 2 : 0] = RP_NOISE_RMS / vd_sqrt((float)(e / 3.0));
+  }
+  nz_gain[1] = RP_NOISE_RMS / 0.57735027f;
+  for (int t = 0; t < RP_TRACKS; t++) noise_seed(t);
+}
+
+void rp_noise_render(int track, int color, float *out, int frames)
+{
+  if (track < 0 || track >= RP_TRACKS || frames <= 0) return;
+  if (frames > RP_MAX_CHUNK) frames = RP_MAX_CHUNK;
+  noise_t *n = &nz[track];
+  vd_noise g = { n->s };
+  color = color < 0 ? 0 : (color > 2 ? 2 : color);
+  const float k = nz_gain[color];
+  if (color == 1) for (int i = 0; i < frames; i++) out[i] = k * vd_noise_next(&g);
+  else for (int i = 0; i < frames; i++) out[i] = k * nz_filter(n, color == 2, vd_noise_next(&g));
+  n->s = g.s;
 }
 
 void rp_mod_reset(int track)
@@ -83,6 +157,8 @@ static float cached(mod_t *m, int which, float v)
       case C_SUS:   m->cm[which] = rp_map_sus_s(v); break;
       case C_DEC:   m->cm[which] = rp_map_dec_s(v); break;
       case C_PULSE: m->cm[which] = rp_map_pulse_hz(v); break;
+      case C_FGA:
+      case C_FGD:   m->cm[which] = rp_map_fg_s(v); break;
       default:      m->cm[which] = rp_map_rnd_hz(v); break;
     }
   }
@@ -95,7 +171,7 @@ static float dec_shape(float ph) { return (vd_exp2(-6.0f * ph) - 0.015625f) * (1
 void rp_mod_tick(int track, const float *p, float bpm, int frames, rp_mod_out *out)
 {
   out->env = out->pulser = out->random = out->svs = 0.0f;
-  out->pulse_fired = out->env_fired = 0; out->svs_stage = 0;
+  out->pulse_fired = out->env_fired = 0; out->svs_stage = 0; out->fg = 0.0f;
   if (track < 0 || track >= RP_TRACKS || frames <= 0) return;
   mod_t *m = &md[track];
   float dt = (float)frames * inv_sr;
@@ -158,6 +234,41 @@ void rp_mod_tick(int track, const float *p, float bpm, int frames, rp_mod_out *o
     if (m->level > 1.0f) m->level = 1.0f;
   }
   out->env = m->level;
+
+  /* ---- FUNCTION GENERATOR (281-style, one channel): fired by what fires the envelope, not by its cycle ---- */
+  {
+    int fmode = rp_param_choice(RP_FG_MODE, p[RP_FG_MODE]);
+    if ((tmode != 1 && key) || (tmode != 0 && fired && m->gate)) m->fg_stage = E_ATK;
+    if (m->fg_stage != E_IDLE) {
+      float atk = cached(m, C_FGA, p[RP_FG_ATK]), dec = cached(m, C_FGD, p[RP_FG_DEC]);
+      float rem = dt;
+      for (int guard = 0; guard < 8 && rem > 0.0f; guard++) {
+        if (m->fg_stage == E_ATK) {
+          float need = (1.0f - m->fg) * atk;
+          if (rem < need) { m->fg += rem / atk; rem = 0.0f; }
+          else {
+            rem -= need; m->fg = 1.0f;
+            if (fmode == 1 && m->gate) m->fg_stage = E_SUS;
+            else { m->fg_stage = E_DEC; m->fg_t = 0.0f; m->fg_from = 1.0f; }
+          }
+        } else if (m->fg_stage == E_SUS) {
+          if (fmode == 1 && m->gate) rem = 0.0f;
+          else { m->fg_stage = E_DEC; m->fg_t = 0.0f; m->fg_from = m->fg; }
+        } else if (m->fg_stage == E_DEC) {
+          float left = (1.0f - m->fg_t) * dec;
+          if (rem < left) { m->fg_t += rem / dec; rem = 0.0f; m->fg = m->fg_from * dec_shape(m->fg_t); }
+          else {
+            rem -= left; m->fg = 0.0f;
+            if (fmode == 2 && m->gate) m->fg_stage = E_ATK;
+            else { m->fg_stage = E_IDLE; rem = 0.0f; }
+          }
+        } else rem = 0.0f;
+      }
+      if (!(m->fg > 0.0f)) m->fg = 0.0f;
+      if (m->fg > 1.0f) m->fg = 1.0f;
+    }
+    out->fg = m->fg;
+  }
 
   /* ---- RANDOM ---- */
   int draw = key || out->env_fired;
