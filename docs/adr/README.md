@@ -5,7 +5,7 @@
 > - **What this is.** The list of design decisions for THE RED PANEL. Each record is one short page: context, decision, consequences, alternatives.
 > - **Why.** So that nobody has to guess why the contract (`rp.h`, `rp_ui.h`) is the way it is.
 > - **How to add one.** Copy [`0000-template.md`](0000-template.md). Rules are in [`../playbook/design-review.md`](../playbook/design-review.md).
-> - **Size.** 24 records (0001 to 0024). 0016 to 0021 were written on 16 Dec 2026 for decisions made during the build; 0022 to 0024 on 17 Dec 2026.
+> - **Size.** 25 records (0001 to 0025). 0016 to 0021 were written on 16 Dec 2026 for decisions made during the build; 0022 to 0025 on 17 Dec 2026.
 > - **Status words.** `accepted` = in force. `proposed` = written down, waiting for the integrator or the owner. `superseded` = replaced by a later record.
 
 | ADR | Decision | Status |
@@ -33,7 +33,8 @@
 | [0021](0021-host-loop-wrap-on-the-exact-frame.md) | The sequencer wraps on the exact frame when the host loops | accepted |
 | [0022](0022-additive-series-extension-instead-of-saw-oscillator.md) | Additive SERIES extension partials instead of a conventional sawtooth oscillator | accepted |
 | [0023](0023-noise-and-function-generator-with-dedicated-depths.md) | Noise from the 266 and a 281e-style function generator with dedicated depths, not a ninth matrix source | accepted (the owner decided the modules; the owner may veto the depths) |
-| [0024](0024-one-factory-demo-song.md) | One factory demo song (MOTM FULL); BPM/PAT on in the factory project | accepted (the owner decided) |
+| [0024](0024-one-factory-demo-song.md) | One factory demo song (MOTM FULL); BPM/PAT on in the factory project | accepted (the owner decided); "song mode off" and "A01 to A04 stay" superseded by ADR 0025 |
+| [0025](0025-motm-full-is-the-demo-song-mode-on.md) | MOTM FULL is the only demo; song mode on, so PLAY plays it; A01 – A03 removed (kept as test fixtures), the MOTM loop moved to A01 | accepted (the owner decided; the owner has not yet listened, OI-39) |
 
 ## Decisions that are still open
 
@@ -42,6 +43,8 @@
 | Does the low pass gate match the owner's reference? (measured on the open and tail excerpts; dark section in progress; owner listening needed) | SRS OI-01 |
 | Keep the new folder or restore the 259 curve (a listening decision) | ADR 0016, SRS OI-22 |
 | Which pattern's kit do DAW parameters address? | SRS OI-20 |
+| Does the owner accept MOTM FULL as what PLAY plays? | ADR 0025, SRS OI-39 |
+| Move the factory content out of C code into data files (CLAUDE.md rule 1) | ADR 0025, SRS OI-40 |
 | Re-initialising the effects after a NaN, from the audio flow | SRS OI-21 |
 | UNDO through a clean edit API | ADR 0019, SRS OI-23 |
 | Pitch-bend range as a setting | SRS OI-24 |

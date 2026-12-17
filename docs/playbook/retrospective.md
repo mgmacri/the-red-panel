@@ -123,3 +123,5 @@ Two agents had to change `firmware/red-panel/rp_factory.c`: first the agent that
 4. **Count what was added.** Totals in the SRS and the counts in the manual and the README drifted again. One script that greps the counts (36 sounds, 26 rows, 49 parameters) would have caught it. This pass used one.
 
 **Later, 17 Dec 2026.** LANTERN was removed at the owner's request (ADR 0024). It was quick because no saved file stores a sound's place in the pool, and because the old renders could be compared with the new ones bit for bit.
+
+**Later still, 17 Dec 2026.** A demo nobody had listened to was shipped as the default: PLAY on a fresh project played A01 "POSSUM STRUT". The owner's first listen removed it (ADR 0025). Listen first for defaults: nothing a user meets by default is done until the owner has heard it and accepted it (`CLAUDE.md` rule 3).

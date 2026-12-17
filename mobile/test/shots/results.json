@@ -33,8 +33,8 @@
   "name": "pad 1 makes sound",
   "ok": true,
   "info": {
-   "peak": 0.3156,
-   "rms": 0.04117
+   "peak": 0.3298,
+   "rms": 0.05222
   }
  },
  {
@@ -45,7 +45,7 @@
     true,
     true
    ],
-   "peak": 0.2435,
+   "peak": 0.2436,
    "released": 0
   }
  },
@@ -54,7 +54,7 @@
   "ok": true,
   "info": {
    "peak": 0.2732,
-   "rms": 0.04122
+   "rms": 0.03858
   }
  },
  {
@@ -63,18 +63,18 @@
   "info": "translateX(-286px)"
  },
  {
-  "name": "PLAY: the demo pattern sounds",
+  "name": "PLAY: the demo (MOTM FULL) sounds",
   "ok": true,
   "info": {
-   "peak": 0.5875,
-   "rms": 0.10575
+   "peak": 0.2809,
+   "rms": 0.09947
   }
  },
  {
   "name": "K3 changes the page (header differs)",
   "ok": true,
   "info": {
-   "changed": 0.054
+   "changed": 0.053
   }
  },
  {
@@ -86,7 +86,7 @@
   "name": "dragging a value column changes the value",
   "ok": true,
   "info": {
-   "changed": 0.0286
+   "changed": 0.0216
   }
  },
  {
@@ -94,7 +94,7 @@
   "ok": true,
   "info": {
    "padHeld": true,
-   "changed": 0.0564
+   "changed": 0.0788
   }
  },
  {
@@ -124,13 +124,11 @@
     "rp/p38.bin",
     "rp/p46.bin",
     "rp/p48.bin",
-    "rp/p02.bin",
     "rp/p33.bin",
     "rp/p41.bin",
     "rp/head.bin",
     "rp/p36.bin",
     "rp/p35.bin",
-    "rp/p03.bin",
     "rp/p39.bin",
     "rp/p32.bin",
     "rp/p49.bin",
@@ -141,13 +139,12 @@
     "rp/p00.bin",
     "rp/p40.bin",
     "rp/p44.bin",
-    "rp/p01.bin",
-    "rp/p37.bin",
+    "rp/p42.bin",
     "rp/p45.bin",
-    "rp/p42.bin"
+    "rp/p37.bin"
    ],
    "vsBefore": 0,
-   "vsFactory": 0.0305
+   "vsFactory": 0.1062
   }
  },
  {
@@ -161,7 +158,7 @@
   "name": "status (info)",
   "ok": true,
   "info": {
-   "cpu": 0.6,
+   "cpu": 0.9,
    "underruns": 0,
    "buffer": 2048
   }
@@ -191,7 +188,7 @@
   "ok": true,
   "info": {
    "minTarget": 44,
-   "peak": 0.3156
+   "peak": 0.3203
   }
  },
  {
@@ -199,7 +196,7 @@
   "ok": true,
   "info": {
    "minTarget": 44,
-   "peak": 0.3156
+   "peak": 0.3198
   }
  },
  {

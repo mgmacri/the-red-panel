@@ -28,7 +28,7 @@ def hold(b, sec=0.75): ev(3, b, 1, 0); w(sec); ev(3, b, 0, 0); w()
 # ---- PLAY, stopped, then the overview
 shot("play-idle")
 btn(HOME); shot("home-play"); btn(HOME)
-# ---- SOUND tabs (track 1, BONGO LO)
+# ---- SOUND tabs (track 1, MOTM ACID: a fresh project opens on A01)
 btn(K1); shot("sound-harmonics")
 btn(F2); shot("sound-harmonics-h5-8"); btn(F1)
 tab(1, 6); shot("sound-scan")
@@ -52,14 +52,22 @@ tab(2, 3); shot("keys-presets")
 # ---- FX
 btn(K5); tab(0, 3); shot("fx-spring")
 tab(2, 3); shot("fx-mixer")
-# ---- start the demo; the leveller and the grid while it plays
+# ---- a fresh project: PLAY alone starts the demo, MOTM FULL from song row 1 (song mode is on, ADR 0025); the leveller,
+#      the PLAY page, the grid and the SONG tab while it plays; then STOP twice (back to row 1)
 btn(PLAY); w(2.0)
 btn(K5); tab(1, 3); w(1.5); shot("fx-leveler-playing")
 btn(RET); w(0.4); shot("play-playing")
 btn(K6); tab(0, 4); w(0.6); shot("seq-grid-playing")
 btn(HOME); shot("home-seq-grid"); btn(HOME)
-btn(STOP); w(0.2)
-# ---- the VIBE Box's parameter lock: A to step 5, F1 LOCK, encoder 1
+tab(3, 4); w(0.3); shot("seq-song-playing")
+btn(STOP); btn(STOP)
+# ---- SONG: DATA down 18 detents to row 19 and its END (song mode still on), back to row 1, then F1 SONG: song mode off
+#      (PLAY loops one pattern from now on); the toast fades before the next picture
+enc(ED, 18); shot("seq-song-end"); enc(ED, -18)
+btn(F1); w(2.4); shot("seq-song")
+# ---- GRID: DATA down to A01 "MOTM" (the loop for sweeping by hand); the VIBE Box's parameter lock on it: A to step 5,
+#      F1 LOCK, encoder 1
+tab(0, 4); enc(ED, -60); w(2.4)
 enc(EA, -20); enc(EA, 4); btn(F1); enc(E1, 12); shot("seq-grid-lock-s5")
 btn(K1); tab(0, 6); enc(E2, -10); shot("sound-locked-step")
 btn(RET); shot("after-release")
@@ -68,13 +76,6 @@ btn(F5); shot("seq-step-row2"); btn(F5)
 # ---- PATTERN and its mutes mode
 tab(2, 4); shot("seq-pattern")
 btn(F3); shot("seq-pattern-mutes"); btn(F3)
-# ---- SONG: the factory song as it is (MOTM FULL, rows 1-19); GO (song mode on, row 1), PLAY, STOP twice (back to
-# row 1), DATA down 18 detents to row 19 and its END, then song mode off again and back to pattern A01 on GRID (DATA
-# down to the first pattern; the toast fades), so the pictures after this one show the demo pattern
-tab(3, 4); shot("seq-song")
-btn(F6); btn(PLAY); w(1.2); shot("seq-song-playing"); btn(STOP); btn(STOP)
-enc(ED, 18); shot("seq-song-end"); btn(F1)
-tab(0, 4); enc(ED, -60); w(2.4)
 # ---- SURE? / UNDO on GRID CLEAR (track 1 of A01), then UNDO
 tab(0, 4); btn(F5); shot("seq-grid-clear-sure"); btn(F5); shot("seq-grid-cleared-undo"); btn(F5); shot("seq-grid-undone")
 # ---- SHIFT latch, FOCUS

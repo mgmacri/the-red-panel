@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-# THE RED PANEL – tools/render/motm.py: matching "MOTM ACID" / pattern A04 to the measured reference (notes/acid-tuning.md).
+# THE RED PANEL – tools/render/motm.py: matching "MOTM ACID" / pattern A01 "MOTM" (A04 until 2026-12-17) to the measured
+# reference (notes/acid-tuning.md).
 # numpy only (+ the reference scorer score.py, which lives with the reference audio, outside the project tree).
 #
 #   python3 tools/render/motm.py golden <dir>            render every factory sound (4 notes x 2 velocities) and the
-#                                                        A01 / A02 / A03 mixes into <dir> (a snapshot before a DSP change)
+#                                                        A01 loop and the MOTM FULL song (a fresh project's PLAY) mixes
+#                                                        into <dir> (a snapshot before a DSP change)
 #   python3 tools/render/motm.py cmpgolden <dir>         the same now, compared with the snapshot: bit-identical, or
 #                                                        peak / RMS / centroid moves per render
-#   python3 tools/render/motm.py render <name> <secs> [start_step]   pattern A04 (MOTM), dry mono, from 16-step
+#   python3 tools/render/motm.py render <name> <secs> [start_step]   pattern A01 (MOTM), dry mono, from 16-step
 #                                                        position start_step -> build/render/out/<name>.wav
 #                                                        (SND / OVR / ROUTES / AUTO / PRESS as in render.c)
 #   python3 tools/render/motm.py score <ours.wav> <ref.wav>   both through score.py (step forced to 156.45 ms) side by side
 #   python3 tools/render/motm.py steps <wav> <start_step>     per-step cutoff on the 16-step gate grid (ON / hold / off)
 #   python3 tools/render/motm.py excerpt <dark|open|tail> [AUTO-override]   render our matching passage + score + steps
-#   python3 tools/render/motm.py listen                  build/listen/motm-*.wav (A/B, sweep, A04)
+#   python3 tools/render/motm.py listen                  build/listen/motm-*.wav (A/B, sweep, the A01 loop)
 # The reference directory: $MOTM_REF (default: the session scratchpad's ref/ folder, see notes/acid-tuning.md).
 import os, subprocess, sys, json
 import numpy as np
@@ -22,7 +24,7 @@ from analyse import ROOT, REN, OUT, SR, db, load, write_wav
 
 REFDIR = os.environ.get("MOTM_REF", "/tmp/claude-0/s/837901047886/scratchpad/ref")
 STEP = 0.15645                     # s per 16th in the reference (95.9 bpm)
-A04 = 3                            # pattern index of A04 "MOTM"
+LOOP = 0                           # pattern index of A01 "MOTM" (it was A04, index 3, until 2026-12-17)
 # the reference's 16-step gate (ON = a gate begins, H = held, . = low) and its 8-step pitch loop (Hz, ~25 c flat)
 GATE = "O.O.OH.OHH.O.OH."
 PITCH_HZ = [45.43, 129.35, 45.43, 91.06, 64.40, 91.06, 91.06, 38.40]
@@ -54,10 +56,10 @@ def golden_renders(d):
                 p = os.path.join(d, f"s_{key}_{note}_{v}.f32")
                 subprocess.run([REN, "sound", str(i), str(note), str(v), "0.3", "2.0", p], check=True, env=env)
                 files.append(p)
-    for pat, tpp in ((0, 0), (1, 0), (2, 1)):
-        px = os.path.join(d, f"pat{pat}")
-        e = dict(env, NOSOLO="1", TEMPO_PP=str(tpp))
-        subprocess.run([REN, "demo", "8", px, str(pat)], check=True, env=e)
+    for name, song in (("loop", "0"), ("song", "1")):       # A01 looped (song mode off); a fresh project's PLAY (the song)
+        px = os.path.join(d, f"pat-{name}")
+        e = dict(env, NOSOLO="1", SONG=song)
+        subprocess.run([REN, "demo", "8", px, str(LOOP)], check=True, env=e)
         files += [px + ".mix.f32", px + ".dry.f32"]
     return files
 
@@ -89,9 +91,9 @@ def cmpgolden(d):
     return same, len(files), worst
 
 # ---------------------------------------------------------------------------------------------------------------------
-def render(name, secs, start_step=0.0, extra_env=None, pattern=A04, mono=True, fx=False):
+def render(name, secs, start_step=0.0, extra_env=None, pattern=LOOP, mono=True, fx=False):
     """pattern at its own tempo; the first `start_step` steps are cut off (so step 0 of the file = that 16-step position)"""
-    e = dict(os.environ, TEMPO_PP="1", NOSOLO="1"); e.update(extra_env or {})
+    e = dict(os.environ, TEMPO_PP="1", NOSOLO="1", SONG="0"); e.update(extra_env or {})   # song mode off: loop the pattern
     px = os.path.join(OUT, name)
     lead = start_step * STEP
     if e.get("AUTO"):                                       # AUTO times count from the file's t = 0: shift by the lead-in
@@ -273,8 +275,9 @@ def probe(extra=None, cycles=3, quiet=False):
 LISTEN = os.path.join(ROOT, "build", "listen")
 def listen():
     """build/listen/: motm-ab-<dark|open|tail>.wav = the reference excerpt, 0.5 s silence, our render of the same passage
-       (dry, mono, loudness-matched, the knob positions of motm_knobs.py); motm-sweep.wav = A04 with the sweep knob
-       closed -> open -> closed over 40 s (default effects, summed to mono); motm-a04.wav = A04 as it plays (effects)."""
+       (dry, mono, loudness-matched, the knob positions of motm_knobs.py); motm-sweep.wav = A01 with the sweep knob
+       closed -> open -> closed over 40 s (default effects, summed to mono); motm-a04.wav = A01 (the old A04) as it plays
+       (effects)."""
     os.makedirs(LISTEN, exist_ok=True)
     for name in ("dark", "open", "tail"):
         ref = wavread(os.path.join(REFDIR, f"ref-{name}.wav"))

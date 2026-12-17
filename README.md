@@ -6,7 +6,8 @@ Easel-style keyboard and a 64-step sequencer with parameter locks, trig conditio
 reverb and an optical levelling amplifier. Each voice also has a noise source (LOW, FLAT or HIGH, after the Buchla 266's noise outputs) and a second envelope, a function generator after one channel of the Buchla 281e, with its own depths for pitch, gate and noise. A voice has 57 parameters. Plain C, compiled to one `.wasm` that runs in the VIBE FM VST plugin, in the
 browser and on the VIBE FM hardware. Built with the VIBE FM SDK.
 
-It ships with 29 factory sounds, 23 factory patterns (banks A, C and D) and a 19-row song: MOTM FULL, a 3 min 5 s song
+It ships with 29 factory sounds, 20 factory patterns (A01 and banks C and D) and one demo, the 19-row song MOTM FULL: PLAY
+plays it in a fresh project (song mode is on) and it stops by itself. MOTM FULL is a 3 min 5 s song
 of the whole segment of a reference recording of a resonant low pass gate, with its filter sweep written into the notes'
 velocities. Its drums are a 606-style kit made by additive synthesis from
 the instrument's own modules (the additive oscillator, the noise source and the function generator): no samples. The factory song loads into a fresh project only. All of it is
@@ -27,8 +28,8 @@ sh tools/build.sh check                                       # … and the SDK'
 ```sh
 sh tools/build.sh emu                # build, check, then the device in the browser: http://127.0.0.1:8766
 # in a DAW: drop build/red-panel.zip onto the VIBE FM VST window
-# keys play the selected track at once; PLAY starts the demo pattern; HOME shows what every control does
-# the song: K6 SEQ, tap SONG, F1 SONG, PLAY = MOTM FULL from row 1, at its own tempo (fresh project)
+# keys play the selected track at once; PLAY plays the demo, MOTM FULL, from row 1 (fresh project); HOME shows every control
+# loop one pattern instead: K6 SEQ, tap SONG, F1 SONG (off), DATA to the pattern, PLAY; F1 SONG again = the song
 # K1 SOUND · K2 GATE · K3 MATRIX · K4 KEYS · K5 FX · K6 SEQ · RETURN = the playing page
 # the project saves itself a few seconds after an edit, and whenever the DAW saves
 ```

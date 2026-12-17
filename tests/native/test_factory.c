@@ -1,15 +1,20 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * THE RED PANEL – native regression tests of the factory content (rp_factory.c) through the REAL voice, oscillator,
  * gate, sequencer and effects: every sound sounds, at a sane level, without DC or clipping; the tables are valid;
- * the demo is a real groove (enough tracks, valid conditions and locks, the A:B indices really are 1:2 / 2:2) and its
- * rendered mix sits in the level windows of notes/sound-qa.md; the plucks answer velocity (level and brightness); the
- * breakdown A02 is valid; the acid sounds (an additive 1/n saw, accent, slide, the resonant sweep) and pattern A03 "ACID"
- * (notes/acid.md); the factory content (sounds 0-22, patterns A01-A04) bit-identical to what it was; the factory song is
- * MOTM FULL alone (C01 .. D03 on rows 1 .. 19, END on row 19; ADR 0024 removed LANTERN and bank B): its additive 606 kit
- * (sounds 23 .. 28: level, decay, centroid, the kick's fall), its patterns (the reference's drum transcription bar by bar,
- * the sweep in the bass's velocities) and its render from a fresh project's SONG + PLAY (row 1, at its own 95.9 bpm with
- * the factory's BPM/PAT: its length, level, no gap, no clip, silent after its END, STOP twice back on row 1).
- *   sh tests/native/run.sh tests/native/test_factory.c firmware/red-panel/rp_factory.c firmware/red-panel/rp_params.c firmware/red-panel/rp_core.c firmware/red-panel/rp_voice.c firmware/red-panel/rp_mod.c firmware/red-panel/rp_keys.c firmware/red-panel/rp_osc.c firmware/red-panel/rp_lpg.c firmware/red-panel/rp_seq.c firmware/red-panel/rp_edit.c firmware/red-panel/rp_spring.c firmware/red-panel/rp_comp.c firmware/red-panel/rp_fx_params.c
+ * the plucks answer velocity (level and brightness); the acid sounds (an additive 1/n saw, accent, slide, the resonant
+ * sweep, notes/acid.md); the sounds 0-22 bit-identical to what they were. THE DEMO IS MOTM FULL (ADR 0025): a fresh
+ * project has song mode ON, so PLAY alone plays it (C01 .. D03 on rows 1 .. 19, END on row 19, at its own 95.9 bpm with
+ * the factory's BPM/PAT): its additive 606 kit (sounds 23 .. 28: level, decay, centroid, the kick's fall), its patterns
+ * (the reference's drum transcription bar by bar, the sweep in the bass's velocities) and its render from a fresh
+ * project's PLAY (row 1, its length, level, no gap, no clip, silent after its END, PLAY again = row 1, STOP twice back on
+ * row 1, under a host: placed in the song by the host's position). A01 is the MOTM loop (the old A04, moved byte for
+ * byte; song mode off loops it); every other slot of banks A and B is empty.
+ * The removed demo patterns (the old A01 groove, A02 breakdown, A03 acid line, and A04 as it was) are test data now: the
+ * fixture files tests/fixtures/*.rpf, read by tests/fixtures/rp_fixture.c and checked against the hashes taken before
+ * the removal; they depend on no factory content: the groove is still checked as
+ * a real groove (enough tracks, valid conditions and locks, the A:B indices really are 1:2 / 2:2) and its rendered mix
+ * still sits in the level windows of notes/sound-qa.md (the leveller is voiced on it); A03's acid line as before.
+ *   sh tests/native/run.sh tests/native/test_factory.c tests/fixtures/rp_fixture.c firmware/red-panel/rp_factory.c firmware/red-panel/rp_params.c firmware/red-panel/rp_core.c firmware/red-panel/rp_voice.c firmware/red-panel/rp_mod.c firmware/red-panel/rp_keys.c firmware/red-panel/rp_osc.c firmware/red-panel/rp_lpg.c firmware/red-panel/rp_seq.c firmware/red-panel/rp_edit.c firmware/red-panel/rp_spring.c firmware/red-panel/rp_comp.c firmware/red-panel/rp_fx_params.c
  * The measurement tools behind the numbers: tools/render/ (render.c + analyse.py).
  */
 #include <stdio.h>
@@ -19,6 +24,7 @@
 #include <stdlib.h>
 #include "rp.h"
 #include "rp_map.h"
+#include "../fixtures/rp_fixture.h"
 
 static int fails, checks;
 #define CHECK(c, ...) \
@@ -141,10 +147,12 @@ static void test_velocity(void)
   }
 }
 
-/* ---- 3. the demo's data ----------------------------------------------------------------------------------------- */
+/* ---- 3. the old demo groove's data (test data since ADR 0025: tests/fixtures/rp_fixture.c) ------------------------- */
+static void old_demo(void) { rp_fixture_need(FIX_POSSUM, &RP.pat[0]); rp_fixture_need(FIX_BACKBONE, &RP.pat[1]); }
 static void test_demo_data(void)
 {
   boot();
+  old_demo();
   for (int pi = 0; pi < 2; pi++) {
     const rp_pattern *p = &RP.pat[pi];
     int tracks = 0;
@@ -185,11 +193,11 @@ static void test_demo_data(void)
   CHECK(n1 > 0 && n1 < n0 * 2 / 3, "A02 has %d trigs against A01's %d (want a breakdown: < 2/3)", n1, n0);
   CHECK(RP.pat[1].bpm == RP.pat[0].bpm, "A02 keeps A01's tempo");
   for (int t = 0; t < RP_TRACKS; t++) CHECK(!strcmp(RP.pat[1].sound[t].name, RP.pat[0].sound[t].name), "A02 track %d uses the kit", t + 1);
-  /* the song (section 8 checks what it plays); song mode itself stays OFF (PLAY loops A01) */
-  CHECK(!RP.song_mode, "song mode is off by default");
-  /* BPM/PAT is on in the factory project (ADR 0024): A01 / A02 store the project's tempo, so they sound as with it off */
+  /* the song (section 8 checks what it plays); song mode is ON in the factory project (ADR 0025: PLAY plays MOTM FULL) */
+  CHECK(RP.song_mode, "song mode is on by default");
+  /* BPM/PAT is on in the factory project (ADR 0024): the groove stores the project's tempo, so it sounds as with it off */
   CHECK(RP.tempo_per_pattern && RP.pat[0].bpm == RP.bpm && RP.pat[1].bpm == RP.bpm && RP.bpm == 108.0f,
-        "BPM/PAT on; A01 / A02 at the project's 108 bpm (%.1f / %.1f / %.1f)", RP.pat[0].bpm, RP.pat[1].bpm, RP.bpm);
+        "BPM/PAT on; the groove / breakdown at the project's 108 bpm (%.1f / %.1f / %.1f)", RP.pat[0].bpm, RP.pat[1].bpm, RP.bpm);
   /* the A:B indices: what the demo means is what rp_seq.c plays */
   const rp_pattern *a = &RP.pat[0];
   CHECK(!strcmp(rp_cond_name(a->seq[6].step[0].cond), "2:2"), "lead step 1: '%s', want 2:2", rp_cond_name(a->seq[6].step[0].cond));
@@ -219,7 +227,7 @@ static float soft_clip(float x)
 
 typedef struct { double e, e_skip; float pre_peak, out_peak; double gr; long grn; int bad; } mixres;
 
-static int song_on;                                   /* play(): 1 = with song mode on */
+static int song_on;                                   /* play(): 1 = with song mode on, 0 = off, -1 = the factory's (on) */
 static int tempo_pp;                                  /* play(): 1 = each pattern at its own tempo (A03: 126 bpm) */
 static int seen_pat[RP_PATTERNS];                     /* play(): the patterns heard */
 static double win_min;                                /* play(): the quietest 250 ms while the sequencer ran (dBFS) */
@@ -234,7 +242,7 @@ static void play(int pattern, int solo, float seconds, mixres *m)
 {
   boot();
   if (pre_play) pre_play();
-  RP.song_mode = (uint8_t)song_on;
+  if (song_on >= 0) RP.song_mode = (uint8_t)song_on;
   RP.tempo_per_pattern = (uint8_t)tempo_pp;
   memset(seen_pat, 0, sizeof seen_pat); win_min = 0.0; played = 0; win_n = 0; aw_e = 0; aw_n = 0;
   double we = 0; long wn = 0;
@@ -301,6 +309,7 @@ static void test_demo_mix(void)
 {
   const float secs = 1.0f + 4.0f * 60.0f / 108.0f * 2.0f;      /* one second to settle + two passes of the 2-bar pattern */
   mixres m, t;
+  pre_play = old_demo;                                          /* the groove in A01 of a fresh project, song mode off */
   play(0, -1, secs, &m);
   double rms = dB(sqrt(m.e)), pk = dB(m.pre_peak), gr = m.grn ? m.gr / (double)m.grn : 0.0;
   printf("  demo mix: RMS %.1f dBFS, peak before the clipper %.1f dBFS, mean gain reduction %.1f dB\n", rms, pk, gr);
@@ -318,9 +327,10 @@ static void test_demo_mix(void)
     if (r > hi) hi = r;
   }
   CHECK(hi - lo <= 10.0, "demo: per-track RMS spread %.1f dB (> 10: a track is buried)", hi - lo);
+  pre_play = 0;
 }
 
-/* ---- 5. the factory song: MOTM FULL alone (ADR 0024) and the factory content bit-identical --------------------- */
+/* ---- 5. the factory project: MOTM FULL the only demo, song mode on, A01 the MOTM loop (ADR 0024, ADR 0025) ------ */
 #define MF_FIRST  32                                  /* C01: MOTM FULL, song rows 1 .. 19 (section 8) */
 #define MF_ROWS   19
 #define MF_HASH   0xfcdf4a8bu                         /* C01-D03, whole structs, as at 6d4aedf (before ADR 0024) */
@@ -345,24 +355,36 @@ static uint32_t fnv_pat(const rp_pattern *p, uint32_t h)
   for (int t = 0; t < RP_TRACKS; t++) h = fnv_snd(&p->sound[t], h);
   return fnv(&p->seq, sizeof *p - offsetof(rp_pattern, seq), h);
 }
+static int find_sound(const char *name);
 static void test_song_data(void)
 {
   boot();
-  /* the factory content from before the songs is bit-identical (sounds 0-22, A01-A04: hashes taken before them) */
+  /* the factory sounds from before the songs are bit-identical (sounds 0-22: the hash taken before them) */
   uint32_t h = 2166136261u;
   appended_ok = 1;
   for (int i = 0; i < 23; i++) { rp_sound o; rp_factory_sound(i, &o); h = fnv_snd(&o, h); }
   CHECK(h == 0xfff0e51cu, "sounds 0-22 changed (hash %08x)", h);
+  /* the removed patterns live on as test data, byte for byte (the hashes of the old A01 - A04, taken before the songs) */
   static const uint32_t PH[4] = { 0xc998f207u, 0xfedbda10u, 0x7e9e752du, 0xecc0478fu };
-  for (int i = 0; i < 4; i++) { uint32_t g = fnv_pat(&RP.pat[i], 2166136261u); CHECK(g == PH[i], "A0%d changed (hash %08x)", i + 1, g); }
-  CHECK(appended_ok, "sounds 0-22 / A01-A04: an appended parameter is not at its default");
-  /* the pool: 23 sounds, then the 606 kit (23 .. 28); LANTERN's seven voices are gone (section 8 checks the kit) */
+  static const char *const FIX[4] = { FIX_POSSUM, FIX_BACKBONE, FIX_ACID, FIX_MOTM_OLD };
+  static rp_pattern old[4];
+  for (int i = 0; i < 4; i++) { rp_fixture_need(FIX[i], &old[i]); uint32_t g = fnv_pat(&old[i], 2166136261u); CHECK(g == PH[i], "%s is not the old A0%d (hash %08x)", FIX[i], i + 1, g); }
+  CHECK(appended_ok, "sounds 0-22 / the old A01-A04: an appended parameter is not at its default");
+  /* a fixture reads back to the same text: rp_fixture_write(rp_fixture_load(f)) == f's pattern, byte for byte */
+  { static rp_pattern back; FILE *f = tmpfile(); rp_fixture_write(f, &old[0]); rewind(f);
+    char path[] = "build/native/fixture-roundtrip.rpf"; FILE *g = fopen(path, "w"); int c; while ((c = fgetc(f)) != EOF) fputc(c, g); fclose(g); fclose(f);
+    CHECK(!rp_fixture_load(path, &back) && !memcmp(&back, &old[0], sizeof back), "a fixture written and read back is the same pattern"); }
+  /* A01 is the old A04, moved: the whole pattern byte for byte (its kit, its line, its FILL drums) */
+  CHECK(!memcmp(&RP.pat[0], &old[3], sizeof RP.pat[0]), "A01 is not the old A04, byte for byte");
+  /* the pool: 23 sounds, then the 606 kit (23 .. 28); LANTERN's seven voices are gone (section 8 checks the kit); the
+     acid sounds of the removed A03 stay (they are presets, not a song) */
   CHECK(rp_factory_sound_count() == 29, "%d factory sounds, want 29", rp_factory_sound_count());
   static const char *const GONE[7] = { "ROOT", "PEDAL", "BLOOM", "GLASS", "HOLLOW", "AIR", "FULL SAW" };
   for (int i = 0; i < rp_factory_sound_count(); i++)
     for (int k = 0; k < 7; k++) CHECK(strcmp(rp_factory_sound_name(i), GONE[k]), "sound %d is LANTERN's %s (removed)", i, GONE[k]);
-  /* the song: C01 .. D03 once each on rows 1 .. 19, no mutes, END on row 19 only, no loop, song mode off */
-  CHECK(!RP.song_mode && !RP.song_loop, "song mode and song loop are off by default");
+  CHECK(find_sound("ACID 292") == 19 && find_sound("ACID COMBO") == 20 && find_sound("ACID SLOW") == 21, "the acid sounds stay at 19 - 21");
+  /* the song: C01 .. D03 once each on rows 1 .. 19, no mutes, END on row 19 only, no loop, SONG MODE ON (PLAY plays it) */
+  CHECK(RP.song_mode && !RP.song_loop, "song mode on and song loop off by default");
   CHECK(RP.song_len == MF_ROWS, "song: %d rows, want %d", RP.song_len, MF_ROWS);
   int ends = 0;
   for (int r = 0; r < RP.song_len && r < RP_SONG_ROWS; r++) {
@@ -372,21 +394,67 @@ static void test_song_data(void)
   }
   CHECK(ends == 1 && (RP.song[MF_ROWS - 1].flags & 1), "the song table has one END, on row %d (%d ENDs)", MF_ROWS, ends);
   for (int r = RP.song_len; r < RP_SONG_ROWS; r++) CHECK(RP.song[r].repeats >= 1 && RP.song[r].pattern < RP_PATTERNS, "unused row %d valid", r + 1);
-  /* bank B (and every slot but A01-A04 and C01-D03) is an untouched, empty pattern: as rp_factory_load leaves any */
+  /* every slot but A01 and C01-D03 is an untouched, empty pattern: as rp_factory_load leaves any (A02 - A04 and bank B
+     included: the old demo patterns are gone) */
   int pats = 0;
   for (int i = 0; i < RP_PATTERNS; i++) {
     const rp_pattern *p = &RP.pat[i];
-    int in_use = i < 4 || (i >= MF_FIRST && i < MF_FIRST + MF_ROWS), trigs = 0;
+    int in_use = i == 0 || (i >= MF_FIRST && i < MF_FIRST + MF_ROWS), trigs = 0;
     pats += p->used != 0;
     if (in_use) continue;
     for (int t = 0; t < RP_TRACKS; t++) for (int st = 0; st < RP_STEPS; st++) trigs += !!(p->seq[t].step[st].flags & (RP_ST_TRIG | RP_ST_LOCK));
     CHECK(!p->used && !p->name[0] && !trigs && p->length == 16 && p->bpm == 108.0f && !strcmp(p->sound[0].name, "BONGO LO"),
           "%c%02d: an empty pattern with the default kit (used %d, '%s', %d steps set)", 'A' + i / 16, i % 16 + 1, p->used, p->name, trigs);
+    CHECK(strcmp(p->name, "POSSUM STRUT") && strcmp(p->name, "BACKBONE") && strcmp(p->name, "ACID"), "%c%02d: an old demo pattern", 'A' + i / 16, i % 16 + 1);
   }
-  CHECK(pats == 4 + MF_ROWS, "%d patterns in use, want %d (A01-A04, C01-D03)", pats, 4 + MF_ROWS);
+  CHECK(pats == 1 + MF_ROWS, "%d patterns in use, want %d (A01, C01-D03)", pats, 1 + MF_ROWS);
 }
 
-/* ---- 6. the acid sounds and A03 (notes/acid.md) ------------------------------------------------------------------- */
+/* 5b. a fresh project, as the player meets it: stopped on A01 "MOTM" (T1 MOTM ACID, the header at its 95.9 bpm), song
+   mode on with the cursor on row 1; every track has a sound that a key plays at once; an empty pattern chosen from A01
+   takes its kit along; song mode off, PLAY loops A01 at its tempo and nothing else */
+static void test_fresh_project(void)
+{
+  boot();
+  rp_seq_block(128);
+  const rp_pattern *a = &RP.pat[0];
+  CHECK(ST.pattern == 0 && !ST.playing, "a fresh project opens stopped on A01 (pattern %d)", ST.pattern);
+  CHECK(!strcmp(a->name, "MOTM") && !strcmp(a->sound[0].name, "MOTM ACID"), "A01 'MOTM', T1 MOTM ACID ('%s', '%s')", a->name, a->sound[0].name);
+  CHECK(fabsf(ST.bpm - 95.9f) < 0.01f, "the header shows A01's 95.9 bpm while stopped (%.1f)", ST.bpm);
+  CHECK(RP.song_mode && ST.song_row == 0, "song mode on, the song cursor on row 1 (%d)", ST.song_row + 1);
+  for (int t = 0; t < RP_TRACKS; t++) {
+    CHECK(a->sound[t].name[0] && a->sound[t].p[RP_LEVEL] >= 0.4f, "A01 T%d: '%s' at LEVEL %.2f (want a named, audible sound)", t + 1, a->sound[t].name, a->sound[t].p[RP_LEVEL]);
+    for (int k = 0; k < t; k++) CHECK(strcmp(a->sound[t].name, a->sound[k].name), "A01 T%d and T%d: one sound twice", k + 1, t + 1);
+  }
+  /* a key on every track sounds within half a second (no setup): the selected track's sound, dry */
+  for (int t = 0; t < RP_TRACKS; t++) {
+    boot();
+    rp_voice_note_on(t, t ? 60 : 42, 0.9f, 0, 0);
+    float pk = 0.0f; int bad = 0;
+    for (int k = 0; k < (int)(0.5f * SR / 32.0f); k++) {
+      memset(cl, 0, sizeof cl); memset(cr, 0, sizeof cr); memset(cs, 0, sizeof cs);
+      rp_voice_render(cl, cr, cs, 32, 95.9f);
+      for (int j = 0; j < 32; j++) { float v = fabsf(cl[j]) > fabsf(cr[j]) ? fabsf(cl[j]) : fabsf(cr[j]); if (v > pk) pk = v; if (!isfinite(cl[j])) bad++; }
+    }
+    CHECK(!bad && dB(pk) > -30.0, "A01 T%d (%s): a key sounds within 0.5 s (peak %.1f dBFS)", t + 1, RP.pat[0].sound[t].name, dB(pk));
+  }
+  /* an empty pattern chosen from A01 inherits A01's kit (ADR 0004; rp_pattern.used) */
+  boot();
+  rp_edit_select_pattern(1, 0);
+  { rp_cmd c; while (rp_cmd_pop(&c)) rp_seq_cmd(&c); }
+  int same = 1; for (int t = 0; t < RP_TRACKS; t++) same &= !memcmp(&RP.pat[1].sound[t], &RP.pat[0].sound[t], sizeof RP.pat[0].sound[t]);
+  CHECK(same && ST.pattern == 1 && !RP.pat[1].used, "A02 chosen from A01 takes A01's kit along, still unused (pattern %d)", ST.pattern);
+  /* song mode off: PLAY loops A01 at its own 95.9 bpm, no song row, no other pattern */
+  mixres m;
+  song_on = 0; tempo_pp = 1;
+  play(0, -1, 1.0f + 2.0f * 4.0f * 60.0f / 95.9f, &m);
+  int other = 0; for (int i = 1; i < RP_PATTERNS; i++) other += seen_pat[i];
+  CHECK(!m.bad && seen_pat[0] && !other && fabsf(rp_seq_bpm() - 95.9f) < 0.01f && ST.song_row < 0,
+        "song mode off: PLAY loops A01 at 95.9 bpm (other patterns %d, %.1f bpm, row %d)", other, rp_seq_bpm(), ST.song_row);
+  song_on = 0; tempo_pp = 0;
+}
+
+/* ---- 6. the acid sounds and the old A03 "ACID" (notes/acid.md; test data since ADR 0025) ----------------------------- */
 static int find_sound(const char *name)
 {
   for (int i = 0; i < rp_factory_sound_count(); i++) if (!strcmp(rp_factory_sound_name(i), name)) return i;
@@ -549,7 +617,8 @@ static void test_lpg_acid_law(void)
   CHECK(fabs(f - e) < 1.5, "LOWPASS at RESO 0.70 (MOTM ACID, the reference: loudness does not follow the gate): %.1f dB", f - e);
 }
 
-/* ---- 7. MOTM ACID and A04 "MOTM" (notes/acid-tuning.md) --------------------------------------------------------- */
+/* ---- 7. MOTM ACID and A01 "MOTM", the loop for sweeping by hand (the old A04; notes/acid-tuning.md) --------------- */
+static void old_a04(void) { rp_fixture_need(FIX_MOTM_OLD, &RP.pat[3]); }
 static void test_motm(void)
 {
   boot();
@@ -569,16 +638,16 @@ static void test_motm(void)
         "MOTM ACID: H1 %.1f dB over H2, a saw's 6.0 + 4..5", 20 * log10(t1 / t2));
   for (int i = 0; i < 22; i++) { rp_sound o; rp_factory_sound(i, &o); CHECK(o.p[RP_SERIES] == 0.0f, "sound %d: SERIES off (unchanged)", i); }
 
-  const rp_pattern *p = &RP.pat[3];
-  CHECK(p->used && !strcmp(p->name, "MOTM") && p->length == 16 && fabsf(p->bpm - 95.9f) < 0.01f, "A04 MOTM: used, 16 steps, 95.9 bpm");
-  CHECK(!strcmp(p->sound[0].name, "MOTM ACID"), "A04: T1 MOTM ACID");
-  for (int r = 0; r < RP.song_len; r++) CHECK(RP.song[r].pattern != 3, "the song does not play A04 (row %d)", r + 1);
-  CHECK(RP.tempo_per_pattern, "A04 plays at its own 95.9 bpm out of the box (BPM/PAT on)");
+  const rp_pattern *p = &RP.pat[0];
+  CHECK(p->used && !strcmp(p->name, "MOTM") && p->length == 16 && fabsf(p->bpm - 95.9f) < 0.01f, "A01 MOTM: used, 16 steps, 95.9 bpm");
+  CHECK(!strcmp(p->sound[0].name, "MOTM ACID"), "A01: T1 MOTM ACID");
+  for (int r = 0; r < RP.song_len; r++) CHECK(RP.song[r].pattern != 0, "the song does not play A01 (row %d)", r + 1);
+  CHECK(RP.tempo_per_pattern, "A01 plays at its own 95.9 bpm out of the box (BPM/PAT on)");
   static const int GATE[16] = { 1, 0, 1, 0, 1, 1, 0, 1, 1, 1, 0, 1, 0, 1, 1, 0 };            /* the reference's gate */
   static const int PITCH[8] = { 30, 48, 30, 42, 36, 42, 42, 27 };                              /* and its pitch loop */
   const rp_track_seq *s = &p->seq[0];
   int lane = -1; for (int k = 0; k < RP_LOCK_LANES; k++) if (s->lock_param[k] == RP_TUNE) lane = k;
-  CHECK(lane >= 0, "A04 T1: a TUNE lane");
+  CHECK(lane >= 0, "A01 T1: a TUNE lane");
   int gate_ok = 1, pitch_ok = 1, note = -1; float held = 0;
   for (int pass = 0; pass < 2; pass++) for (int i = 0; i < 16; i++) {
     const rp_step *x = &s->step[i];
@@ -593,28 +662,36 @@ static void test_motm(void)
       if (!lv || note < 0 || (int)lrintf((float)note + st) != PITCH[i & 7]) pitch_ok = 0;
     }
   }
-  CHECK(gate_ok, "A04 T1: trigs and lengths give the gate 1010110111010110");
-  CHECK(pitch_ok, "A04 T1: note + TUNE lock on every step = F#1 C3 F#1 F#2 C2 F#2 F#2 D#1");
+  CHECK(gate_ok, "A01 T1: trigs and lengths give the gate 1010110111010110");
+  CHECK(pitch_ok, "A01 T1: note + TUNE lock on every step = F#1 C3 F#1 F#2 C2 F#2 F#2 D#1");
   for (int t = 1; t < RP_TRACKS; t++) for (int i = 0; i < 16; i++)
-    if (p->seq[t].step[i].flags & RP_ST_TRIG) CHECK(p->seq[t].step[i].cond == RP_C_FILL, "A04 t%d s%d: drums only on FILL", t + 1, i + 1);
+    if (p->seq[t].step[i].flags & RP_ST_TRIG) CHECK(p->seq[t].step[i].cond == RP_C_FILL, "A01 t%d s%d: drums only on FILL", t + 1, i + 1);
 
-  /* it plays at its own tempo: no NaN, a level, and the drone never gaps for long */
+  /* it plays at its own tempo (song mode off): no NaN, a level, and the drone never gaps for long; FILL adds nothing */
   mixres mr; tempo_pp = 1;
-  play(3, -1, 1.0f + 4.0f * 4.0f * 60.0f / 95.9f, &mr);
+  play(0, -1, 1.0f + 4.0f * 4.0f * 60.0f / 95.9f, &mr);
   double rms = dB(sqrt(mr.e));
-  printf("  A04 mix: RMS %.1f dBFS, peak before the clipper %.1f dBFS, quietest 250 ms %.1f dBFS\n", rms, dB(mr.pre_peak), win_min);
-  CHECK(!mr.bad && seen_pat[3], "A04: plays, no NaN");
-  CHECK(rms >= -24.0 && rms <= -14.0 && dB(mr.pre_peak) < -1.0, "A04: RMS %.1f dBFS (-24 .. -14), peak %.1f (< -1)", rms, dB(mr.pre_peak));
-  CHECK(win_min > -40.0, "A04: a gap (%.1f dBFS over 250 ms)", win_min);
+  printf("  A01 mix: RMS %.1f dBFS, peak before the clipper %.1f dBFS, quietest 250 ms %.1f dBFS\n", rms, dB(mr.pre_peak), win_min);
+  CHECK(!mr.bad && seen_pat[0], "A01: plays, no NaN");
+  CHECK(rms >= -24.0 && rms <= -14.0 && dB(mr.pre_peak) < -1.0, "A01: RMS %.1f dBFS (-24 .. -14), peak %.1f (< -1)", rms, dB(mr.pre_peak));
+  CHECK(win_min > -40.0, "A01: a gap (%.1f dBFS over 250 ms)", win_min);
+  /* the loop renders exactly as the old A04 did: the same output, sample for sample */
+  static float a1[6 * 48000], a4[6 * 48000];
+  cap = a1; cap_n = 6 * 48000;
+  play(0, -1, 6.0f, &mr);
+  pre_play = old_a04; cap = a4;
+  play(3, -1, 6.0f, &mr);
+  cap = 0; pre_play = 0;
+  CHECK(!memcmp(a1, a4, sizeof a1), "A01 renders sample for sample as the old A04 did");
   tempo_pp = 0;
 }
 
-/* A04 in the dark, through the whole voice: the sweep knob at 7 (the middle of the dark passage), T1 alone. The reference's dark passage (notes/acid-tuning.md
+/* A01 in the dark, through the whole voice: the sweep knob at 7 (the middle of the dark passage), T1 alone. The reference's dark passage (notes/acid-tuning.md
    s. 9, notes/reference-analysis.md): rests close 20 .. 35 dB, -20 dB in ~57 ms; the gates swell ~9.5 dB after the first
    10 ms (the cell's own turn-on: a bare gate does not strike). Measured as tools/render's dark metrics: an 11 ms RMS. */
 #define DK_N ((long)(10.5 * SR))
 static float dk[DK_N];
-static void dark_knob(void) { RP.pat[3].sound[0].mtx_amt[RP_SRC_ENV][RP_DST_LPG] = 7; }
+static void dark_knob(void) { RP.pat[0].sound[0].mtx_amt[RP_SRC_ENV][RP_DST_LPG] = 7; }
 static double dk_lev(long a) { const int w = 528; double e = 0; for (int i = -w / 2; i < w / 2; i++) e += (double)dk[a + i] * dk[a + i]; return 10 * log10(e / w + 1e-30); }
 static int dk_cmp(const void *a, const void *b) { double x = *(const double *)a, y = *(const double *)b; return x < y ? -1 : x > y; }
 static double dk_median(double *v, int n) { qsort(v, n, sizeof *v, dk_cmp); return n ? (n & 1 ? v[n / 2] : 0.5 * (v[n / 2 - 1] + v[n / 2])) : 0; }
@@ -622,7 +699,7 @@ static void test_motm_dark(void)
 {
   static const char G[] = "O.O.OH.OHH.O.OH.";
   mixres mr; tempo_pp = 1; cap = dk; cap_n = DK_N; pre_play = dark_knob;
-  play(3, 0, 10.5f, &mr);
+  play(0, 0, 10.5f, &mr);
   cap = 0; pre_play = 0; tempo_pp = 0;
   const double stp = 0.15645 * SR; const long ms = (long)(SR / 1000);
   double dep[64], t20[64], sw[64]; int nr = 0, ns = 0;
@@ -641,18 +718,20 @@ static void test_motm_dark(void)
     }
   }
   double D = dk_median(dep, nr), T20 = dk_median(t20, nr), S = dk_median(sw, ns);
-  printf("  A04 dark (sweep 7): %d rests %.1f dB deep, -20 dB after %.0f ms; %d gates swell %.1f dB after 10 ms\n", nr, D, T20, ns, S);
-  CHECK(!mr.bad && D >= 20.0 && D <= 35.0, "A04 dark: rests close %.1f dB (the reference 21.9; 20 .. 35)", D);
-  CHECK(T20 >= 45 && T20 <= 75, "A04 dark: -20 dB after %.0f ms (the reference 54; 45 .. 75)", T20);
-  CHECK(S >= 7.0 && S <= 12.0, "A04 dark: the gates swell %.1f dB after the first 10 ms (the reference 9.5; 7 .. 12)", S);
+  printf("  A01 dark (sweep 7): %d rests %.1f dB deep, -20 dB after %.0f ms; %d gates swell %.1f dB after 10 ms\n", nr, D, T20, ns, S);
+  CHECK(!mr.bad && D >= 20.0 && D <= 35.0, "A01 dark: rests close %.1f dB (the reference 21.9; 20 .. 35)", D);
+  CHECK(T20 >= 45 && T20 <= 75, "A01 dark: -20 dB after %.0f ms (the reference 54; 45 .. 75)", T20);
+  CHECK(S >= 7.0 && S <= 12.0, "A01 dark: the gates swell %.1f dB after the first 10 ms (the reference 9.5; 7 .. 12)", S);
 }
 
+static void old_acid(void) { rp_fixture_need(FIX_ACID, &RP.pat[2]); }
 static void test_acid_pattern(void)
 {
   boot();
+  old_acid();
   const rp_pattern *p = &RP.pat[2];
   CHECK(p->used && !strcmp(p->name, "ACID") && p->length == 16 && fabsf(p->bpm - 126.0f) < 0.01f, "A03 ACID: used, 16 steps, 126 bpm");
-  CHECK(RP.tempo_per_pattern, "BPM/PAT on in the factory project: A03 plays at its 126 bpm (ADR 0024)");
+  CHECK(RP.tempo_per_pattern, "BPM/PAT on in the factory project: the acid pattern plays at its 126 bpm (ADR 0024)");
   CHECK(!strcmp(p->sound[0].name, "ACID 292") && !strcmp(p->sound[3].name, "ACID SLOW"), "A03: T1 ACID 292, T4 ACID SLOW");
   for (int r = 0; r < RP.song_len; r++) CHECK(RP.song[r].pattern != 2, "the song does not play A03 (row %d)", r + 1);
   for (int t = 0; t < RP_TRACKS; t++) {
@@ -702,7 +781,7 @@ static void test_acid_pattern(void)
 
   /* rendered at its own tempo through spring, leveller, master: no silence, no clip; A03 with FILL held as well */
   mixres m;
-  tempo_pp = 1;
+  tempo_pp = 1; pre_play = old_acid;                            /* song mode off (play()): PLAY loops the chosen pattern */
   const float secs = 1.0f + 4.0f * 4.0f * 60.0f / 126.0f;        /* a second to settle + four passes */
   play(2, -1, secs, &m);
   double rms = dB(sqrt(m.e)), pk = dB(m.pre_peak), gr = m.grn ? m.gr / (double)m.grn : 0.0;
@@ -719,7 +798,7 @@ static void test_acid_pattern(void)
   double r4 = dB(sqrt(t.e));
   printf("  A03 tracks alone, dry: ACID 292 %.1f dBFS, ACID SLOW %.1f dBFS\n", r1, r4);
   CHECK(r1 > r4 + 2.0, "A03: the acid line (%.1f) leads the answer (%.1f)", r1, r4);
-  tempo_pp = 0;
+  tempo_pp = 0; pre_play = 0;
 }
 
 /* ---- 8. MOTM FULL (C01 .. D03, song rows 1 .. 19) and its additive 606 kit (sounds 23 .. 28; notes/motm-full.md) -- */
@@ -880,7 +959,8 @@ static void test_mf_data(void)
   CHECK(vmin[65] < 40 && vmin[66] < 40 && vmed > 70, "MOTM FULL: the sweep in the velocities (dark bars %d %d, bright %d)", vmin[65], vmin[66], vmed);
 }
 
-/* a fresh project, SONG on (SEQ > SONG > F1 SONG), PLAY: nothing else. The factory's own BPM/PAT is kept */
+/* a fresh project, PLAY: nothing else (song mode is on in the factory project, ADR 0025). The factory's own BPM/PAT
+   and song mode are kept */
 static void mf_start(void) { tempo_pp = RP.tempo_per_pattern; }
 static void test_mf_mix(void)
 {
@@ -889,7 +969,8 @@ static void test_mf_mix(void)
   mixres m;
   boot();
   mf_start();                                         /* play() boots again and sets BPM/PAT to what the factory has */
-  song_on = 1;
+  CHECK(RP.song_mode == 1, "a fresh project has song mode on");
+  song_on = -1;                                       /* play() leaves the factory's song mode alone */
   play(0, -1, (float)len + 4.0f, &m);
   int first_row = win_row[0];
   song_on = 0; tempo_pp = 0;
@@ -914,7 +995,7 @@ static void test_mf_mix(void)
   CHECK(!m.bad, "MOTM FULL: %d NaN samples", m.bad);
   int other = 0; for (int i = 0; i < RP_PATTERNS; i++) other += seen_pat[i] && (i < MF_FIRST || i >= MF_FIRST + MF_ROWS);
   CHECK(pats == MF_ROWS && !other, "MOTM FULL: played C01 .. D03 (%d) and no other pattern (%d)", pats, other);
-  CHECK(first_row == 0, "MOTM FULL: SONG + PLAY on a fresh project starts on row 1 (row %d)", first_row + 1);
+  CHECK(first_row == 0, "MOTM FULL: PLAY alone on a fresh project starts on row 1 (row %d)", first_row + 1);
   CHECK(row_after == 0 && pat_after == MF_FIRST, "MOTM FULL: PLAY after its END starts row 1, C01 again (row %d, pattern %d)", row_after + 1, pat_after);
   CHECK(fabs(secs - len) < 0.5, "MOTM FULL: stopped after %.1f s, want %.1f s (its END)", secs, len);
   CHECK(pk < -1.0, "MOTM FULL: peak %.1f dBFS before the soft clip (want < -1)", pk);
@@ -927,13 +1008,37 @@ static void test_mf_mix(void)
   printf("  MOTM FULL: the first 0.5 s after the END %.1f dBFS\n", ring);
   CHECK(ring > -60.0, "MOTM FULL: the tails ring on after the END, not cut (%.1f dBFS)", ring);
   /* STOP twice rewinds to row 1, MOTM FULL's start: PLAY, STOP, STOP, then PLAY plays C01 from step 1 */
-  boot(); RP.song_mode = 1;
+  boot();
   rp_send(RP_CMD_SONG_ROW, 0, 5, 0, 0.0f); rp_send(RP_CMD_PLAY, 0, 0, 0, 0.0f);
   { rp_cmd c; while (rp_cmd_pop(&c)) rp_seq_cmd(&c); }
   rp_send(RP_CMD_STOP, 0, 0, 0, 0.0f); rp_send(RP_CMD_STOP, 0, 0, 0, 0.0f); rp_send(RP_CMD_PLAY, 0, 0, 0, 0.0f);
   { rp_cmd c; while (rp_cmd_pop(&c)) rp_seq_cmd(&c); }
   rp_seq_block(128); rp_seq_run(32);
   CHECK(ST.playing && ST.song_row == 0 && ST.pattern == MF_FIRST, "STOP twice, PLAY: row %d, pattern %d (want row 1, C01)", ST.song_row + 1, ST.pattern);
+  /* STOP once pauses, PLAY (a = 1, continue) goes on in the same row; a pattern chosen by hand while it plays leaves the song */
+  rp_send(RP_CMD_STOP, 0, 0, 0, 0.0f); rp_send(RP_CMD_PLAY, 0, 1, 0, 0.0f);
+  { rp_cmd c; while (rp_cmd_pop(&c)) rp_seq_cmd(&c); }
+  rp_seq_block(128); rp_seq_run(32);
+  CHECK(ST.playing && ST.song_row == 0 && ST.pattern == MF_FIRST, "STOP, continue: row %d, pattern %d", ST.song_row + 1, ST.pattern);
+  rp_send(RP_CMD_PATTERN, 0, 0, 1, 0.0f);
+  { rp_cmd c; while (rp_cmd_pop(&c)) rp_seq_cmd(&c); }
+  rp_seq_block(128); rp_seq_run(32);
+  CHECK(ST.playing && ST.pattern == 0 && ST.song_row < 0, "A01 chosen while the song plays: it loops A01, no song row (%d)", ST.song_row);
+  /* under a host (a DAW's transport): the factory project follows the host's position through the song (song position
+     in quarters: row 6 begins at quarter 80) at the host's tempo, and is silent past the song's END */
+  boot();
+  tr.has = 1; tr.playing = 1; tr.bpm = 95.9; tr.loop = 0;
+  double q = 0; for (int i = 0; i < 5; i++) q += RP.pat[MF_FIRST + i].length / 4.0;   /* row 6 starts after 5 x 16 quarters */
+  tr.beat = q + 0.5;
+  rp_seq_block(128); rp_seq_run(32);
+  CHECK(ST.playing && ST.song_row == 5 && ST.pattern == MF_FIRST + 5, "host at quarter %.1f: row %d, pattern %d (want row 6, C06)", tr.beat, ST.song_row + 1, ST.pattern);
+  tr.playing = 0; rp_seq_block(128); rp_seq_run(32);
+  CHECK(!ST.playing, "the host stops: the sequencer stops");
+  double end = 0; for (int i = 0; i < MF_ROWS; i++) end += RP.pat[MF_FIRST + i].length / 4.0;
+  tr.playing = 1; tr.beat = end + 8.0;
+  rp_seq_block(128); rp_seq_run(32);
+  CHECK(!ST.playing, "host past the song's END (quarter %.0f of %.0f): silent", tr.beat, end);
+  memset(&tr, 0, sizeof tr);
 }
 
 int main(void)
@@ -944,6 +1049,7 @@ int main(void)
   test_demo_data();
   test_demo_mix();
   test_song_data();
+  test_fresh_project();
   test_lpg_acid_law();
   test_acid_sounds();
   test_acid_pattern();

@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| Status | accepted |
+| Status | accepted; decision 1's "SONG mode off" and the context's "Patterns A01 to A04 stay" are superseded by [ADR 0025](0025-motm-full-is-the-demo-song-mode-on.md) (song mode on; A01 to A03 removed; the MOTM loop moved to A01) |
 | Date | 2026-12-17 |
 | Deciders | Owner (one song, MOTM FULL); SEQ (the firmware); DOCS (the documents) |
 | Relates to | `rp_factory.c`, `tests/native/test_factory.c`; F1.6.5 (now `deferred`), S1.6.7.3, T1.6.7.3.e, S5.3.1.2, T5.3.1.2.e; OI-34 (closed); ADR 0004, ADR 0012, ADR 0023 |

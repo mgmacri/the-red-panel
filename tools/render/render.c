@@ -16,7 +16,8 @@
  *            <prefix>.dry.f32   stereo, the voices before any effect
  *            <prefix>.trkN.f32  stereo, track N alone (solo), dry, N = 0..7
  *            <prefix>.send.f32  mono, the spring send bus
- *          FX="4:0.45,5:0.07" overrides effect settings (enum rp_fx order) for the run; SONG=1 plays the song instead
+ *          FX="4:0.45,5:0.07" overrides effect settings (enum rp_fx order) for the run; the factory's song mode is on, so
+ *          pattern 0 with no SONG plays the song (a fresh project's PLAY); SONG=0 loops the given pattern instead
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -131,8 +132,10 @@ static void demo_pass(float seconds, int pattern, int solo, float fill_from, FIL
     float v = strtof(e + 1, &e); if (i >= 0 && i < RP_FX_COUNT) RP.fx[i] = v;
     f = *e == ',' ? e + 1 : e; if (!*e) break;
   }
-  if (getenv("SONG")) RP.song_mode = 1;              /* SONG=1: PLAY runs the factory song from row 1 */
-  /* the factory has BPM/PAT on (each pattern at its own bpm: A03 126, A04 / MOTM FULL 95.9); TEMPO_PP=0 plays at the
+  /* song mode: the factory project has it ON (PLAY runs MOTM FULL from row 1, ADR 0025); SONG=0 turns it off, so PLAY
+     loops the chosen pattern; SONG=1 forces it on */
+  if (getenv("SONG")) RP.song_mode = atoi(getenv("SONG")) != 0;
+  /* the factory has BPM/PAT on (each pattern at its own bpm: A01 and MOTM FULL 95.9); TEMPO_PP=0 plays at the
      project's 108 instead, TEMPO_PP=1 forces it on */
   if (getenv("TEMPO_PP")) RP.tempo_per_pattern = atoi(getenv("TEMPO_PP")) != 0;
   /* SND=<idx>: factory sound idx on track 1 of the pattern; OVR / ROUTES then apply to that track's sound */

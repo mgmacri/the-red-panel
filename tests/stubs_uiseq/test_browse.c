@@ -10,11 +10,12 @@
  *   sh tests/native/run.sh tests/stubs_uiseq/test_browse.c firmware/red-panel/rp_ui.c firmware/red-panel/rp_ui_pages.c \
  *   firmware/red-panel/rp_ui_seq.c firmware/red-panel/rp_ui_matrix.c firmware/red-panel/rp_mascot.c \
  *   firmware/red-panel/rp_core.c firmware/red-panel/rp_params.c firmware/red-panel/rp_edit.c firmware/red-panel/rp_fx_params.c \
- *   firmware/red-panel/rp_factory.c tests/stubs_uiseq/stub_seq.c tests/stubs_uiseq/native_sdk.c
+ *   firmware/red-panel/rp_factory.c tests/stubs_uiseq/stub_seq.c tests/stubs_uiseq/native_sdk.c tests/fixtures/rp_fixture.c
  */
 #include <stdio.h>
 #include <string.h>
 #include "rp_ui.h"
+#include "../fixtures/rp_fixture.h"
 
 void nsdk_frame(void);
 void nsdk_advance_ms(unsigned ms);
@@ -48,6 +49,7 @@ static void boot(void)
 {
   RP_SR = 48000.0f;
   rp_core_init();
+  rp_fixture_need(FIX_POSSUM, &RP.pat[0]);           /* the open pattern from a fixture: T1 BONGO LO, as the pool has it */
   rp_ui_init();
   draw();
 }

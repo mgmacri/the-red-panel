@@ -91,6 +91,8 @@ static void t_metronome(void)
   for (int k = 0; k < 4; k++) {
     vibe_on_init(48000.0f);
     RP.bpm = 120.0f; RP.tempo_per_pattern = 0; RP.metronome = 1;
+    RP.song_mode = 0;                                                        /* PLAY loops the pattern built here (the factory has song mode on) */
+    for (int t = 0; t < RP_TRACKS; t++) RP.pat[0].sound[t].p[RP_LEVEL] = 0.0f;   /* only the clicks: no sound may hum (stub gate) */
     for (int t = 0; t < RP_TRACKS; t++) for (int s = 0; s < RP_STEPS; s++) RP.pat[0].seq[t].step[s].flags = 0;
     RP.pat[0].length = (uint8_t)lens[k]; RP.pat[0].per_track = 0; RP.pat[0].scale = 4;
     rp_send(RP_CMD_PLAY, 0, 0, 0, 0.0f);

@@ -1,24 +1,26 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Native tests of rp_voice.c, rp_params.c and rp_factory.c (with rp_mod.c and rp_keys.c linked in for the torture):
  * mapping round trips and format strings, the matrix, locks, strike / velocity, portamento, pan law, idle voices,
- * click-free all_off, the factory sounds and patterns, and 30 s of random events with no NaN; the appended noise and
+ * click-free all_off, the factory sounds and patterns (A01 the MOTM loop, song mode on; the removed demo groove from
+ * its fixture file tests/fixtures/possum-strut.rpf), and 30 s of random events with no NaN; the appended noise and
  * function generator (bit-identical when unused, the noise's level law and VCA, FG -> PITCH sample-accurate to a
  * 226 -> 46 Hz kick sweep, FG -> LPG, ST.fg, a cycling FG keeps its voice awake only while the gate is up).
  *   with the stubs (exact expectations):
  *     sh tests/native/run.sh tests/native/test_voice.c firmware/red-panel/rp_voice.c firmware/red-panel/rp_mod.c \
  *        firmware/red-panel/rp_keys.c firmware/red-panel/rp_params.c firmware/red-panel/rp_factory.c \
  *        firmware/red-panel/rp_core.c tests/native/stub_osc_for_voice.c tests/native/stub_lpg_for_voice.c \
- *        tests/native/stub_seq_for_voice.c
+ *        tests/native/stub_seq_for_voice.c tests/fixtures/rp_fixture.c
  *   with the real oscillator and gate (the expectations that read the stubs' records are skipped):
  *     sh tests/native/run.sh tests/native/test_voice.c -DREAL_DSP firmware/red-panel/rp_voice.c firmware/red-panel/rp_mod.c \
  *        firmware/red-panel/rp_keys.c firmware/red-panel/rp_params.c firmware/red-panel/rp_factory.c \
  *        firmware/red-panel/rp_core.c firmware/red-panel/rp_osc.c firmware/red-panel/rp_lpg.c \
- *        firmware/red-panel/rp_fx_params.c firmware/red-panel/rp_edit.c
+ *        firmware/red-panel/rp_fx_params.c firmware/red-panel/rp_edit.c tests/fixtures/rp_fixture.c
  */
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
 #include "rp_map.h"
+#include "../fixtures/rp_fixture.h"
 
 static int fails;
 #define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -616,14 +618,14 @@ static void factory(void)
   CHECK(RP.keys.arp_octaves >= 1 && RP.keys.arp_octaves <= 4 && RP.keys.arp_gate >= 5 && RP.keys.arp_gate <= 100 && RP.keys.arp_rate <= 7 &&
         RP.keys.arp_mode < RP_ARP_MODES && RP.keys.preset < 4 && !RP.keys.arp_on && !RP.keys.hold, "keys config");
   for (int i = 0; i < RP_FX_COUNT; i++) CHECK(RP.fx[i] >= 0.0f && RP.fx[i] <= 1.0f, "fx %d valid", i);
-  CHECK(!RP.mute && !RP.solo && !RP.song_mode && RP.song_len <= RP_SONG_ROWS, "mixer / song state");
+  CHECK(!RP.mute && !RP.solo && RP.song_mode && RP.song_len >= 1 && RP.song_len <= RP_SONG_ROWS, "mixer / song state (song mode on: PLAY plays the song)");
   for (int r = 0; r < RP.song_len; r++)
     CHECK(RP.song[r].pattern < RP_PATTERNS && RP.song[r].repeats >= 1 && RP.song[r].repeats <= 64 && RP.pat[RP.song[r].pattern].used,
           "song row %d is valid", r);
   for (int i = 0; i < RP_PATTERNS; i++) {
     const rp_pattern *p = &RP.pat[i];
     CHECK(p->length >= 1 && p->length <= 64 && p->swing >= 50 && p->swing <= 80 && p->scale <= 6 && p->bpm >= 30.0f && p->bpm <= 300.0f, "pattern %d header", i);
-    if (i < 2) CHECK(p->used && p->name[0], "A0%d is a demo", i + 1);
+    if (i == 0) CHECK(p->used && p->name[0], "A01 is in use and named");
     for (int t = 0; t < RP_TRACKS; t++) {
       const rp_track_seq *q = &p->seq[t];
       CHECK(q->length >= 1 && q->length <= 64 && q->scale <= 6, "pattern %d track %d length / scale", i, t);
@@ -642,8 +644,20 @@ static void factory(void)
       }
     }
   }
-  /* the demo */
-  const rp_pattern *d = &RP.pat[0];
+  /* A01, where a fresh project opens: the MOTM loop on track 1, a sound on every track and no trigs on the others */
+  {
+    const rp_pattern *a = &RP.pat[0];
+    CHECK(!strcmp(a->sound[0].name, "MOTM ACID") && (a->seq[0].step[0].flags & RP_ST_TRIG), "A01: MOTM ACID on track 1, a note on the one");
+    for (int t = 0; t < RP_TRACKS; t++) {
+      CHECK(a->sound[t].name[0] && a->sound[t].p[RP_LEVEL] >= 0.4f, "A01 track %d has an audible sound", t);
+      for (int k = 0; k < t; k++) CHECK(strcmp(a->sound[t].name, a->sound[k].name), "A01 tracks %d and %d: one sound twice", k, t);
+      if (t) for (int s = 0; s < RP_STEPS; s++) CHECK(!(a->seq[t].step[s].flags & RP_ST_TRIG) || a->seq[t].step[s].cond == RP_C_FILL, "A01 track %d: drums only on FILL", t);
+    }
+  }
+  /* the removed demo groove (test data now): still a groove in D dorian on the kit */
+  static rp_pattern dm;
+  rp_fixture_need(FIX_POSSUM, &dm);
+  const rp_pattern *d = &dm;
   static const int DORIAN[12] = { 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1 };      /* D E F G A B C, as pitch classes from C */
   int tracks = 0, total = 0, lk = 0, conds = 0, micro = 0, scan = 0, dec = 0;
   for (int t = 0; t < RP_TRACKS; t++) {
@@ -680,7 +694,7 @@ static void plays_at_once(void)
     rp_keys_cmd(&c);
     float first = 0;
     for (int i = 0; i < 1500; i++) { int n = rp_keys_run(32, 108); chunk(n, 108); if (i == 30) first = peak; }
-    CHECK(peak > 0.02f, "factory kit track %d (%s): a key makes sound with no setup (peak %g)", t, rp_snd(t)->name, peak);
+    CHECK(peak > 0.02f, "fresh project (A01) track %d (%s): a key makes sound with no setup (peak %g)", t, rp_snd(t)->name, peak);
     if (t < 7) CHECK(first > 0.005f, "track %d speaks within 20 ms (%g)", t, first);
     c.type = RP_CMD_NOTE_OFF; rp_keys_cmd(&c);
     for (int i = 0; i < 3000; i++) chunk(32, 108);

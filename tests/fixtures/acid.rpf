@@ -1,0 +1,1081 @@
+# THE RED PANEL test fixture (tests/fixtures/rp_fixture.c reads it). "ACID": the factory's pattern A03 until 2026-12-17
+# (removed, ADR 0025). 16 steps of F# phrygian at 126 bpm on ACID 292 / ACID SLOW / ACID COMBO: accents, tied slides,
+# a FILL roll, 1:2 / 2:2 turns, DECAY / RESO / FOLD locks (notes/acid.md).
+# Written from rp_factory.c at commit 36db11a; every field is here, nothing comes from the factory.
+
+name ACID
+used 1
+length 16
+per_track 0
+swing 50
+scale 4
+bpm 126
+
+sound 1 ACID 292
+p 1 tune 0.5
+p 1 fine 0.5
+p 1 h1 1
+p 1 h2 0.675000012
+p 1 h3 0.532999992
+p 1 h4 0.448000014
+p 1 h5 0.389999986
+p 1 h6 0.34799999
+p 1 h7 0.316000015
+p 1 h8 0.289999992
+p 1 scan_center 0.200000003
+p 1 scan_width 0.400000006
+p 1 scan_tilt 0.5
+p 1 scan_mix 0
+p 1 fold 0.419999987
+p 1 sym 0.5
+p 1 wood 0
+p 1 wood_tone 0.5
+p 1 mod_range 1
+p 1 mod_rate 0.5
+p 1 mod_shape 0
+p 1 fm 0
+p 1 am 0
+p 1 lpg_mode 0
+p 1 lpg_level 0
+p 1 lpg_decay 0.620000005
+p 1 lpg_reso 0.879999995
+p 1 lpg_vel 1
+p 1 env_atk 0.270000011
+p 1 env_sus 0
+p 1 env_dec 0.349999994
+p 1 env_mode 0.5
+p 1 env_trig 0
+p 1 pulse_rate 0.5
+p 1 pulse_mode 0
+p 1 rnd_rate 0.5
+p 1 rnd_smooth 0
+p 1 svs_1 0
+p 1 svs_2 0.25
+p 1 svs_3 0.5
+p 1 svs_4 0.75
+p 1 svs_5 1
+p 1 svs_stages 1
+p 1 svs_clock 0
+p 1 porta 0.300000012
+p 1 level 0.850000024
+p 1 pan 0.5
+p 1 send 0.100000001
+p 1 series 0
+p 1 noise 0
+p 1 noise_color 0.5
+p 1 fg_atk 0
+p 1 fg_dec 0.5
+p 1 fg_mode 0
+p 1 fg_pitch 0.5
+p 1 fg_lpg 0.5
+p 1 fg_noise 0
+amt 1 ENV PITCH 8
+amt 1 ENV SCAN 40
+amt 1 ENV WIDTH 40
+amt 1 ENV FOLD 40
+amt 1 ENV FM 40
+amt 1 ENV LPG 50 on
+amt 1 ENV M.RATE 40
+amt 1 ENV PAN 40
+amt 1 MOD PITCH 8
+amt 1 MOD SCAN 40
+amt 1 MOD WIDTH 40
+amt 1 MOD FOLD 40
+amt 1 MOD FM 40
+amt 1 MOD LPG 40
+amt 1 MOD M.RATE 40
+amt 1 MOD PAN 40
+amt 1 RANDOM PITCH 8
+amt 1 RANDOM SCAN 40
+amt 1 RANDOM WIDTH 40
+amt 1 RANDOM FOLD 3 on
+amt 1 RANDOM FM 40
+amt 1 RANDOM LPG 40
+amt 1 RANDOM M.RATE 40
+amt 1 RANDOM PAN 40
+amt 1 PULSER PITCH 8
+amt 1 PULSER SCAN 40
+amt 1 PULSER WIDTH 40
+amt 1 PULSER FOLD 40
+amt 1 PULSER FM 40
+amt 1 PULSER LPG 40
+amt 1 PULSER M.RATE 40
+amt 1 PULSER PAN 40
+amt 1 PRESS PITCH 8
+amt 1 PRESS SCAN 40
+amt 1 PRESS WIDTH 40
+amt 1 PRESS FOLD 40
+amt 1 PRESS FM 40
+amt 1 PRESS LPG 40 on
+amt 1 PRESS M.RATE 40
+amt 1 PRESS PAN 40
+amt 1 KEY PITCH 8
+amt 1 KEY SCAN 40
+amt 1 KEY WIDTH 40
+amt 1 KEY FOLD 40
+amt 1 KEY FM 40
+amt 1 KEY LPG 40
+amt 1 KEY M.RATE 40
+amt 1 KEY PAN 40
+amt 1 SVS PITCH 8
+amt 1 SVS SCAN 40
+amt 1 SVS WIDTH 40
+amt 1 SVS FOLD 40
+amt 1 SVS FM 40
+amt 1 SVS LPG 40
+amt 1 SVS M.RATE 40
+amt 1 SVS PAN 40
+amt 1 PRESET PITCH 8
+amt 1 PRESET SCAN 40
+amt 1 PRESET WIDTH 40
+amt 1 PRESET FOLD 40
+amt 1 PRESET FM 40
+amt 1 PRESET LPG 40
+amt 1 PRESET M.RATE 40
+amt 1 PRESET PAN 40
+preset 1 0 85 170 255
+
+sound 2 BONGO HI
+p 2 tune 0.5
+p 2 fine 0.5
+p 2 h1 1
+p 2 h2 0.449999988
+p 2 h3 0.300000012
+p 2 h4 0.25
+p 2 h5 0.119999997
+p 2 h6 0.0799999982
+p 2 h7 0.0399999991
+p 2 h8 0
+p 2 scan_center 0.100000001
+p 2 scan_width 0.400000006
+p 2 scan_tilt 0.5
+p 2 scan_mix 0.150000006
+p 2 fold 0.180000007
+p 2 sym 0.600000024
+p 2 wood 0.699999988
+p 2 wood_tone 0.620000005
+p 2 mod_range 1
+p 2 mod_rate 0.515999973
+p 2 mod_shape 0
+p 2 fm 0.180000007
+p 2 am 0
+p 2 lpg_mode 0.5
+p 2 lpg_level 0
+p 2 lpg_decay 0.579999983
+p 2 lpg_reso 0.449999988
+p 2 lpg_vel 1
+p 2 env_atk 0.25
+p 2 env_sus 0
+p 2 env_dec 0.300000012
+p 2 env_mode 0
+p 2 env_trig 0
+p 2 pulse_rate 0.5
+p 2 pulse_mode 0
+p 2 rnd_rate 0.5
+p 2 rnd_smooth 0
+p 2 svs_1 0
+p 2 svs_2 0.25
+p 2 svs_3 0.5
+p 2 svs_4 0.75
+p 2 svs_5 1
+p 2 svs_stages 1
+p 2 svs_clock 0
+p 2 porta 0
+p 2 level 1
+p 2 pan 0.5
+p 2 send 0.0799999982
+p 2 series 0
+p 2 noise 0
+p 2 noise_color 0.5
+p 2 fg_atk 0
+p 2 fg_dec 0.5
+p 2 fg_mode 0
+p 2 fg_pitch 0.5
+p 2 fg_lpg 0.5
+p 2 fg_noise 0
+amt 2 ENV PITCH 5 on
+amt 2 ENV SCAN 40
+amt 2 ENV WIDTH 40
+amt 2 ENV FOLD 45 on
+amt 2 ENV FM 85 on
+amt 2 ENV LPG 50 on
+amt 2 ENV M.RATE 40
+amt 2 ENV PAN 40
+amt 2 MOD PITCH 8
+amt 2 MOD SCAN 40
+amt 2 MOD WIDTH 40
+amt 2 MOD FOLD 40
+amt 2 MOD FM 40
+amt 2 MOD LPG 40
+amt 2 MOD M.RATE 40
+amt 2 MOD PAN 40
+amt 2 RANDOM PITCH 8
+amt 2 RANDOM SCAN 15 on
+amt 2 RANDOM WIDTH 40
+amt 2 RANDOM FOLD 40
+amt 2 RANDOM FM 40
+amt 2 RANDOM LPG 40
+amt 2 RANDOM M.RATE 40
+amt 2 RANDOM PAN 40
+amt 2 PULSER PITCH 8
+amt 2 PULSER SCAN 40
+amt 2 PULSER WIDTH 40
+amt 2 PULSER FOLD 40
+amt 2 PULSER FM 40
+amt 2 PULSER LPG 40
+amt 2 PULSER M.RATE 40
+amt 2 PULSER PAN 40
+amt 2 PRESS PITCH 8
+amt 2 PRESS SCAN 40
+amt 2 PRESS WIDTH 40
+amt 2 PRESS FOLD 40 on
+amt 2 PRESS FM 40
+amt 2 PRESS LPG 40
+amt 2 PRESS M.RATE 40
+amt 2 PRESS PAN 40
+amt 2 KEY PITCH 8
+amt 2 KEY SCAN 40
+amt 2 KEY WIDTH 40
+amt 2 KEY FOLD 40
+amt 2 KEY FM 40
+amt 2 KEY LPG 40
+amt 2 KEY M.RATE 40
+amt 2 KEY PAN 40
+amt 2 SVS PITCH 8
+amt 2 SVS SCAN 40
+amt 2 SVS WIDTH 40
+amt 2 SVS FOLD 40
+amt 2 SVS FM 40
+amt 2 SVS LPG 40
+amt 2 SVS M.RATE 40
+amt 2 SVS PAN 40
+amt 2 PRESET PITCH 8
+amt 2 PRESET SCAN 40
+amt 2 PRESET WIDTH 40
+amt 2 PRESET FOLD 40
+amt 2 PRESET FM 40
+amt 2 PRESET LPG 40
+amt 2 PRESET M.RATE 40
+amt 2 PRESET PAN 40
+preset 2 0 85 170 255
+
+sound 3 WOODBLOCK
+p 3 tune 0.5
+p 3 fine 0.5
+p 3 h1 1
+p 3 h2 0
+p 3 h3 0.5
+p 3 h4 0
+p 3 h5 0.25
+p 3 h6 0
+p 3 h7 0.100000001
+p 3 h8 0
+p 3 scan_center 0.200000003
+p 3 scan_width 0.400000006
+p 3 scan_tilt 0.5
+p 3 scan_mix 0
+p 3 fold 0.100000001
+p 3 sym 0.5
+p 3 wood 1
+p 3 wood_tone 0.899999976
+p 3 mod_range 1
+p 3 mod_rate 0.577499986
+p 3 mod_shape 0
+p 3 fm 0
+p 3 am 0
+p 3 lpg_mode 0.5
+p 3 lpg_level 0
+p 3 lpg_decay 0.460000008
+p 3 lpg_reso 0.600000024
+p 3 lpg_vel 1
+p 3 env_atk 0.25
+p 3 env_sus 0
+p 3 env_dec 0.200000003
+p 3 env_mode 0
+p 3 env_trig 0
+p 3 pulse_rate 0.5
+p 3 pulse_mode 0
+p 3 rnd_rate 0.5
+p 3 rnd_smooth 0
+p 3 svs_1 0
+p 3 svs_2 0.25
+p 3 svs_3 0.5
+p 3 svs_4 0.75
+p 3 svs_5 1
+p 3 svs_stages 1
+p 3 svs_clock 0
+p 3 porta 0
+p 3 level 0.800000012
+p 3 pan 0.75999999
+p 3 send 0.300000012
+p 3 series 0
+p 3 noise 0
+p 3 noise_color 0.5
+p 3 fg_atk 0
+p 3 fg_dec 0.5
+p 3 fg_mode 0
+p 3 fg_pitch 0.5
+p 3 fg_lpg 0.5
+p 3 fg_noise 0
+amt 3 ENV PITCH 6 on
+amt 3 ENV SCAN 40
+amt 3 ENV WIDTH 40
+amt 3 ENV FOLD 40
+amt 3 ENV FM 60 on
+amt 3 ENV LPG 50 on
+amt 3 ENV M.RATE 40
+amt 3 ENV PAN 40
+amt 3 MOD PITCH 8
+amt 3 MOD SCAN 40
+amt 3 MOD WIDTH 40
+amt 3 MOD FOLD 40
+amt 3 MOD FM 40
+amt 3 MOD LPG 40
+amt 3 MOD M.RATE 40
+amt 3 MOD PAN 40
+amt 3 RANDOM PITCH 8
+amt 3 RANDOM SCAN 40
+amt 3 RANDOM WIDTH 40
+amt 3 RANDOM FOLD 40
+amt 3 RANDOM FM 40
+amt 3 RANDOM LPG 40
+amt 3 RANDOM M.RATE 40
+amt 3 RANDOM PAN 15 on
+amt 3 PULSER PITCH 8
+amt 3 PULSER SCAN 40
+amt 3 PULSER WIDTH 40
+amt 3 PULSER FOLD 40
+amt 3 PULSER FM 40
+amt 3 PULSER LPG 40
+amt 3 PULSER M.RATE 40
+amt 3 PULSER PAN 40
+amt 3 PRESS PITCH 8
+amt 3 PRESS SCAN 40
+amt 3 PRESS WIDTH 40
+amt 3 PRESS FOLD 40
+amt 3 PRESS FM 40
+amt 3 PRESS LPG 40
+amt 3 PRESS M.RATE 40
+amt 3 PRESS PAN 40
+amt 3 KEY PITCH 8
+amt 3 KEY SCAN 40
+amt 3 KEY WIDTH 40
+amt 3 KEY FOLD 40
+amt 3 KEY FM 40
+amt 3 KEY LPG 40
+amt 3 KEY M.RATE 40
+amt 3 KEY PAN 40
+amt 3 SVS PITCH 8
+amt 3 SVS SCAN 40
+amt 3 SVS WIDTH 40
+amt 3 SVS FOLD 40
+amt 3 SVS FM 40
+amt 3 SVS LPG 40
+amt 3 SVS M.RATE 40
+amt 3 SVS PAN 40
+amt 3 PRESET PITCH 8
+amt 3 PRESET SCAN 40
+amt 3 PRESET WIDTH 40
+amt 3 PRESET FOLD 40
+amt 3 PRESET FM 40
+amt 3 PRESET LPG 40
+amt 3 PRESET M.RATE 40
+amt 3 PRESET PAN 40
+preset 3 0 85 170 255
+
+sound 4 ACID SLOW
+p 4 tune 0.5
+p 4 fine 0.5
+p 4 h1 1
+p 4 h2 0.675000012
+p 4 h3 0.532999992
+p 4 h4 0.448000014
+p 4 h5 0.389999986
+p 4 h6 0.34799999
+p 4 h7 0.316000015
+p 4 h8 0.289999992
+p 4 scan_center 0.200000003
+p 4 scan_width 0.400000006
+p 4 scan_tilt 0.5
+p 4 scan_mix 0
+p 4 fold 0.419999987
+p 4 sym 0.5
+p 4 wood 0
+p 4 wood_tone 0.5
+p 4 mod_range 1
+p 4 mod_rate 0.5
+p 4 mod_shape 0
+p 4 fm 0
+p 4 am 0
+p 4 lpg_mode 0
+p 4 lpg_level 0
+p 4 lpg_decay 0.850000024
+p 4 lpg_reso 0.899999976
+p 4 lpg_vel 1
+p 4 env_atk 0.300000012
+p 4 env_sus 0
+p 4 env_dec 0.5
+p 4 env_mode 0.5
+p 4 env_trig 0
+p 4 pulse_rate 0.5
+p 4 pulse_mode 0
+p 4 rnd_rate 0.5
+p 4 rnd_smooth 0
+p 4 svs_1 0
+p 4 svs_2 0.25
+p 4 svs_3 0.5
+p 4 svs_4 0.75
+p 4 svs_5 1
+p 4 svs_stages 1
+p 4 svs_clock 0
+p 4 porta 0.400000006
+p 4 level 0.680000007
+p 4 pan 0.620000005
+p 4 send 0.25
+p 4 series 0
+p 4 noise 0
+p 4 noise_color 0.5
+p 4 fg_atk 0
+p 4 fg_dec 0.5
+p 4 fg_mode 0
+p 4 fg_pitch 0.5
+p 4 fg_lpg 0.5
+p 4 fg_noise 0
+amt 4 ENV PITCH 8
+amt 4 ENV SCAN 40
+amt 4 ENV WIDTH 40
+amt 4 ENV FOLD 40
+amt 4 ENV FM 40
+amt 4 ENV LPG 60 on
+amt 4 ENV M.RATE 40
+amt 4 ENV PAN 40
+amt 4 MOD PITCH 8
+amt 4 MOD SCAN 40
+amt 4 MOD WIDTH 40
+amt 4 MOD FOLD 40
+amt 4 MOD FM 40
+amt 4 MOD LPG 40
+amt 4 MOD M.RATE 40
+amt 4 MOD PAN 40
+amt 4 RANDOM PITCH 8
+amt 4 RANDOM SCAN 40
+amt 4 RANDOM WIDTH 40
+amt 4 RANDOM FOLD 3 on
+amt 4 RANDOM FM 40
+amt 4 RANDOM LPG 40
+amt 4 RANDOM M.RATE 40
+amt 4 RANDOM PAN 40
+amt 4 PULSER PITCH 8
+amt 4 PULSER SCAN 40
+amt 4 PULSER WIDTH 40
+amt 4 PULSER FOLD 40
+amt 4 PULSER FM 40
+amt 4 PULSER LPG 40
+amt 4 PULSER M.RATE 40
+amt 4 PULSER PAN 40
+amt 4 PRESS PITCH 8
+amt 4 PRESS SCAN 40
+amt 4 PRESS WIDTH 40
+amt 4 PRESS FOLD 40
+amt 4 PRESS FM 40
+amt 4 PRESS LPG 40 on
+amt 4 PRESS M.RATE 40
+amt 4 PRESS PAN 40
+amt 4 KEY PITCH 8
+amt 4 KEY SCAN 40
+amt 4 KEY WIDTH 40
+amt 4 KEY FOLD 40
+amt 4 KEY FM 40
+amt 4 KEY LPG 40
+amt 4 KEY M.RATE 40
+amt 4 KEY PAN 40
+amt 4 SVS PITCH 8
+amt 4 SVS SCAN 40
+amt 4 SVS WIDTH 40
+amt 4 SVS FOLD 40
+amt 4 SVS FM 40
+amt 4 SVS LPG 40
+amt 4 SVS M.RATE 40
+amt 4 SVS PAN 40
+amt 4 PRESET PITCH 8
+amt 4 PRESET SCAN 40
+amt 4 PRESET WIDTH 40
+amt 4 PRESET FOLD 40
+amt 4 PRESET FM 40
+amt 4 PRESET LPG 40
+amt 4 PRESET M.RATE 40
+amt 4 PRESET PAN 40
+preset 4 0 85 170 255
+
+sound 5 ACID COMBO
+p 5 tune 0.5
+p 5 fine 0.5
+p 5 h1 1
+p 5 h2 0.675000012
+p 5 h3 0.532999992
+p 5 h4 0.448000014
+p 5 h5 0.389999986
+p 5 h6 0.34799999
+p 5 h7 0.316000015
+p 5 h8 0.289999992
+p 5 scan_center 0.200000003
+p 5 scan_width 0.400000006
+p 5 scan_tilt 0.5
+p 5 scan_mix 0
+p 5 fold 0.419999987
+p 5 sym 0.5
+p 5 wood 0
+p 5 wood_tone 0.5
+p 5 mod_range 1
+p 5 mod_rate 0.5
+p 5 mod_shape 0
+p 5 fm 0
+p 5 am 0
+p 5 lpg_mode 0.5
+p 5 lpg_level 0
+p 5 lpg_decay 0.5
+p 5 lpg_reso 0.75
+p 5 lpg_vel 1
+p 5 env_atk 0.270000011
+p 5 env_sus 0
+p 5 env_dec 0.300000012
+p 5 env_mode 0.5
+p 5 env_trig 0
+p 5 pulse_rate 0.5
+p 5 pulse_mode 0
+p 5 rnd_rate 0.5
+p 5 rnd_smooth 0
+p 5 svs_1 0
+p 5 svs_2 0.25
+p 5 svs_3 0.5
+p 5 svs_4 0.75
+p 5 svs_5 1
+p 5 svs_stages 1
+p 5 svs_clock 0
+p 5 porta 0.300000012
+p 5 level 0.920000017
+p 5 pan 0.5
+p 5 send 0.119999997
+p 5 series 0
+p 5 noise 0
+p 5 noise_color 0.5
+p 5 fg_atk 0
+p 5 fg_dec 0.5
+p 5 fg_mode 0
+p 5 fg_pitch 0.5
+p 5 fg_lpg 0.5
+p 5 fg_noise 0
+amt 5 ENV PITCH 8
+amt 5 ENV SCAN 40
+amt 5 ENV WIDTH 40
+amt 5 ENV FOLD 40
+amt 5 ENV FM 40
+amt 5 ENV LPG 50 on
+amt 5 ENV M.RATE 40
+amt 5 ENV PAN 40
+amt 5 MOD PITCH 8
+amt 5 MOD SCAN 40
+amt 5 MOD WIDTH 40
+amt 5 MOD FOLD 40
+amt 5 MOD FM 40
+amt 5 MOD LPG 40
+amt 5 MOD M.RATE 40
+amt 5 MOD PAN 40
+amt 5 RANDOM PITCH 8
+amt 5 RANDOM SCAN 40
+amt 5 RANDOM WIDTH 40
+amt 5 RANDOM FOLD 3 on
+amt 5 RANDOM FM 40
+amt 5 RANDOM LPG 40
+amt 5 RANDOM M.RATE 40
+amt 5 RANDOM PAN 40
+amt 5 PULSER PITCH 8
+amt 5 PULSER SCAN 40
+amt 5 PULSER WIDTH 40
+amt 5 PULSER FOLD 40
+amt 5 PULSER FM 40
+amt 5 PULSER LPG 40
+amt 5 PULSER M.RATE 40
+amt 5 PULSER PAN 40
+amt 5 PRESS PITCH 8
+amt 5 PRESS SCAN 40
+amt 5 PRESS WIDTH 40
+amt 5 PRESS FOLD 40
+amt 5 PRESS FM 40
+amt 5 PRESS LPG 40 on
+amt 5 PRESS M.RATE 40
+amt 5 PRESS PAN 40
+amt 5 KEY PITCH 8
+amt 5 KEY SCAN 40
+amt 5 KEY WIDTH 40
+amt 5 KEY FOLD 40
+amt 5 KEY FM 40
+amt 5 KEY LPG 40
+amt 5 KEY M.RATE 40
+amt 5 KEY PAN 40
+amt 5 SVS PITCH 8
+amt 5 SVS SCAN 40
+amt 5 SVS WIDTH 40
+amt 5 SVS FOLD 40
+amt 5 SVS FM 40
+amt 5 SVS LPG 40
+amt 5 SVS M.RATE 40
+amt 5 SVS PAN 40
+amt 5 PRESET PITCH 8
+amt 5 PRESET SCAN 40
+amt 5 PRESET WIDTH 40
+amt 5 PRESET FOLD 40
+amt 5 PRESET FM 40
+amt 5 PRESET LPG 40
+amt 5 PRESET M.RATE 40
+amt 5 PRESET PAN 40
+preset 5 0 85 170 255
+
+sound 6 KALIMBA
+p 6 tune 0.5
+p 6 fine 0.5
+p 6 h1 1
+p 6 h2 0.0799999982
+p 6 h3 0
+p 6 h4 0
+p 6 h5 0.100000001
+p 6 h6 0.25
+p 6 h7 0
+p 6 h8 0
+p 6 scan_center 0.200000003
+p 6 scan_width 0.400000006
+p 6 scan_tilt 0.5
+p 6 scan_mix 0
+p 6 fold 0.0299999993
+p 6 sym 0.5
+p 6 wood 0.600000024
+p 6 wood_tone 0.850000024
+p 6 mod_range 1
+p 6 mod_rate 0.738900006
+p 6 mod_shape 0
+p 6 fm 0
+p 6 am 0
+p 6 lpg_mode 0.5
+p 6 lpg_level 0
+p 6 lpg_decay 0.819999993
+p 6 lpg_reso 0.25
+p 6 lpg_vel 1
+p 6 env_atk 0.25
+p 6 env_sus 0
+p 6 env_dec 0.419999987
+p 6 env_mode 0
+p 6 env_trig 0
+p 6 pulse_rate 0.5
+p 6 pulse_mode 0
+p 6 rnd_rate 0.5
+p 6 rnd_smooth 0
+p 6 svs_1 0
+p 6 svs_2 0.25
+p 6 svs_3 0.5
+p 6 svs_4 0.75
+p 6 svs_5 1
+p 6 svs_stages 1
+p 6 svs_clock 0
+p 6 porta 0
+p 6 level 0.790000021
+p 6 pan 0.720000029
+p 6 send 0.349999994
+p 6 series 0
+p 6 noise 0
+p 6 noise_color 0.5
+p 6 fg_atk 0
+p 6 fg_dec 0.5
+p 6 fg_mode 0
+p 6 fg_pitch 0.5
+p 6 fg_lpg 0.5
+p 6 fg_noise 0
+amt 6 ENV PITCH 8
+amt 6 ENV SCAN 40
+amt 6 ENV WIDTH 40
+amt 6 ENV FOLD 40
+amt 6 ENV FM 60 on
+amt 6 ENV LPG 50 on
+amt 6 ENV M.RATE 40
+amt 6 ENV PAN 40
+amt 6 MOD PITCH 8
+amt 6 MOD SCAN 40
+amt 6 MOD WIDTH 40
+amt 6 MOD FOLD 40
+amt 6 MOD FM 40
+amt 6 MOD LPG 40
+amt 6 MOD M.RATE 40
+amt 6 MOD PAN 40
+amt 6 RANDOM PITCH 8
+amt 6 RANDOM SCAN 10 on
+amt 6 RANDOM WIDTH 40
+amt 6 RANDOM FOLD 40
+amt 6 RANDOM FM 40
+amt 6 RANDOM LPG 40
+amt 6 RANDOM M.RATE 40
+amt 6 RANDOM PAN 40
+amt 6 PULSER PITCH 8
+amt 6 PULSER SCAN 40
+amt 6 PULSER WIDTH 40
+amt 6 PULSER FOLD 40
+amt 6 PULSER FM 40
+amt 6 PULSER LPG 40
+amt 6 PULSER M.RATE 40
+amt 6 PULSER PAN 40
+amt 6 PRESS PITCH 8
+amt 6 PRESS SCAN 40
+amt 6 PRESS WIDTH 40
+amt 6 PRESS FOLD 30 on
+amt 6 PRESS FM 40
+amt 6 PRESS LPG 40
+amt 6 PRESS M.RATE 40
+amt 6 PRESS PAN 40
+amt 6 KEY PITCH 8
+amt 6 KEY SCAN 40
+amt 6 KEY WIDTH 40
+amt 6 KEY FOLD 40
+amt 6 KEY FM 40
+amt 6 KEY LPG 40
+amt 6 KEY M.RATE 40
+amt 6 KEY PAN 40
+amt 6 SVS PITCH 8
+amt 6 SVS SCAN 40
+amt 6 SVS WIDTH 40
+amt 6 SVS FOLD 40
+amt 6 SVS FM 40
+amt 6 SVS LPG 40
+amt 6 SVS M.RATE 40
+amt 6 SVS PAN 40
+amt 6 PRESET PITCH 8
+amt 6 PRESET SCAN 40
+amt 6 PRESET WIDTH 40
+amt 6 PRESET FOLD 40
+amt 6 PRESET FM 40
+amt 6 PRESET LPG 40
+amt 6 PRESET M.RATE 40
+amt 6 PRESET PAN 40
+preset 6 0 85 170 255
+
+sound 7 FOLD LEAD
+p 7 tune 0.5
+p 7 fine 0.5
+p 7 h1 1
+p 7 h2 0.5
+p 7 h3 0.330000013
+p 7 h4 0.25
+p 7 h5 0.200000003
+p 7 h6 0.159999996
+p 7 h7 0.140000001
+p 7 h8 0.119999997
+p 7 scan_center 0.200000003
+p 7 scan_width 0.400000006
+p 7 scan_tilt 0.5
+p 7 scan_mix 0
+p 7 fold 0.300000012
+p 7 sym 0.560000002
+p 7 wood 0.349999994
+p 7 wood_tone 0.5
+p 7 mod_range 0
+p 7 mod_rate 0.680000007
+p 7 mod_shape 0
+p 7 fm 0
+p 7 am 0
+p 7 lpg_mode 0.5
+p 7 lpg_level 0
+p 7 lpg_decay 0.449999988
+p 7 lpg_reso 0.300000012
+p 7 lpg_vel 0.899999976
+p 7 env_atk 0.25
+p 7 env_sus 0
+p 7 env_dec 0.550000012
+p 7 env_mode 0.5
+p 7 env_trig 0
+p 7 pulse_rate 0.5
+p 7 pulse_mode 0
+p 7 rnd_rate 0.5
+p 7 rnd_smooth 0
+p 7 svs_1 0
+p 7 svs_2 0.25
+p 7 svs_3 0.5
+p 7 svs_4 0.75
+p 7 svs_5 1
+p 7 svs_stages 1
+p 7 svs_clock 0
+p 7 porta 0.349999994
+p 7 level 0.649999976
+p 7 pan 0.5
+p 7 send 0.300000012
+p 7 series 0
+p 7 noise 0
+p 7 noise_color 0.5
+p 7 fg_atk 0
+p 7 fg_dec 0.5
+p 7 fg_mode 0
+p 7 fg_pitch 0.5
+p 7 fg_lpg 0.5
+p 7 fg_noise 0
+amt 7 ENV PITCH 8
+amt 7 ENV SCAN 40
+amt 7 ENV WIDTH 40
+amt 7 ENV FOLD 35 on
+amt 7 ENV FM 40
+amt 7 ENV LPG 100 on
+amt 7 ENV M.RATE 40
+amt 7 ENV PAN 40
+amt 7 MOD PITCH 1 on
+amt 7 MOD SCAN 40
+amt 7 MOD WIDTH 40
+amt 7 MOD FOLD 40
+amt 7 MOD FM 40
+amt 7 MOD LPG 40
+amt 7 MOD M.RATE 40
+amt 7 MOD PAN 40
+amt 7 RANDOM PITCH 8
+amt 7 RANDOM SCAN 40
+amt 7 RANDOM WIDTH 40
+amt 7 RANDOM FOLD 40
+amt 7 RANDOM FM 40
+amt 7 RANDOM LPG 40
+amt 7 RANDOM M.RATE 40
+amt 7 RANDOM PAN 40
+amt 7 PULSER PITCH 8
+amt 7 PULSER SCAN 40
+amt 7 PULSER WIDTH 40
+amt 7 PULSER FOLD 40
+amt 7 PULSER FM 40
+amt 7 PULSER LPG 40
+amt 7 PULSER M.RATE 40
+amt 7 PULSER PAN 40
+amt 7 PRESS PITCH 8
+amt 7 PRESS SCAN 40
+amt 7 PRESS WIDTH 40
+amt 7 PRESS FOLD 50 on
+amt 7 PRESS FM 40
+amt 7 PRESS LPG 40
+amt 7 PRESS M.RATE 40
+amt 7 PRESS PAN 40
+amt 7 KEY PITCH 8
+amt 7 KEY SCAN 40
+amt 7 KEY WIDTH 40
+amt 7 KEY FOLD 40
+amt 7 KEY FM 40
+amt 7 KEY LPG 40
+amt 7 KEY M.RATE 40
+amt 7 KEY PAN 40
+amt 7 SVS PITCH 8
+amt 7 SVS SCAN 40
+amt 7 SVS WIDTH 40
+amt 7 SVS FOLD 40
+amt 7 SVS FM 40
+amt 7 SVS LPG 40
+amt 7 SVS M.RATE 40
+amt 7 SVS PAN 40
+amt 7 PRESET PITCH 8
+amt 7 PRESET SCAN 50 on
+amt 7 PRESET WIDTH 40
+amt 7 PRESET FOLD 40
+amt 7 PRESET FM 40
+amt 7 PRESET LPG 40
+amt 7 PRESET M.RATE 40
+amt 7 PRESET PAN 40
+preset 7 0 85 170 255
+
+sound 8 DRONE
+p 8 tune 0.5
+p 8 fine 0.5
+p 8 h1 0.699999988
+p 8 h2 0.600000024
+p 8 h3 0.600000024
+p 8 h4 0.5
+p 8 h5 0.5
+p 8 h6 0.5
+p 8 h7 0.400000006
+p 8 h8 0.400000006
+p 8 scan_center 0.300000012
+p 8 scan_width 0.300000012
+p 8 scan_tilt 0.5
+p 8 scan_mix 0.800000012
+p 8 fold 0.200000003
+p 8 sym 0.5
+p 8 wood 0.5
+p 8 wood_tone 0.150000006
+p 8 mod_range 0
+p 8 mod_rate 0.100000001
+p 8 mod_shape 0
+p 8 fm 0
+p 8 am 0
+p 8 lpg_mode 0
+p 8 lpg_level 0
+p 8 lpg_decay 0.800000012
+p 8 lpg_reso 0.200000003
+p 8 lpg_vel 0.600000024
+p 8 env_atk 0.800000012
+p 8 env_sus 0
+p 8 env_dec 0.75
+p 8 env_mode 1
+p 8 env_trig 0
+p 8 pulse_rate 0.5
+p 8 pulse_mode 0
+p 8 rnd_rate 0.300000012
+p 8 rnd_smooth 1
+p 8 svs_1 0
+p 8 svs_2 0.25
+p 8 svs_3 0.5
+p 8 svs_4 0.75
+p 8 svs_5 1
+p 8 svs_stages 1
+p 8 svs_clock 0
+p 8 porta 0
+p 8 level 0.529999971
+p 8 pan 0.5
+p 8 send 0.449999988
+p 8 series 0
+p 8 noise 0
+p 8 noise_color 0.5
+p 8 fg_atk 0
+p 8 fg_dec 0.5
+p 8 fg_mode 0
+p 8 fg_pitch 0.5
+p 8 fg_lpg 0.5
+p 8 fg_noise 0
+amt 8 ENV PITCH 8
+amt 8 ENV SCAN 40
+amt 8 ENV WIDTH 40
+amt 8 ENV FOLD 40
+amt 8 ENV FM 40
+amt 8 ENV LPG 70 on
+amt 8 ENV M.RATE 40
+amt 8 ENV PAN 40
+amt 8 MOD PITCH 8
+amt 8 MOD SCAN 40
+amt 8 MOD WIDTH 20 on
+amt 8 MOD FOLD 40
+amt 8 MOD FM 40
+amt 8 MOD LPG 40
+amt 8 MOD M.RATE 40
+amt 8 MOD PAN 40 on
+amt 8 RANDOM PITCH 8
+amt 8 RANDOM SCAN 50 on
+amt 8 RANDOM WIDTH 40
+amt 8 RANDOM FOLD 40
+amt 8 RANDOM FM 40
+amt 8 RANDOM LPG 40
+amt 8 RANDOM M.RATE 40
+amt 8 RANDOM PAN 40
+amt 8 PULSER PITCH 8
+amt 8 PULSER SCAN 40
+amt 8 PULSER WIDTH 40
+amt 8 PULSER FOLD 40
+amt 8 PULSER FM 40
+amt 8 PULSER LPG 40
+amt 8 PULSER M.RATE 40
+amt 8 PULSER PAN 40
+amt 8 PRESS PITCH 8
+amt 8 PRESS SCAN 40
+amt 8 PRESS WIDTH 40
+amt 8 PRESS FOLD 50 on
+amt 8 PRESS FM 40
+amt 8 PRESS LPG 40
+amt 8 PRESS M.RATE 40
+amt 8 PRESS PAN 40
+amt 8 KEY PITCH 8
+amt 8 KEY SCAN 40
+amt 8 KEY WIDTH 40
+amt 8 KEY FOLD 40
+amt 8 KEY FM 40
+amt 8 KEY LPG 40
+amt 8 KEY M.RATE 40
+amt 8 KEY PAN 40
+amt 8 SVS PITCH 8
+amt 8 SVS SCAN 40
+amt 8 SVS WIDTH 40
+amt 8 SVS FOLD 40
+amt 8 SVS FM 40
+amt 8 SVS LPG 40
+amt 8 SVS M.RATE 40
+amt 8 SVS PAN 40
+amt 8 PRESET PITCH 8
+amt 8 PRESET SCAN 40
+amt 8 PRESET WIDTH 40
+amt 8 PRESET FOLD 40
+amt 8 PRESET FM 40
+amt 8 PRESET LPG 40
+amt 8 PRESET M.RATE 40
+amt 8 PRESET PAN 40
+preset 8 0 85 170 255
+
+blank 60 100 4
+
+track 1 length 16 scale 4
+step 1 1 TA 30 51 3 0 0 0
+step 1 2 T 30 38 2 0 0 0
+step 1 3 T 42 38 3 0 0 0
+step 1 5 T 30 40 6 0 0 0
+step 1 6 TS 31 38 4 0 0 0
+step 1 7 TA 42 51 2 0 0 0
+step 1 8 T 42 44 4 0 1 5
+step 1 9 T 33 38 2 0 0 0
+step 1 10 T 30 42 3 0 0 0
+step 1 11 TA 37 51 6 0 0 0
+step 1 12 TS 40 38 3 0 0 0
+step 1 13 TA 48 51 10 0 31 0
+step 1 14 T 42 40 6 0 30 0
+step 1 15 TS 30 38 5 0 0 0
+step 1 16 TA 31 51 3 0 0 0
+lane 1 1 lpg_decay
+lock 1 1 1 179
+lock 1 1 5 141
+lock 1 1 11 194
+lock 1 1 16 184
+lane 1 2 lpg_reso
+lock 1 2 7 242
+lock 1 2 14 204
+lane 1 3 fold
+lock 1 3 3 98
+lock 1 3 11 115
+
+track 2 length 16 scale 4
+step 2 1 T 43 120 2 0 0 0
+step 2 5 T 43 112 2 0 0 0
+step 2 9 T 43 112 2 0 0 0
+step 2 13 T 43 112 2 0 0 0
+lane 2 1 lpg_decay
+lock 2 1 1 128
+lock 2 1 5 128
+lock 2 1 9 128
+lock 2 1 13 128
+
+track 3 length 16 scale 4
+step 3 3 T 86 66 2 0 0 0
+step 3 7 T 86 66 2 0 0 0
+step 3 11 T 86 76 2 0 0 0
+step 3 15 T 86 66 2 0 0 0
+step 3 16 T 88 44 2 3 19 0
+
+track 4 length 16 scale 4
+step 4 4 TA 49 51 18 0 30 0
+step 4 8 TS 52 40 12 0 30 0
+step 4 12 TA 45 51 14 0 31 0
+step 4 15 TS 42 40 8 0 31 0
+lane 4 1 lpg_decay
+lock 4 1 4 230
+lock 4 1 8 242
+lock 4 1 12 225
+lock 4 1 15 242
+lane 4 2 lpg_reso
+lock 4 2 4 242
+lock 4 2 8 217
+lock 4 2 12 242
+lock 4 2 15 230
+lane 4 3 fold
+lock 4 3 4 115
+lock 4 3 8 103
+lock 4 3 12 115
+lock 4 3 15 103
+
+track 5 length 16 scale 4
+
+track 6 length 16 scale 4
+
+track 7 length 16 scale 4
+
+track 8 length 16 scale 4

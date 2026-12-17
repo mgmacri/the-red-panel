@@ -1,4 +1,4 @@
-{ "about": "PLAY, eight seconds of the factory demo pattern, STOP. The demo must sound without touching anything else.",
+{ "about": "A fresh project: PLAY, eight seconds of the demo (MOTM FULL from song row 1: song mode is on in the factory project, ADR 0025), STOP. The demo must sound without touching anything else.",
   "seconds": 10,
   "expect": { "min_rms": 0.002, "shots": ["play-2s", "play-6s", "play-stopped"] },
   "steps": [

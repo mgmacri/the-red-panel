@@ -47,10 +47,10 @@ Firmware version 0.1.0 · December 2026 · for VIBE FM VST, the browser emulator
 
 > **30 seconds to sound**
 > 1. Load THE RED PANEL (chapter 2).
-> 2. Play a key, a pad or a MIDI note. Track 1 (BONGO LO) answers at once.
-> 3. Press **PLAY**. The demo pattern "POSSUM STRUT" plays on all eight tracks.
-> 4. Turn **encoder 3** (DECAY). The bongo's ring gets longer or shorter.
-> 5. Press **STOP**. Press **HOME** to see every control of the page.
+> 2. Play a key, a pad or a MIDI note. Track 1 (MOTM ACID, an acid bass) answers at once.
+> 3. Press **PLAY**. The demo plays: the song MOTM FULL, 3 minutes 5 seconds. It stops by itself at the end.
+> 4. Press **STOP** to stop it sooner. Press **STOP** again to go back to the start of the song.
+> 5. Press **HOME** to see every control of the page.
 
 ### The signal path
 
@@ -113,10 +113,15 @@ Two plugin instances keep two separate projects. A project travels with the DAW 
 
 ### What happens at start
 
-- The **PLAY** page opens. The keys play the selected track at once. **PLAY** starts the pattern.
-- The first time, you get the factory project: 8 sounds on the tracks (29 to browse), patterns A01 to A04, C01 to C16 and D01 to D03, and a 19-row song. A01 is the demo, A02 its breakdown, A03 and A04 are acid patterns (section 10.4). The song is MOTM FULL (section 10.5).
+- The **PLAY** page opens. The keys play the selected track at once.
+- The first time, you get the factory project. It has:
+  1. 8 sounds on the tracks (29 to browse).
+  2. Pattern A01 "MOTM": one bar of acid bass to sweep by hand (section 10.4).
+  3. Patterns C01 to C16 and D01 to D03: the song MOTM FULL, 19 rows (section 10.5).
+- MOTM FULL is the demo. Song mode is on in the factory project, so **PLAY** plays the song from row 1. It stops by itself after 3 minutes 5 seconds.
+- To loop one pattern instead, turn song mode off: **K6**, the **SONG** tab, **F1 SONG** (section 7.6).
 - In the factory project, **F5 BPM/PAT** is on. Each pattern plays at the tempo stored in it (section 5.7).
-- The factory song and its patterns are in a **fresh** project only. If you saved a project before, it keeps its own song (section 10.5 says how to get a fresh one).
+- The factory song and its patterns are in a **fresh** project only. If you saved a project before, it keeps its own song and its own song mode (section 10.5 says how to get a fresh one).
 
 ### Saving
 
@@ -156,7 +161,7 @@ There is no "save" key. There is no "load" key. Your project is always the one y
 
 ### The screen
 
-![The PLAY page with the sequencer stopped. Top: the header reads PLAY, T1 BONGO LO, A01, 108 BPM, a square for stopped, and the possum. Under it the tabs T1 to T8. The body shows the harmonic oscillator bars and the low pass gate panel. Under the body: the legend strip "A TRACK · B BROWSE · DATA PATTERN" with the SHIFT chip at its right end. Then four values: TILT 0, FOLD 20 %, DECAY 62 %, WOOD 75 %. At the bottom six soft keys: HARM, GATE, MOTION, STRIKE, MUTE, FILL.](img/manual/play-idle.png)
+![The PLAY page of a fresh project, with the sequencer stopped. Top: the header reads PLAY, T1 MOTM ACID, A01, 96 BPM, a square for stopped, and the possum. Under it the tabs T1 to T8. The body shows the harmonic oscillator bars, the name MOTM ACID and the low pass gate panel with the word LOWPASS. Under the body: the legend strip "A TRACK · B BROWSE · DATA PATTERN" with the SHIFT chip at its right end. Then four values: TILT 0, FOLD 0 %, DECAY 66 %, WOOD 0 %. At the bottom six soft keys: HARM, GATE, MOTION, STRIKE, MUTE, FILL.](img/manual/play-idle.png)
 
 The screen is 480 × 320 pixels. From top to bottom:
 
@@ -175,9 +180,9 @@ The screen is 480 × 320 pixels. From top to bottom:
 |---|---|---|
 | Page name | `PLAY` | The open page. |
 | Track | a colour cap and `T1` | The selected track. Tap it for the next track. |
-| Sound | `BONGO LO` | The sound of the selected track. A name cut short ends in a full stop. A cream `EDITED` tag under the name: the sound is no longer the factory sound of that name (turning **B** would replace it; UNDO can bring it back). |
+| Sound | `MOTM ACID` | The sound of the selected track. A name cut short ends in a full stop. A cream `EDITED` tag under the name: the sound is no longer the factory sound of that name (turning **B** would replace it; UNDO can bring it back). |
 | Pattern | `A01` | The pattern that plays. A cued pattern has a frame and a pulsing arrow until it takes over. |
-| Tempo | `108 BPM` | The tempo in use. |
+| Tempo | `96 BPM` | The tempo in use, rounded to a whole number. A01 stores 95.9 BPM. |
 | Transport | a box | A triangle = playing. A square = stopped. A red disc = REC armed. |
 | Possum | the mascot | It moves its mouth with the sound. It rests in silence and in MOTION CALM. |
 | Badge | `LOCK S5` (filled) or `S5 HELD` (outlined) | A sequencer step is latched. Filled: the four values lock that step. Outlined: the values on this page do not lock. |
@@ -242,13 +247,13 @@ pattern. Your own sound is not lost:
 Each track keeps its own copy. One UNDO per browse. The `EDITED` tag in the header tells you before you turn **B** that
 the track holds a sound of your own.
 
-![The PLAY page with an edited sound: under BONGO LO in the header a cream tag reads EDITED. FOLD reads 26 %.](img/manual/play-edited.png)
+![The PLAY page with an edited sound: under MOTM ACID in the header a cream tag reads EDITED. FOLD reads 6 %.](img/manual/play-edited.png)
 
-![The PLAY page after two detents of B: the header reads WOODBLOCK, the toast reads WOODBLOCK · UNDO RESTORES and the UNDO SOUND chip with a back arrow sits left of the SHIFT chip.](img/manual/play-browse.png)
+![The PLAY page after two detents of B: the header and the body read 606 SNARE, the toast reads 606 SNARE · UNDO RESTORES and the UNDO SOUND chip with a back arrow sits left of the SHIFT chip.](img/manual/play-browse.png)
 
 ![The same page after the toast: the legend strip reads A TRACK · B BROWSE · DATA PATTERN, the UNDO SOUND chip is still there.](img/manual/play-browse-chip.png)
 
-![After a tap on UNDO SOUND: the header reads BONGO LO with the EDITED tag again, FOLD 26 %, no UNDO SOUND chip.](img/manual/play-browse-undone.png)
+![After a tap on UNDO SOUND: the header reads MOTM ACID with the EDITED tag again, FOLD 6 %, no UNDO SOUND chip.](img/manual/play-browse-undone.png)
 
 **Encoder steps.** One detent moves a continuous value by 1/100 of its range. With **SHIFT** it moves 1/400. A value with named steps (MODE, RANGE …) moves one step per detent.
 
@@ -335,7 +340,7 @@ Press **F3 MOTION** on PLAY to switch between FULL and CALM. The toast says `MOT
 
 MOTION is saved with the project.
 
-![The PLAY page in CALM: the MOTION key is lit with a dot, a cream CALM tag sits under COMBO, and the legend strip shows the toast MOTION: CALM.](img/manual/play-calm.png)
+![The PLAY page in CALM: the MOTION key is lit with a dot, a cream CALM tag sits under LOWPASS, and the legend strip shows the toast MOTION: CALM.](img/manual/play-calm.png)
 
 ### Accessibility
 
@@ -384,14 +389,14 @@ There is one level of UNDO. These keys use SURE? and UNDO:
 
 ### 4.1 Play a sound
 
-1. Start THE RED PANEL. **Result:** the PLAY page, `T1 BONGO LO` in the header.
-2. Play a key (or a MIDI note). **Result:** a short wooden drum. The LAMP in the LOW PASS GATE panel glows and fades.
-3. Turn **A** one detent clockwise. **Result:** the header says `T2 BONGO HI`. The keys now play track 2.
+1. Start THE RED PANEL. **Result:** the PLAY page, `T1 MOTM ACID` in the header.
+2. Play a key (or a MIDI note). **Result:** an acid bass note. The LAMP in the LOW PASS GATE panel glows and fades.
+3. Turn **A** one detent clockwise. **Result:** the header says `T2 BONGO LO`. The keys now play track 2, a low drum.
 4. Turn **A** back to track 1.
-5. Turn **encoder 1** (TILT) to the left while you play. **Result:** a darker drum. To the right it gets thinner and
+5. Turn **encoder 1** (TILT) to the left while you play. **Result:** a darker bass. To the right it gets thinner and
    quieter. Set it back to 0.
-6. Turn **B** one detent. **Result:** the header says `BONGO HI` – track 1 now plays that sound. The toast says
-   `BONGO HI · UNDO RESTORES` and the `UNDO SOUND` chip appears. Tap the chip. **Result:** `BONGO LO` is back.
+6. Turn **B** one detent. **Result:** the header says `606 KICK` – track 1 now plays that sound. The toast says
+   `606 KICK · UNDO RESTORES` and the `UNDO SOUND` chip appears. Tap the chip. **Result:** `MOTM ACID` is back.
 
 ### 4.2 Change the harmonics
 
@@ -400,15 +405,15 @@ There is one level of UNDO. These keys use SURE? and UNDO:
 3. Press **F2 H 5-8**. Turn **encoder 4** (H8) up. **Result:** a high, glassy overtone.
 4. Tap the **SCAN** tab. Turn **encoder 4** (S.MIX) to about 50 %. Then turn **encoder 1** (CENTER). **Result:** the window moves over the harmonics. The tone walks up and down the overtone series.
 
-> CENTER changes the sound only when S.MIX is above 0 %. On BONGO LO, S.MIX starts at 0 %.
+> CENTER changes the sound only when S.MIX is above 0 %. On MOTM ACID, S.MIX starts at 0 %.
 
 ### 4.3 Pluck the gate and lengthen the vactrol tail
 
-1. Press **K2**. **Result:** GATE · LOW PASS GATE. Values MODE, GATE, DECAY, and RESO.
+1. Press **K2**. **Result:** GATE · LOW PASS GATE. Values MODE (LOWPASS), GATE, DECAY and RESO.
 2. Hold **F4 STRIKE**. **Result:** track 1 plays while you hold the key. The LAMP glows.
-3. Turn **encoder 3** (DECAY) to 90 % and strike again. **Result:** a long, ringing tail. The tone gets darker before it gets quieter.
-4. Turn **encoder 3** down to 20 %. **Result:** a dry, short knock.
-5. Set **encoder 3** back near 60 %.
+3. Turn **encoder 3** (DECAY) to 90 % and strike again. **Result:** a long tail. The tone gets darker before it gets quieter.
+4. Turn **encoder 3** down to 20 %. **Result:** a dry, short blip.
+5. Set **encoder 3** back to 66 %.
 
 ### 4.4 Patch a route on the MATRIX
 
@@ -418,39 +423,53 @@ There is one level of UNDO. These keys use SURE? and UNDO:
 4. Turn **encoder 3** (AMOUNT) up. Play some notes. **Result:** each note lands at a new place in the stereo field.
 5. Press the **DATA** push again to unplug it (or tap the pad again).
 
-### 4.5 Start the demo
+### 4.5 Play the demo
+
+The demo is the song MOTM FULL. Song mode is on in a fresh project, so **PLAY** alone starts it.
 
 1. Press **RETURN**. **Result:** PLAY.
-2. Press **PLAY**. **Result:** a green triangle in the header. "POSSUM STRUT" plays on all eight tracks at 108 BPM.
-3. Press pad 13 (VIBE FM), or tap tab **T5** and press **F5 MUTE**. **Result:** the marimba stops. The tab shows an X.
+2. Press **PLAY**. **Result:** a green triangle in the header. The header shows `C01` and `96 BPM`. MOTM FULL plays from row 1.
+3. Press pad 9 (VIBE FM), or press **F5 MUTE** on track 1. **Result:** the bass stops. The tab T1 shows an X.
 4. Unmute it the same way.
-5. Hold **F6 FILL**. **Result:** bongo rolls and pickups play while you hold it.
+5. Let it play to the end, or press **STOP**. **Result:** the song stops. It stops by itself after row 19 (3 minutes 5 seconds).
+6. Press **STOP** once more. **Result:** the song goes back to row 1. The next **PLAY** starts it from the top.
 
-### 4.6 Lock a parameter on one step
+The header may show `EDITED` under MOTM ACID while the song plays. The song's bass is the same sound at another level, so it is not the factory sound of that name.
 
-1. Press **K6**. **Result:** SEQ · GRID. Track 1's steps are shown.
-2. With pads: hold pad 5 and turn **encoder 1** (FOLD). Let go. **Result:** step 5 gets a yellow frame. Only step 5 sounds more folded.
-3. Without pads (VIBE Box): turn **A** to step 5. Press **F1 LOCK**. **Result:** the header shows `LOCK S5`. Turn **encoder 1** (FOLD). Press **F1** again to let go.
-4. Listen. **Result:** one beat in the bar is brighter. The rest is unchanged.
+### 4.6 Turn song mode off and lock one step
 
-![SEQ GRID with step 5 latched: a yellow LOCK S5 badge in the header, step 5 framed in yellow with corner blocks, the toast LOCK S5: TURN 1-4, and the FOLD value 34 % with a yellow frame and an L.](img/manual/seq-grid-lock-s5.png)
+While song mode is on, **PLAY** always plays the song. To loop and edit one pattern, turn song mode off first.
 
-### 4.7 Switch pattern
+1. Press **STOP** twice. **Result:** the sequencer stops and goes back to row 1.
+2. Press **K6**. Tap the **SONG** tab. Press **F1 SONG**. **Result:** F1 is no longer lit. The panel says PATTERN PLAYS. The toast says `PLAY LOOPS THE PATTERN`.
+3. Tap the **GRID** tab. Turn **DATA** counter-clockwise until the header shows `A01`. **Result:** track 1's steps of A01 "MOTM" are shown.
+4. Press **PLAY**. **Result:** A01 loops: one bar of acid bass at 95.9 BPM.
+5. With pads: hold pad 5 and turn **encoder 1** (FOLD). Let go. **Result:** step 5 gets a yellow frame. Only step 5 sounds more folded.
+6. Without pads (VIBE Box): turn **A** to step 5. Press **F1 LOCK**. **Result:** the header shows `LOCK S5`. Turn **encoder 1** (FOLD). Press **F1** again to let go.
+7. Listen. **Result:** one note in the bar is brighter. The rest is unchanged.
 
-1. Turn **DATA** one detent clockwise. **Result:** the header shows `A02` with a frame and an arrow. It is cued.
-2. Wait for the end of the pattern. **Result:** A02 "BACKBONE" plays: the breakdown.
-3. Turn **DATA** back to A01.
+![SEQ GRID with step 5 of A01 latched: a yellow LOCK S5 badge in the header, step 5 framed in yellow with corner blocks, the status line HOLD STEP 05 C2 V100 +LOCKS, the toast LOCK S5: TURN 1-4, and the FOLD value 14 % with a yellow frame and an L.](img/manual/seq-grid-lock-s5.png)
 
-### 4.8 Play the song
+### 4.7 Build a small pattern on A02
 
-The factory song is MOTM FULL, rows 1 to 19. It runs 3 minutes 5 seconds. Section 10.5 tells the whole story.
+A02 is empty. An empty pattern takes the sounds of the pattern you came from, so A02 starts with A01's eight sounds.
 
-1. Press **K6**. Tap the **SONG** tab. **Result:** a list of rows: 01 C01, 02 C02, and so on. Row 19 shows END.
-2. Press **F1 SONG**. **Result:** F1 is lit. The panel says SONG PLAYS.
+1. Press **STOP**. Turn **DATA** one detent clockwise. **Result:** the header shows `A02`. The grid is empty. T1 is still MOTM ACID.
+2. Put trigs on steps 1, 5, 9 and 13 of track 1. With pads: tap pads 1, 5, 9 and 13. Without pads: turn **A** to each step and press the **DATA** push. **Result:** four blue trigs.
+3. Press **PLAY**. **Result:** four bass notes per bar, looped.
+4. Lock step 9 as in 4.6: hold pad 9 (or **A** to step 9, **F1 LOCK**) and turn **encoder 4** (DECAY) up. **Result:** the note on step 9 rings longer.
+5. Give step 13 a condition. Tap the **STEP** tab. Turn **A** to step 13. Press **F5** (`ROW 1>2`). Turn **encoder 1** (COND) to `1:2`. **Result:** step 13 plays every second time round the pattern. On GRID it has a dot.
+6. Press **STOP**.
+
+Chapter 7 explains trigs, locks and conditions in full.
+
+### 4.8 Turn song mode back on
+
+1. Press **K6**. Tap the **SONG** tab.
+2. Press **F1 SONG**. **Result:** F1 is lit. The panel says SONG PLAYS. The toast says `PLAY RUNS THE SONG`.
 3. Press **PLAY**. **Result:** MOTM FULL plays from row 1 at its own tempo, 95.9 BPM. It stops by itself after row 19.
-4. Press **F1 SONG** again to go back to looping one pattern.
 
-If you stopped the song part way, **PLAY** starts that row again. Press **STOP** twice to go back to row 1.
+If you stopped the song part way, **PLAY** starts that row again. Press **STOP** twice to go back to row 1. Section 10.5 tells the whole story of the song.
 
 ## 5. Reference: pages and parameters
 
@@ -462,7 +481,7 @@ If you stopped the song part way, **PLAY** starts that row again. Press **STOP**
 
 ### 5.1 PLAY (RETURN)
 
-![The PLAY page while the demo plays: a green triangle in the header, lit harmonic bars, and the same values and keys as when stopped.](img/manual/play-playing.png)
+![The PLAY page while the demo plays: a green triangle in the header, the pattern C01 (the song's first row), 96 BPM, and a cream EDITED tag under MOTM ACID (the song's bass is the same sound at another level). The bars, values and keys are as when stopped.](img/manual/play-playing.png)
 
 **What it is for:** playing and performing. It shows the selected track's harmonics and its gate.
 
@@ -512,23 +531,23 @@ Soft keys on every SOUND tab: F3 `-`, **F4 STRIKE**, **F5 MUTE**, F6 `-`. **F1 /
 
 **Pads (VIBE FM):** 1–8 play the tracks, 9–16 mute them. **Without pads:** nothing is missing.
 
-![SOUND HARMONICS: eight Easel-style sliders H1 to H8 with live bars. Values H1 100 %, H2 50 %, H3 35 %, H4 25 %. Keys: H 1-4 (lit), H 5-8, -, STRIKE, MUTE, -.](img/manual/sound-harmonics.png)
+![SOUND HARMONICS on MOTM ACID: eight Easel-style sliders H1 to H8 with live bars. Values H1 100 %, H2 51 %, H3 39 %, H4 28 %. Keys: H 1-4 (lit), H 5-8, -, STRIKE, MUTE, -.](img/manual/sound-harmonics.png)
 
-![SOUND SCAN: bars for harmonics 1 to 8 with a cream window outline that peaks at harmonic 2. At the top right of the panel: SERIES OFF: 8 HARMONICS. Values CENTER H 2.4, WIDTH 40 %, TILT 0, S.MIX 0 %. Keys SCAN (lit) and SERIES.](img/manual/sound-scan.png)
+![SOUND SCAN: bars for harmonics 1 to 8 with a cream window outline that peaks at harmonic 2. At the top right of the panel: SERIES ON: HARMONICS 9 UP (MOTM ACID uses the series). Values CENTER H 2.4, WIDTH 40 %, TILT 0, S.MIX 0 %. Keys SCAN (lit) and SERIES.](img/manual/sound-scan.png)
 
 **SERIES** sits on the SCAN tab, on **F2**. Press **F2 SERIES**: encoder 1 is SERIES and encoder 2 is TILT, side by side. Press **F1 SCAN** to go back to the scan values. The panel says the state in words, on both F-key pages: `SERIES OFF: 8 HARMONICS` or `SERIES ON: HARMONICS 9 UP`. The encoder shows the amount in %. SHIFT gives fine steps. HOME on the SOUND page lists it. It needs no pads and no keys.
 
 ![SOUND SCAN with F2 SERIES pressed: the panel text reads SERIES ON: HARMONICS 9 UP. Two values: SERIES 100 % and TILT 0. Keys SCAN and SERIES (lit).](img/manual/sound-series.png)
 
-![SOUND TIMBRE: a wavefolder curve (in against out) and a wood block picture. Values FOLD 20 %, SYM +20, WOOD 75 %, W.TONE 45 %.](img/manual/sound-timbre.png)
+![SOUND TIMBRE: a wavefolder curve (in against out) and a WOOD BODY panel with a wood block picture. Values FOLD 0 %, SYM 0, WOOD 0 %, W.TONE 50 %.](img/manual/sound-timbre.png)
 
-![SOUND MOD OSC: a sine wave picture, RANGE HIGH with the words audio rate: ratio, and FM and AM meters. Values M.RANGE HIGH, M.RATE 1:1.59, M.SHAPE 0 %, FM 20 %. Keys FM (lit) and AM.](img/manual/sound-modosc.png)
+![SOUND MOD OSC: a sine wave picture, RANGE HIGH with the words audio rate: ratio, and FM and AM meters. Values M.RANGE HIGH, M.RATE 1:2.00, M.SHAPE 0 %, FM 0 %. Keys FM (lit) and AM.](img/manual/sound-modosc.png)
 
-![SOUND PITCH/MIX: a PITCH panel reading 0 st, FINE 0 ct, PORTAMENTO OFF, and a MIX panel with bars for LEVEL, PAN and SEND. Values TUNE 0 st, FINE 0 ct, PORTA OFF; the fourth cell is empty. Keys PITCH (lit) and MIX. The tab row now has six tabs; the last is NOISE.](img/manual/sound-pitch-mix.png)
+![SOUND PITCH/MIX: a PITCH panel reading 0 st, FINE -25 ct, PORTAMENTO OFF, and a MIX panel with bars for LEVEL, PAN and SEND. Values TUNE 0 st, FINE -25 ct, PORTA OFF; the fourth cell is empty. Keys PITCH (lit) and MIX. The tab row has six tabs; the last is NOISE.](img/manual/sound-pitch-mix.png)
 
 **NOISE** is the last SOUND tab. Tap it on the VIBE Box (the touch tab row), or use FOCUS, or **◀ ▶** on the VIBE FM. Its three values are **encoder 1 NOISE** (the level; OFF means no noise), **encoder 2 N.COLOR** (LOW, FLAT or HIGH, one step per detent) and **encoder 3 F>NOISE** (how much the function generator opens the noise; 0 % = steady). Encoder 4 and the soft keys F1, F2, F3 and F6 are dim dashes. The panel draws the colour as a line on a chart from 20 Hz to 20 kHz (LOW falls to the right, FLAT is level, HIGH rises) and says the state in words: `NOISE IS ON` or `NOISE IS OFF`, the colour name, `more bass` / `even hiss` / `more top`, and the slope in dB per octave. The picture does not flash. Section 6.9 explains the module.
 
-![SOUND NOISE: a chart of the noise colour from 20 Hz to 20 kHz with an orange line rising to the right, and the word HIGH at the top right. The right panel INTO THE GATE reads LEVEL -8.9 dB, NOISE IS ON, HIGH more top, +3 dB per octave, with the oscillator. Values NOISE -8.9 dB, N.COLOR HIGH, F>NOISE 0 %; the fourth cell is empty. Keys STRIKE and MUTE.](img/manual/sound-noise.png)
+![SOUND NOISE: a chart of the noise colour from 20 Hz to 20 kHz with an orange line rising to the right, and the word HIGH at the top right. The right panel INTO THE GATE reads LEVEL -8.9 dB, NOISE IS ON, HIGH more top, +3 dB per octave, with the oscillator. Values NOISE -8.9 dB, N.COLOR HIGH, F>NOISE 0 %; the fourth cell is empty. Keys STRIKE and MUTE. The header shows the EDITED tag: the noise was turned up for this picture.](img/manual/sound-noise.png)
 
 ![HOME on SOUND, NOISE tab: the controls overview. Rows ENCODER 1-4, TABS (HARMONICS SCAN TIMBRE MOD OSC PITCH/MIX NOISE), F1 / F2, SERIES NOISE (SCAN F2: SERIES; NOISE tab: NOISE, N.COLOR, F>NOISE), F4 / F5, A / B / DATA, LOCK S5, SHIFT, FOCUS, RETURN, PADS / < >.](img/manual/home-sound-noise.png)
 
@@ -546,13 +565,13 @@ Soft keys on every SOUND tab: F3 `-`, **F4 STRIKE**, **F5 MUTE**, F6 `-`. **F1 /
 Soft keys: F3 `-`, **F4 STRIKE** (watch the lamp), **F5 MUTE**, F6 `-`.
 **Pads (VIBE FM):** 1–8 play the tracks, 9–16 mute them. **Without pads:** nothing is missing.
 
-![GATE LOW PASS GATE while F4 is held: a curve titled VACTROL RESPONSE labelled COMBO, and a LAMP panel. Values MODE COMBO, GATE 0 %, DECAY 62 %, RESO 40 %. RESO and STRIKE are lit.](img/manual/gate-lpg-strike.png)
+![GATE LOW PASS GATE while F4 is held: a curve titled VACTROL RESPONSE labelled LOWPASS, and a LAMP panel with a lit lamp and a bar. Values MODE LOWPASS, GATE 2 %, DECAY 66 %, RESO 70 %. RESO and STRIKE are lit.](img/manual/gate-lpg-strike.png)
 
-![GATE ENVELOPE: an attack-decay shape labelled TRANSIENT, a NOW lamp and the word KEY. Values ATTACK 6.7 ms, SUSTAIN 0 ms, E.DECAY 72 ms, E.MODE TRANSIENT. Keys MODE (lit) and TRIG.](img/manual/gate-envelope.png)
+![GATE ENVELOPE: an attack-hold-decay shape labelled SUSTAINED, a NOW lamp and the word KEY. Values ATTACK 4.6 ms, SUSTAIN 0 ms, E.DECAY 5.0 ms, E.MODE SUSTAINED. Keys MODE (lit) and TRIG.](img/manual/gate-envelope.png)
 
 **FUNCTION** sits beside ENVELOPE, so the two envelopes are found together. Tap the third tab. **F1 TIMES** shows **encoder 1 F.ATK**, **encoder 2 F.DEC** and **encoder 3 F.MODE**. **F2 DEPTHS** shows **encoder 1 F>PITCH**, **encoder 2 F>GATE**, **encoder 3 F>NOISE** and, as a help while you set them, **encoder 4 F.DEC** again. The lit soft key says which set you are on. F3 and F6 are dim dashes. The left panel draws the shape (a straight rise, a curved fall; a repeat when F.MODE is CYCLE, a flat top when it is SUSTAINED) and writes the three depths in words with their signs: `TO PITCH +17.3 st`, `TO GATE 0`, `TO NOISE 53 %`. The picture's time scale is its own, as the ENVELOPE picture's is. The panel **NOW** has a round lamp and a bar. The bar is the true level of the function generator; the lamp follows it slowly and never flashes faster than twice a second. In MOTION CALM the lamp is steady, as the other lamps are. Section 6.10 explains the module.
 
-![GATE FUNCTION with F1 TIMES lit: a green attack-decay shape labelled Transient, the words TO PITCH 0.00 st, TO GATE 0, TO NOISE 0 %, and a NOW panel with a dark lamp, an empty bar and the label F.GEN. Values F.ATK 1.0 ms, F.DEC 100 ms, F.MODE TRANSIENT; the fourth cell is empty. Keys TIMES (lit), DEPTHS, STRIKE, MUTE.](img/manual/gate-function.png)
+![GATE FUNCTION with F1 TIMES lit: a green attack-decay shape labelled TRANSIENT, the words TO PITCH 0.00 st, TO GATE 0, TO NOISE 0 %, and a NOW panel with a dark lamp, an empty bar and the label F.GEN. Values F.ATK 1.0 ms, F.DEC 100 ms, F.MODE TRANSIENT; the fourth cell is empty. Keys TIMES (lit), DEPTHS, STRIKE, MUTE.](img/manual/gate-function.png)
 
 ![GATE FUNCTION with F2 DEPTHS lit: TO PITCH +17.3 st, TO GATE 0, TO NOISE 53 %. Values F>PITCH +17.3 st (a bar from the centre to the right), F>GATE 0 (centred), F>NOISE 53 %, F.DEC 100 ms. Keys TIMES and DEPTHS (lit).](img/manual/gate-function-depths.png)
 
@@ -564,7 +583,7 @@ Soft keys: F3 `-`, **F4 STRIKE** (watch the lamp), **F5 MUTE**, F6 `-`.
 
 #### ROUTER
 
-![MATRIX ROUTER: source rows ENV to PRESET and destination columns PITCH to PAN. In the ENV row PITCH, FOLD, FM and LPG are plugged; PRESS to FOLD is plugged. Up triangles show the amounts. A frame marks the 4 by 4 pad window. Legend: A SOURCE · B DEST · DATA PATTERN · PUSH PLUG. Values SOURCE ENV, DEST PITCH, AMOUNT +4, WIN ROW R1 C1. Keys TOP L (lit), TOP R, BOT L, BOT R, CLEAR, INVERT.](img/manual/matrix-router.png)
+![MATRIX ROUTER on MOTM ACID: source rows ENV to PRESET and destination columns PITCH to PAN. ENV to LPG and PRESS to LPG are plugged, each with an up triangle for its amount. A frame marks the 4 by 4 pad window. Legend: A SOURCE · B DEST · DATA PATTERN · PUSH PLUG. Values SOURCE ENV, DEST PITCH, AMOUNT OFF, WIN ROW R1 C1. Keys TOP L (lit), TOP R, BOT L, BOT R, CLEAR, INVERT.](img/manual/matrix-router.png)
 
 A plugged route is a filled jack with a triangle. A triangle pointing up is a positive amount; down is negative. Its height grows with the amount.
 
@@ -675,9 +694,9 @@ On MIXER, encoders 1–3 work on the selected strip. **A**, or a tap on a strip,
 
 ![FX SPRING: a tank with three springs. Values SPRING 50 %, DECAY 2.0 s, TONE 0, DRIP 40 %.](img/manual/fx-spring.png)
 
-![FX LEVELER while the demo plays: a cream VU face marked 20 10 7 5 3 1 0 with the needle near 2, labelled GAIN RED. dB; a LEVELLING AMP panel reading IN CIRCUIT with a green LED and -2.2 dB; L and R meters. Values PEAK RD 44, GAIN 0.0 dB, MODE COMPRESS, ON ON. Keys ON (lit), LIMIT.](img/manual/fx-leveler-playing.png)
+![FX LEVELER while the demo plays: a cream VU face marked 20 10 7 5 3 1 0 with the needle near 0, labelled GAIN RED. dB; a LEVELLING AMP panel reading IN CIRCUIT with a green LED and -0.1 dB; L and R meters. Values PEAK RD 44, GAIN 0.0 dB, MODE COMPRESS, ON ON. Keys ON (lit), LIMIT.](img/manual/fx-leveler-playing.png)
 
-![FX MIXER: eight channel strips with M and S buttons, faders and pan, strip T1 framed. Values LEVEL -0.9 dB, PAN L 32, SEND 20 %, MASTER -2.2 dB. F6 reads SOLO.](img/manual/fx-mixer.png)
+![FX MIXER: eight channel strips with M and S buttons, faders and pan, strip T1 framed. Values LEVEL -2.8 dB, PAN C, SEND 8 %, MASTER -2.2 dB. F6 reads SOLO.](img/manual/fx-mixer.png)
 
 ### 5.7 SEQ (K6)
 
@@ -685,7 +704,7 @@ On MIXER, encoders 1–3 work on the selected strip. **A**, or a tap on a strip,
 
 #### GRID
 
-![SEQ GRID while playing: four rows of 16 steps (steps 1, 17, 33, 49 begin the rows), blue note trigs, dots on conditional steps, and an overview of the eight tracks on the right. The status line reads STEP 01 D3 V112 and LEN 32 1x. Legend A STEP · B NOTE · DATA PATTERN · PUSH TRIG. Values FOLD 20 %, CENTER H 2.4, FM 20 %, DECAY 62 %. Keys LOCK, FILL, COPY, PASTE, CLEAR, TRACK+.](img/manual/seq-grid-playing.png)
+![SEQ GRID while the demo plays: four rows of 16 steps (steps 1, 17, 33, 49 begin the rows), filled with the blue trigs and lock trigs of the bass, and an overview of the eight tracks on the right. The header reads C01 and 96 BPM. The status line reads STEP 01 OFF and LEN 64 1x. Legend A STEP · B NOTE · DATA PATTERN · PUSH TRIG. Values FOLD 0 %, CENTER H 2.4, FM 0 %, DECAY 66 %. Keys LOCK, FILL, COPY, PASTE, CLEAR, TRACK+.](img/manual/seq-grid-playing.png)
 
 | Control | Plain | With SHIFT |
 |---|---|---|
@@ -712,7 +731,7 @@ On MIXER, encoders 1–3 work on the selected strip. **A**, or a tap on a strip,
 
 #### STEP
 
-![SEQ STEP: a strip of 16 steps with step 5 framed. Text: STEP 05 LOCK TRIG; 1 LEN - MICRO 0; 2 COND - RTG OFF; a LOCKS panel listing FOLD 34 % and H2 38 %. Values NOTE -, VEL -, LEN -, MICRO 0/24. Keys LOCK, PREVIEW, NO LOCK, TYPE, ROW 1>2, STEP+.](img/manual/seq-step.png)
+![SEQ STEP on A01: a strip of 16 steps with step 5 framed. Text: STEP 05 NOTE TRIG C2 VEL 100; 1 LEN 2 MICRO 0; 2 COND - RTG OFF; a LOCKS panel listing TUNE 0 st, FOLD 14 % and H2 39 %. The toast reads STEP RELEASED. Values NOTE C2, VEL 100, LEN 2, MICRO 0/24. Keys LOCK, PREVIEW, NO LOCK, TYPE, ROW 1>2, STEP+.](img/manual/seq-step.png)
 
 | Control | Row 1 | Row 2 (after F5) |
 |---|---|---|
@@ -737,7 +756,7 @@ On MIXER, encoders 1–3 work on the selected strip. **A**, or a tap on a strip,
 
 #### PATTERN
 
-![SEQ PATTERN: cells A01 (playing, with an arrow), A02, A03 and A04 (used, a dot each) up to A16. Text: PADS: PATTERNS; A01 POSSUM STRUT STOPPED; CHANGE: AT THE PATTERN'S END; TEMPO: THIS PATTERN'S OWN; LENGTH + SCALE: ALL TRACKS; mute dots 1 to 8. Values LENGTH 32, SCALE 1x, SWING 54 %, PAT BPM 108.0. Keys BANK A, AT END, MUTES, CLICK, BPM/PAT (lit), TRK LEN.](img/manual/seq-pattern.png)
+![SEQ PATTERN in a fresh project: cell A01 has an arrow; A02 to A16 are empty. Text: PADS: PATTERNS; A01 MOTM STOPPED; CHANGE: AT THE PATTERN'S END; TEMPO: THIS PATTERN'S OWN; LENGTH + SCALE: ALL TRACKS; mute dots 1 to 8. Values LENGTH 16, SCALE 1x, SWING 50 %, PAT BPM 95.9. Keys BANK A, AT END, MUTES, CLICK, BPM/PAT (lit), TRK LEN.](img/manual/seq-pattern.png)
 
 | Control | Job |
 |---|---|
@@ -757,7 +776,7 @@ On MIXER, encoders 1–3 work on the selected strip. **A**, or a tap on a strip,
 | F5 | BPM/PAT: each pattern keeps its own tempo. Lit in the factory project. | – |
 | F6 | TRK LEN: each track has its own length and scale | – |
 
-**BPM/PAT in the factory project.** **F5 BPM/PAT** is lit at first. So each pattern plays at the tempo stored in it: A01 and A02 at 108 BPM, A03 at 126 BPM, A04 and the song MOTM FULL at 95.9 BPM. Every empty pattern stores 108 BPM. Press **F5** to turn it off. Then every pattern plays at the project's tempo, 108 BPM at first.
+**BPM/PAT in the factory project.** **F5 BPM/PAT** is lit at first. So each pattern plays at the tempo stored in it: A01 and the song MOTM FULL at 95.9 BPM. Every empty pattern stores 108 BPM. Press **F5** to turn it off. Then every pattern plays at the project's tempo, 108 BPM at first.
 
 **Touch and pads (VIBE FM):** a cell selects that pattern. In MUTES mode: a cell 1–8 mutes (SHIFT: solo), 9–16 selects the track.
 **Without pads:** **DATA** selects the pattern; **A** + the **DATA** push in MUTES mode mute.
@@ -766,7 +785,7 @@ On MIXER, encoders 1–3 work on the selected strip. **A**, or a tap on a strip,
 
 #### SONG
 
-![SEQ SONG, stopped, row 1 framed: columns ROW, PAT, REP and 1 to 8. Rows 01 to 05 are C01 to C05, each x1, with eight solid dots (no track is muted). The SONG panel: PATTERN PLAYS, STOPS AT END, ROW 1 OF 19, MUTES OF T1, PADS 1-8: MUTES, PADS 9-13: ROWS. Legend A TRACK · B BROWSE · DATA ROW · PUSH GO. Values PATTERN C01, REPEATS x1, MUTES T1 PLAYS, ROW 1/19. Keys SONG, LOOP, INSERT, DELETE, END, GO.](img/manual/seq-song.png)
+![SEQ SONG after F1 SONG turned song mode off, stopped, row 1 framed: columns ROW, PAT, REP and 1 to 8. Rows 01 to 05 are C01 to C05, each x1, with eight solid dots (no track is muted). The SONG panel: PATTERN PLAYS, STOPS AT END, ROW 1 OF 19, MUTES OF T1, PADS 1-8: MUTES, PADS 9-13: ROWS. Legend A TRACK · B BROWSE · DATA ROW · PUSH GO. Values PATTERN C01, REPEATS x1, MUTES T1 PLAYS, ROW 1/19. Keys SONG (not lit), LOOP, INSERT, DELETE, END, GO.](img/manual/seq-song.png)
 
 | Control | Job |
 |---|---|
@@ -791,11 +810,11 @@ top to bottom (the lit one is the cursor row, an orange one is playing). Pads 14
 below the list, turn **DATA** (or **encoder 4**): the list scrolls with the cursor, and the pads follow it.
 **Without pads:** **A** chooses the track, **encoder 3** mutes it.
 
-![SEQ SONG while playing: the header reads C01 and 96 BPM; an orange arrow on row 01 C01 with 1/1, the SONG PLAYS lamp lit, NOW ROW 1 REP 1, the toast SONG GOES TO THIS ROW, and the SONG key lit.](img/manual/seq-song-playing.png)
+![SEQ SONG while the demo plays: the header reads C01 and 96 BPM with a green triangle; an orange arrow on row 01 C01 with 1/1, the SONG PLAYS lamp lit, NOW ROW 1 REP 1, and the SONG key lit.](img/manual/seq-song-playing.png)
 
 **The factory song has 19 rows.** Only five show at once. Turn **DATA** to scroll. The picture below has the cursor on the last row, 19. It carries the END tag.
 
-![SEQ SONG scrolled to the end: rows 15 C15, 16 C16, 17 D01, 18 D02, and 19 D03 framed, with an END tag. The panel says SONG PLAYS, ROW 19 OF 19, NOW ROW 1 REP 1. Values PATTERN D03, REPEATS x1, MUTES T1 PLAYS, ROW 19/19. The END key is lit. The song was played from row 1 and stopped twice; song mode is still on.](img/manual/seq-song-end.png)
+![SEQ SONG scrolled to the end: rows 15 C15, 16 C16, 17 D01, 18 D02, and 19 D03 framed, with an END tag. The panel says SONG PLAYS, ROW 19 OF 19, NOW ROW 1 REP 1. Values PATTERN D03, REPEATS x1, MUTES T1 PLAYS, ROW 19/19. The SONG and END keys are lit. The song was played from row 1 and stopped twice, so it is back on row 1; song mode is still on.](img/manual/seq-song-end.png)
 
 **What F5 END does.** I read this from the firmware (`rp_ui_seq.c`, `rp_seq.c`).
 1. **F5** works on the row under the cursor.
@@ -1268,7 +1287,7 @@ This is the VIBE Box way. It also works on the VIBE FM and in the plugin.
 
 Where the values do not lock (SEQ · STEP / PATTERN / SONG, MATRIX · ROUTER, FX · SPRING / LEVELER, KEYS), the header shows an outlined `S5 HELD`.
 
-![SOUND HARMONICS with step 5 latched: the header shows LOCK S5 and the H2 value 38 % has a yellow frame and an L.](img/manual/sound-locked-step.png)
+![SOUND HARMONICS with step 5 latched: the header shows LOCK S5 and the H2 value 39 % has a yellow frame and an L.](img/manual/sound-locked-step.png)
 
 **Limits.** A track has 8 lock lanes: 8 different parameters can be locked across its steps. When all 8 are used, a new parameter cannot be locked. The yellow `LOCKS FULL` chip shows this.
 
@@ -1308,7 +1327,7 @@ Set COND on SEQ · STEP, row 2. A step with a condition shows a dot on the grid.
 
 ### 7.5 Patterns, banks, tempo
 
-- 64 patterns: banks A, B, C, D with 16 each. A01 is the demo, A02 the breakdown, A03 and A04 the acid patterns. C01–C16 and D01–D03 are the song MOTM FULL (their names are MF 01 to MF 19). The factory project uses 23 patterns. The rest, bank B included, are empty.
+- 64 patterns: banks A, B, C, D with 16 each. A01 is the MOTM loop for sweeping by hand. C01–C16 and D01–D03 are the song MOTM FULL, the demo (their names are MF 01 to MF 19). The factory project uses 20 patterns. The rest, A02 to A16 and bank B included, are empty.
 - An unused pattern takes the kit of the pattern you came from when you first select it.
 - **AT END** (default): a new pattern waits for the end of the playing one. The header shows it framed with an arrow.
 - **AT ONCE**: it changes at once and keeps the position, so you stay in time.
@@ -1324,7 +1343,7 @@ Set COND on SEQ · STEP, row 2. A step with a condition shows a dot on the grid.
 The keys are listed in 5.7 · SONG. How it behaves:
 
 - A song has up to 64 rows. Each row has a pattern, REPEATS (1–64) and mutes for tracks 1–8.
-- With **F1 SONG** lit, **PLAY** starts at the cursor row (row 1 after a rewind).
+- With **F1 SONG** lit, **PLAY** starts at the cursor row (row 1 after a rewind). **F1 SONG** is lit in a fresh project, so **PLAY** plays the demo song (10.3).
 - Rows change at the end of the master length, after their repeats. END or the last row stops the song, or starts it over when LOOP is lit.
 - **GO** while playing jumps at the end of the pattern. GO switches song mode on.
 - When the song stops by itself at its END, it is rewound to row 1.
@@ -1497,10 +1516,11 @@ The FX · MIXER tab is described in 5.6. MASTER is a square law: 88 % = −2.2 d
 > **In short**
 > - 29 factory sounds. The first 8 are the default kit on tracks 1–8. Sounds 20–23 are the acid sounds (section 10.4). Sounds 24–29 are a 606-style drum kit made from the additive oscillator, the noise source and the function generator (10.6).
 > - **B** browses all 29 on the selected track: each detent loads one, and `UNDO SOUND` brings back the sound you had (3, "B browses").
-> - Pattern A01 "POSSUM STRUT" is the demo. A02 "BACKBONE" is its breakdown. A03 "ACID" and A04 "MOTM" are two acid bass lines (section 10.4).
-> - The factory song is MOTM FULL: 19 rows, the whole segment of a reference recording, 3 minutes 5 seconds (10.5). It is the only factory song.
-> - The song and its patterns are in a fresh project only. Song mode is off at first. **F5 BPM/PAT** is on, so every pattern plays at its own tempo.
-> - The sounds and songs were voiced by measurement. Nobody has listened to them yet.
+> - The demo is the factory song MOTM FULL: 19 rows, the whole segment of a reference recording, 3 minutes 5 seconds (10.5). It is the only demo.
+> - Song mode is on in a fresh project. So **PLAY** plays MOTM FULL from row 1, and it stops by itself at the end (10.3).
+> - Pattern A01 "MOTM" is one bar of the song's acid bass, to sweep by hand (10.4). Every other pattern of banks A and B is empty.
+> - The song and its patterns are in a fresh project only. **F5 BPM/PAT** is on, so every pattern plays at its own tempo.
+> - The sounds and the song were voiced by measurement. The owner has not yet listened to them and accepted them.
 
 **Numbering.** This manual counts the factory sounds from 1. The screen shows names only. The notes in the source tree count from 0, so their "sound 22" is sound 23 here.
 
@@ -1542,42 +1562,60 @@ Every sound patches ENV → LPG. "Register" is where the sound was levelled and 
 
 Routes that are not patched still carry an amount (+40, PITCH +8). Plug one and you hear it at once. The PRESS routes of the 606 sounds do nothing in the sequencer, where pressure is 0. Played from the keys with pressure, they make the metal dirtier.
 
-### 10.2 The demo: A01 "POSSUM STRUT"
+### 10.2 What a fresh project contains
 
-32 steps (two bars), 108 BPM, swing 54 %, in D dorian. All eight tracks play. FILL adds a bongo roll and pickups.
+A fresh project has 20 patterns in use: A01 and the 19 patterns of the song (C01 to C16, D01 to D03). The rest are empty.
 
-| Track | Sound | Pan | What it plays |
+| Pattern | Name | What it is | Stored tempo |
 |---|---|---|---|
-| 1 | BONGO LO | L 32 | A tresillo on D3 and A2; late ghost notes; a C3 in bar 2; an A2 pickup on FILL. |
-| 2 | BONGO HI | R 32 | The off-beats. Accents ring on a slower vactrol (DECAY locks). A 1/32 retrig roll on step 32 on FILL. |
-| 3 | WOODBLOCK | R 52 | A 2-3 son clave on D5, with a high A5 ghost now and then (25 %, 2:2). |
-| 4 | LOG BASS | C | D2 – A2 – F2, a slide into G2, a 75 % low C2; bar 2 walks down with slides. |
-| 5 | MARIMBA | L 40 | A pentatonic figure. SCAN CENTER locks open the window through each bar. Two notes ring long (DECAY locks). |
-| 6 | KALIMBA | R 44 | Sparse high answers, many with conditions. One folded note (a FOLD lock). |
-| 7 | FOLD LEAD | C | Only on every second pass (2:2): a gliding D4 – F4 – A4 phrase. FOLD locks open and close it. |
-| 8 | DRONE | C | One D3 held all through (length INF), so its envelope cycles: it swells by itself. A trigless lock on step 17 moves its window in bar 2. |
+| A01 | MOTM | One bar of the song's acid bass, to sweep by hand (10.4). Drums only while you hold **FILL**. | 95.9 BPM |
+| C01–D03 | MF 01 – MF 19 | The song MOTM FULL, the demo (10.5). | 95.9 BPM |
 
-The demo has 85 trigs, one lock trig, 37 parameter locks, 27 conditional trigs and 26 micro-timed trigs. Explore it on SEQ · GRID and SEQ · STEP.
+**The sounds of A01.** Every track has a sound, so every pad and key plays at once.
 
-### 10.3 A02 "BACKBONE"
-
-A02 is the breakdown: same tempo, key and kit, half the notes.
-
-| Track | What it plays in A02 |
+| Track | Sound |
 |---|---|
-| 1 BONGO LO | Only the downbeats of the tresillo, one late ghost (1:2). |
-| 2 BONGO HI | Four ringing accents (long DECAY locks), a rare ghost. |
-| 3 WOODBLOCK | Only the 3-side of the clave. |
-| 4 LOG BASS | Long notes, slides up and down, a low C. |
-| 5 MARIMBA | A slow arpeggio. The window closes through each bar. A darker W.TONE in bar 2. |
-| 6 KALIMBA | Two high notes, the second rings long. |
-| 7 FOLD LEAD | Silent. |
-| 8 DRONE | The same D. Its folder opens in bar 2 (a trigless FOLD lock). |
+| 1 | MOTM ACID (the acid bass) |
+| 2 | BONGO LO, at a lower level (the kick on FILL) |
+| 3 | WOODBLOCK, at a lower level (the hat on FILL) |
+| 4 | LOG BASS |
+| 5 | MARIMBA |
+| 6 | KALIMBA |
+| 7 | FOLD LEAD |
+| 8 | DRONE |
+
+**Empty patterns.** The first time you select an empty pattern, it takes the eight sounds of the pattern you came from. From A01, A02 starts with the sounds above. From a song pattern, it starts with the song's sounds (the bass and the 606-style kit; tracks 7 and 8 are at level 0 there).
+
+The first demo groove A01 "POSSUM STRUT", its breakdown A02 "BACKBONE" and the first acid pattern A03 "ACID" were removed at the owner's request on 17 December 2026 (ADR 0025). Their sounds stay: all 29 factory sounds are still in the firmware.
+
+### 10.3 Song mode is on: what that means
+
+Song mode is on in a fresh project, so the demo plays with one key. This changes some things you may expect from a pattern sequencer.
+
+| You do | What happens |
+|---|---|
+| **PLAY** | MOTM FULL plays from the song cursor, row 1 in a fresh project. The pattern you selected does not matter. |
+| **STOP** once | The song pauses. **SHIFT + PLAY** goes on from there. **PLAY** starts that row again. |
+| **STOP** twice | The song goes back to row 1. |
+| Wait for the END | The song stops by itself after row 19 and goes back to row 1. The header still shows D03. The next **PLAY** starts the song from the top. |
+| Turn **DATA** while the song plays | The song stops following its rows. The chosen pattern takes over (at the pattern's end, or at once with **AT ONCE**) and loops. The next **PLAY** runs the song again. |
+| Edit on GRID or record while the song plays | You edit the pattern on screen, which is the song's pattern that plays now. Your edit changes MOTM FULL. |
+| Play in a DAW | The host's position places the song: bar 1 of the DAW is row 1. The song runs at the host's tempo. Past the END (about 296 quarter notes) it is silent. A DAW loop inside the song plays that part of the song. |
+
+**To loop and edit one pattern,** turn song mode off.
+
+1. Press **K6**. Tap the **SONG** tab.
+2. Press **F1 SONG**. **Result:** F1 is not lit. The toast says `PLAY LOOPS THE PATTERN`.
+3. Turn **DATA** to the pattern you want. **PLAY** now loops it.
+
+**To turn song mode on again,** press **F1 SONG** once more (the toast says `PLAY RUNS THE SONG`), or press **F6 GO** on a row.
+
+Song mode is saved with your project. A project you saved before this change keeps the song mode it had.
 
 ### 10.4 Acid and the MOTM patch
 
 > **In short**
-> - Four acid sounds (20–23) and two patterns: A03 "ACID" and A04 "MOTM".
+> - Four acid sounds (20–23) and one pattern: A01 "MOTM", a one-bar loop for sweeping by hand.
 > - MOTM ACID is matched to a measured recording of a resonant low pass gate with a slow vactrol: the owner's reference recording.
 > - One knob sweeps it: the **ENV → LPG** amount on the MATRIX page. **DECAY** on the GATE page is the second knob.
 > - Each pattern plays at its own stored tempo, because **F5 BPM/PAT** is on in the factory project.
@@ -1592,18 +1630,15 @@ A02 is the breakdown: same tempo, key and kit, half the notes.
 | ACID SLOW | Long, overlapping vowel-like sweeps. Repeated notes open the gate further. |
 | MOTM ACID | A full sawtooth: SERIES is on and the sliders are set to the measured shape. The gate is LOWPASS at RESO 70 %, DECAY 66 %, a small GATE LEVEL floor (0.024), envelope attack 4.6 ms. It is a bare gate: E.DECAY is 0, so a note has no strike. The gate opens by its own slow turn-on. |
 
-**The two patterns.** Both are on track 1. Select them on SEQ · PATTERN (section 5.7).
+**The pattern A01 "MOTM".** MOTM ACID on track 1 plays an 8-note pitch loop: F#1, C3, F#1, F#2, C2, F#2, F#2, D#1. The gate opens on only some steps (1010110111010110), so the other steps change the pitch without a new note. T2 (a low bongo, on the quarters) and T3 (a woodblock hat) play only while you hold **FILL**. It plays at its stored 95.9 BPM. Until 17 December 2026 it was A04; it moved to A01 unchanged.
 
-| Pattern | What it plays | Stored tempo |
-|---|---|---|
-| A03 "ACID" | Sixteen steps in F# phrygian on ACID 292. Slides and accents. A bongo kick (T2), a woodblock off-beat (T3) and ACID SLOW answering (T4). Hold **FILL** for a 1/32 roll. | 126 BPM |
-| A04 "MOTM" | MOTM ACID on an 8-note pitch loop: F#1, C3, F#1, F#2, C2, F#2, F#2, D#1. The gate opens on only some steps (1010110111010110), so the other steps change the pitch without a new note. T2 (a low bongo, on the quarters) and T3 (a woodblock hat) play only while you hold **FILL**. This is a one-bar loop for sweeping by hand. It is unchanged. | 95.9 BPM |
+The other three acid sounds have no pattern of their own. Load them with **B** on any track.
 
-**Play them**
-1. Press **K6**, then tap the **PATTERN** tab.
-2. Turn **DATA** to **A03** or **A04**. **Result:** the header shows it framed with an arrow. It is cued. It takes over at the end of the playing pattern.
-3. Press **PLAY**. **Result:** the pattern plays at its own tempo: A03 at 126 BPM, A04 at 95.9 BPM.
-4. On A04, press **RETURN** to go to PLAY and hold **F6 FILL**. **Result:** the drums join. Let go: the bass is alone again.
+**Play A01**
+1. Turn song mode off: **K6**, the **SONG** tab, **F1 SONG** (10.3).
+2. Turn **DATA** to **A01**. **Result:** the header shows `A01`.
+3. Press **PLAY**. **Result:** A01 loops at 95.9 BPM.
+4. Press **RETURN** to go to PLAY and hold **F6 FILL**. **Result:** the drums join. Let go: the bass is alone again.
 
 **Tempo.** **F5 BPM/PAT** is lit in the factory project, so each pattern plays at its stored tempo. If you turn it off, every pattern plays at the project's tempo, 108 BPM at first. A playing host's tempo wins over both (section 7.5).
 
@@ -1643,10 +1678,10 @@ What still differs: the tail falls more slowly than the reference's. The referen
 
 > **In short**
 > - MOTM FULL is the factory song: rows 1–19 (patterns C01 to D03), 3 minutes 5 seconds, 95.9 BPM. It is the only factory song.
-> - A04 is one bar of the reference recording. MOTM FULL is all of it: 74 bars of the synth segment, with the sweep written into the notes and a 606-style drum kit (section 10.6).
-> - **SONG** on, **PLAY**: it plays from row 1 and stops by itself. No tempo setting is needed.
+> - A01 is one bar of the reference recording. MOTM FULL is all of it: 74 bars of the synth segment, with the sweep written into the notes and a 606-style drum kit (section 10.6).
+> - It is the demo. Song mode is on in a fresh project, so **PLAY** alone plays it from row 1. It stops by itself. No tempo setting is needed.
 > - It is in a **fresh** project only.
-> - Nobody has listened to it yet. Everything below is measured.
+> - The owner has not yet listened to it and accepted it as the demo. Everything below is measured.
 
 **What it is.** The bass plays in three ways: held, gated and pinging (a short note on every step). The player's hand on the filter is in the notes. The drums enter in row 7 and stop in row 16. A dark, quiet passage comes in row 17. Row 19 is the tail.
 
@@ -1667,15 +1702,13 @@ What still differs: the tail falls more slowly than the reference's. The referen
 | 18 | D02 | MF 18 | It opens again. |
 | 19 | D03 | MF 19 | The tail. **END**: the song stops. |
 
-Every row plays its pattern once, with no mutes. LOOP is off. Song mode is off at first, so **PLAY** loops A01 until you press **F1 SONG** (or **F6 GO**).
+Every row plays its pattern once, with no mutes. LOOP is off. Song mode is on in a fresh project.
 
 **Play it.**
-1. Press **K6**. **Result:** SEQ.
-2. Tap the **SONG** tab. (Or press **RIGHT** until SONG is open, on a device that has it: GRID → STEP → PATTERN → SONG.) **Result:** rows 01 C01, 02 C02 and on.
-3. Press **F1 SONG**. **Result:** F1 is lit. The panel says SONG PLAYS.
-4. Press **PLAY**. **Result:** MOTM FULL plays from row 1. The header shows 96 BPM (95.9, rounded). It runs for 3 minutes 5 seconds and stops by itself after row 19. The last notes ring out.
-5. To play it again, press **PLAY**. It starts from row 1.
-6. To go back to looping one pattern, press **F1 SONG** again.
+1. Press **PLAY**. **Result:** MOTM FULL plays from row 1. The header shows C01 and 96 BPM (95.9, rounded). It runs for 3 minutes 5 seconds and stops by itself after row 19. The last notes ring out.
+2. To play it again, press **PLAY**. It starts from row 1.
+3. To see the rows, press **K6** and tap the **SONG** tab. **Result:** rows 01 C01, 02 C02 and on. F1 SONG is lit.
+4. To loop one pattern instead, press **F1 SONG** so it is not lit (10.3).
 
 **Stop and go on.**
 - One **STOP** pauses. **SHIFT + PLAY** goes on from there. **PLAY** starts the paused row again.
@@ -1686,13 +1719,13 @@ Every row plays its pattern once, with no mutes. LOOP is off. Song mode is off a
 
 **END.** Row 19 carries the END tag. The song stops after it. **F5 END** on the SONG tab moves the tag to another row (section 5.7). The song then stops after that row.
 
-**A04 is still there.** A04 "MOTM" stays the plain one-bar loop for sweeping by hand. Select it on the PATTERN tab, press **PLAY**, and turn the ENV → LPG amount of track 1 yourself (the one-knob sweep above). Hold **FILL** for its old kick and hat.
+**A01 is the loop for your hand.** A01 "MOTM" is the plain one-bar loop for sweeping by hand. Turn song mode off, select A01, press **PLAY**, and turn the ENV → LPG amount of track 1 yourself (the one-knob sweep above). Hold **FILL** for its old kick and hat.
 
-**How the sweep plays itself.** In A04 you turn the ENV → LPG knob. A song row cannot lock that knob, because locks hold sound settings and not matrix amounts. So MOTM FULL does something else. Its bass is MOTM ACID with LPG VEL set to 100 % and ENV → LPG set to 72. With LPG VEL at 100 %, each note's velocity sets how much of that 72 reaches the gate. Velocity 127 gives all of it. About half the velocity gives about half. The velocities run from 11 to 123, and they were fitted step by step against the reference, so the cutoff follows the player's hand. The error is 0.036 octave on average (rms) over the 74 bars. The worst bar is bar 34, 0.25 octave off. No bar is more than 0.3 octave off. Because the gate is a bare gate, velocity changes nothing else. So in MOTM FULL, **velocity is the sweep knob**. If you change a velocity on the STEP tab, you change the sweep on that step.
+**How the sweep plays itself.** In A01 you turn the ENV → LPG knob. A song row cannot lock that knob, because locks hold sound settings and not matrix amounts. So MOTM FULL does something else. Its bass is MOTM ACID with LPG VEL set to 100 % and ENV → LPG set to 72. With LPG VEL at 100 %, each note's velocity sets how much of that 72 reaches the gate. Velocity 127 gives all of it. About half the velocity gives about half. The velocities run from 11 to 123, and they were fitted step by step against the reference, so the cutoff follows the player's hand. The error is 0.036 octave on average (rms) over the 74 bars. The worst bar is bar 34, 0.25 octave off. No bar is more than 0.3 octave off. Because the gate is a bare gate, velocity changes nothing else. So in MOTM FULL, **velocity is the sweep knob**. If you change a velocity on the STEP tab, you change the sweep on that step.
 
 **If it is too quiet.** The loudest part of MOTM FULL measures −19.1 dBFS RMS. The target was −17. The kit is already at full level. The notes say that raising **MASTER** by 2 dB gives the target, and that the soft clip then takes the tips of the kick. MASTER is a square law, so 2 dB up is about 99 % (the default is 88 %). This is a measurement. Nobody has listened.
 
-**It appears only in a fresh project.** The factory project loads only when no saved project exists. A project you saved earlier keeps its own song. That may be an older song: three rows, or two pieces with a song called LANTERN before MOTM FULL. LANTERN was removed from the firmware on 17 December 2026. There is no "load the factory project" key on the device. Choose one of these:
+**It appears only in a fresh project.** The factory project loads only when no saved project exists. A project you saved earlier keeps its own song, its own song mode and its own bank A. That may be an older song: three rows, or two pieces with a song called LANTERN before MOTM FULL. LANTERN was removed from the firmware on 17 December 2026. There is no "load the factory project" key on the device. Choose one of these:
 
 | Where you play | How to get a fresh project |
 |---|---|
@@ -1708,7 +1741,7 @@ If you do not want to reset, build the rows by hand. On SEQ · SONG, press **F3 
 | Quantity | Measured |
 |---|---|
 | Length | 185.2 s. It stops at its END. |
-| Start | Row 1, at 95.9 BPM, with no key but **F1 SONG** and **PLAY**. |
+| Start | Row 1, at 95.9 BPM, with no key but **PLAY**. Checked in the scripted host: a fresh project, one **PLAY**; the last sound above −60 dBFS is at 186.0 s and it stops by itself. |
 | Whole song | RMS −19.7 dBFS |
 | Highest peak before the soft clip | −1.8 dBFS |
 | Gaps | None longer than 1 s under −40 dBFS. |
@@ -1867,6 +1900,7 @@ The plugin reports a mixer with eight channels. A mixer controller or the DAW's 
 - The DAW's tempo wins while it plays. The `Tempo` parameter sets the project tempo when it does not. The project tempo is used only while **BPM/PAT** is off. In the factory project it is on (section 5.7).
 - DAW loops are followed exactly, also inside a song.
 - **PLAY** on the panel while the DAW plays joins the DAW's position.
+- Song mode is on in a fresh project. So DAW play runs the song MOTM FULL from the DAW's position, at the DAW's tempo. After the song's END (about 296 quarter notes, at bar 75 in 4/4) it is silent. To loop one pattern from the DAW, turn song mode off (10.3).
 
 ## 13. Troubleshooting, limits, glossary, credits
 
@@ -1888,6 +1922,8 @@ The plugin reports a mixer with eight channels. A mixer controller or the DAW's 
 | A lock is not written. | All 8 lock lanes of the track are used (`LOCKS FULL`). | Clear locks you do not need (**NO LOCK**). |
 | The pattern does not change. | AT END: it waits for the pattern's end. | Wait, or set **F2 AT ONCE** on SEQ · PATTERN. |
 | PLAY loops one pattern, not the song. | Song mode is off. | Press **F1 SONG** on SEQ · SONG. |
+| PLAY plays the song, not the pattern I chose or edited. | Song mode is on (it is on in a fresh project). | Press **F1 SONG** on SEQ · SONG so it is not lit. Then choose the pattern and press **PLAY** (10.3). |
+| My edit changed the song. | You edited on GRID while the song played: the grid shows the song's pattern. | Turn song mode off before you edit (10.3). To get the factory song back, get a fresh project (10.5). |
 | The song starts in the middle, not at row 1. | One **STOP** pauses: **PLAY** starts the paused row again. | Press **STOP** twice. Then press **PLAY**. |
 | MOTM FULL sounds too fast. | **BPM/PAT** is off, so the project's 108 BPM is used. | Press **F5 BPM/PAT** on SEQ · PATTERN so it is lit, then **PLAY**. |
 | The song stops early. | The END tag is on an earlier row. | On SEQ · SONG go to that row and press **F5** to remove it. |
@@ -1900,7 +1936,7 @@ The plugin reports a mixer with eight channels. A mixer controller or the DAW's 
 
 | Area | Limit |
 |---|---|
-| Listening | Sounds, effects, the demo, MOTM FULL and the 606-style kit were tuned by measurement. Nobody has tuned them by ear yet. |
+| Listening | Sounds, effects, the demo MOTM FULL and the 606-style kit were tuned by measurement. Nobody has tuned them by ear yet, and the owner has not yet accepted the demo. |
 | Factory song | It loads only into a fresh project. There is no key on the device to load it again (10.5). |
 | END | A song holds one END at most. Rows after it do not play (5.7). |
 | Song start | A DAW transport starts the song at row 1 and stops at the END. |

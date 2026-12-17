@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * THE RED PANEL – rp_factory.c: the factory sounds, the default kit, the demo patterns (bank A), MOTM FULL (C01 .. D03)
- * and the factory song.
+ * THE RED PANEL – rp_factory.c: the factory sounds, the default kit, the MOTM loop (A01), MOTM FULL (C01 .. D03) and
+ * the factory song – the demo.
  *
  * A sound is written as a short list of differences from the INIT sound (the defaults of RP_PARAM[]) plus its
  * matrix routes – the same way you would describe a patch on a West Coast instrument: "sliders like so, a little
@@ -26,14 +26,14 @@
  * ENV -> LPG is patched, which keeps the vactrol in the steep part of its law. The strike's brightness then follows the
  * envelope's few-ms rise, so ENV -> FM / FOLD are a little higher than they would be with an instant attack.
  *
- * The demo (pattern A01, 32 steps) is a D dorian groove: a son clave on the woodblock, two interlocking vactrol bongos,
- * a log bass, a marimba figure whose harmonic window climbs through the bar (SCAN CENTER locks), kalimba answers,
- * a folded lead that only speaks every second pass (2:2) and a breathing drone. It has to sound good the moment PLAY
- * is pressed (house rule 1). A02 is its breakdown. The factory song is MOTM FULL (song rows 1 .. 19 = C01 .. D03,
- * 3 min 5 s at 95.9 bpm, notes/motm-full.md): the whole synth segment of the reference that A04 loops one bar of, with
- * its hand sweep written into the bass's velocities and its drum machine played by an additive "606" kit made of the
- * instrument's own modules (sounds 23 .. 28). It is the only song: the earlier demo song LANTERN (bank B) was removed at
- * the owner's request on 2026-12-17 (ADR 0024; git history has it).
+ * THE DEMO is MOTM FULL (song rows 1 .. 19 = C01 .. D03, 3 min 5 s at 95.9 bpm, notes/motm-full.md): the whole synth
+ * segment of the reference recording, with its hand sweep written into the bass's velocities and its drum machine played
+ * by an additive "606" kit made of the instrument's own modules (sounds 23 .. 28). Song mode is ON in a fresh project, so
+ * PLAY runs it with nothing else pressed (house rule 1: it has to sound good the moment PLAY is pressed). A01 "MOTM" is
+ * one bar of it to sweep by hand (song mode off: PLAY loops it). Nothing else: the first demo groove A01 "POSSUM STRUT",
+ * its breakdown A02 "BACKBONE" and the first acid pattern A03 "ACID" were removed at the owner's request on 2026-12-17
+ * (ADR 0025; tests/fixtures/ keeps them as test data for the sequencer), as was the earlier demo song
+ * LANTERN (bank B, ADR 0024). The sounds all stay.
  */
 #include "rp.h"
 
@@ -255,9 +255,6 @@ static const fsound SOUNDS[] = {
 /* A sound's place in this pool is not stored anywhere: a pattern keeps full copies of its eight sounds (rp_store.c
    saves the parameters and the name), and the browse finds a track's sound by its name (rp_ui.c sound_find). So a
    sound can be removed or inserted; only the names must stay unique (ADR 0024). */
-#define SND_ACID292   19
-#define SND_ACIDCOMBO 20
-#define SND_ACIDSLOW  21
 #define SND_MOTM      22
 #define SND_606       23      /* 606 KICK, SNARE, HAT, OPENHAT, CYMBAL, TOM (23 .. 28; notes/motm-full.md) */
 
@@ -289,13 +286,7 @@ void rp_factory_kit(rp_sound kit[RP_TRACKS])
   for (int t = 0; t < RP_TRACKS; t++) rp_factory_sound(t, &kit[t]);
 }
 
-/* ---- the demo ------------------------------------------------------------------------------------------------------ */
-/* The A:B conditions in rp_seq.c's order (rp_cond_name): 1:2 2:2 | 1:3 2:3 3:3 | 1:4 .. 4:4 | … – B = 2 starts at
- * RP_C_AB, each B adds B entries. AB(1, 2) = RP_C_AB + 0, AB(2, 2) = + 1, AB(1, 3) = + 2, AB(1, 4) = + 5, AB(4, 4) = + 8.
- * tests/native/test_factory.c checks this against rp_cond_name(). */
-#define AB(a, b) (RP_C_AB + ((b) - 1) * (b) / 2 - 1 + ((a) - 1))
-#define DEMO_LEN 32
-
+/* ---- the patterns ---------------------------------------------------------------------------------------------- */
 static void trig(rp_track_seq *s, int step, int note, int vel, int len, int micro, int cond, int flags)
 {
   rp_step *x = &s->step[step];
@@ -321,210 +312,8 @@ static void tracks_clear(rp_pattern *p, int len)
   }
 }
 
-/* A01 "POSSUM STRUT": two bars of D dorian at 108 bpm. The woodblock plays a 2-3 son clave, the two vactrol bongos
- * interlock around it (low: tresillo, high: the off-beats, with ghost notes played late), the log bass walks
- * D-A-F-G / D-C-A-G-F, the marimba runs a pentatonic figure whose harmonic window climbs through each bar (SCAN CENTER
- * locks), the kalimba answers high up, the fold lead only speaks in every second pass (2:2) and the drone breathes
- * underneath. FILL adds a bongo roll and pickups. */
-static void demo(rp_pattern *p)
-{
-  rp_track_seq *s;
-  p->used = 1; p->length = DEMO_LEN; p->swing = 54; p->scale = 4; p->per_track = 0; p->bpm = 108.0f;
-  strcpy(p->name, "POSSUM STRUT");
-  tracks_clear(p, DEMO_LEN);
-
-  /* 1 BONGO LO – tresillo on D, a C in the second bar; ghost notes late, a pickup on FILL */
-  s = &p->seq[0];
-  trig(s, 0, 50, 112, 2, 0, RP_C_NONE, 0);   trig(s, 3, 50, 80, 2, 1, RP_C_NONE, 0);    trig(s, 6, 45, 98, 2, 0, RP_C_NONE, 0);
-  trig(s, 10, 50, 100, 2, 0, RP_C_NONE, 0);  trig(s, 13, 50, 66, 2, 4, RP_C_P50, 0);
-  trig(s, 16, 50, 110, 2, 0, RP_C_NONE, 0);  trig(s, 19, 50, 78, 2, 1, RP_C_NONE, 0);   trig(s, 22, 45, 96, 2, 0, RP_C_NONE, 0);
-  trig(s, 26, 48, 102, 2, 0, RP_C_NONE, 0);  trig(s, 29, 50, 70, 2, 4, AB(1, 2), 0);    trig(s, 31, 45, 92, 2, 0, RP_C_FILL, 0);
-  /* 2 BONGO HI – the off-beats; the accents ring on a slower vactrol (LPG DECAY locks), a 1/32 roll on FILL */
-  s = &p->seq[1];
-  trig(s, 2, 57, 90, 2, 0, RP_C_NONE, 0);    trig(s, 5, 57, 60, 2, 5, RP_C_NONE, 0);    trig(s, 7, 62, 108, 2, 0, RP_C_NONE, 0);
-  trig(s, 9, 57, 56, 2, 4, RP_C_P50, 0);     trig(s, 11, 57, 86, 2, 0, RP_C_NONE, 0);   trig(s, 14, 62, 106, 2, 0, RP_C_NONE, 0);
-  trig(s, 15, 64, 74, 2, 0, RP_C_FILL, 0);
-  trig(s, 18, 57, 90, 2, 0, RP_C_NONE, 0);   trig(s, 21, 57, 60, 2, 5, RP_C_NONE, 0);   trig(s, 23, 62, 104, 2, 0, RP_C_NONE, 0);
-  trig(s, 25, 60, 70, 2, 3, AB(2, 2), 0);    trig(s, 27, 57, 86, 2, 0, RP_C_NONE, 0);   trig(s, 30, 62, 104, 8, 0, RP_C_NONE, 0);
-  trig(s, 31, 64, 80, 4, 0, RP_C_FILL, 0);   s->step[31].retrig = 5;                     /* 1/32 roll */
-  lock(s, 0, RP_LPG_DECAY, 2, 0.45f);  lock(s, 0, RP_LPG_DECAY, 7, 0.72f);  lock(s, 0, RP_LPG_DECAY, 14, 0.76f);
-  lock(s, 0, RP_LPG_DECAY, 18, 0.45f); lock(s, 0, RP_LPG_DECAY, 23, 0.72f); lock(s, 0, RP_LPG_DECAY, 30, 0.8f);
-  /* 3 WOODBLOCK – a 2-3 son clave, a high ghost now and then */
-  s = &p->seq[2];
-  trig(s, 4, 74, 100, 2, 0, RP_C_NONE, 0);   trig(s, 8, 74, 104, 2, 0, RP_C_NONE, 0);
-  trig(s, 16, 74, 96, 2, 0, RP_C_NONE, 0);   trig(s, 22, 74, 98, 2, 0, RP_C_NONE, 0);   trig(s, 28, 74, 104, 2, 0, RP_C_NONE, 0);
-  trig(s, 11, 81, 56, 2, 6, RP_C_P25, 0);    trig(s, 31, 81, 64, 2, 4, AB(2, 2), 0);
-  /* 4 LOG BASS – D, A, F, a slide into G, a probable low C | D, up to C, A, G, a slide down to F and E */
-  s = &p->seq[3];
-  trig(s, 0, 38, 116, 6, 0, RP_C_NONE, 0);   trig(s, 3, 38, 82, 3, 2, RP_C_NONE, 0);    trig(s, 6, 45, 98, 4, 0, RP_C_NONE, 0);
-  trig(s, 8, 41, 104, 6, 0, RP_C_NONE, 0);   trig(s, 11, 43, 92, 4, 0, RP_C_NONE, RP_ST_SLIDE);
-  trig(s, 14, 36, 96, 4, 0, RP_C_P75, 0);
-  trig(s, 16, 38, 108, 6, 0, RP_C_NONE, 0);  trig(s, 19, 38, 80, 3, 2, RP_C_NONE, 0);   trig(s, 22, 48, 96, 3, 0, RP_C_NONE, 0);
-  trig(s, 24, 45, 102, 6, 0, RP_C_NONE, 0);  trig(s, 27, 43, 90, 4, 0, RP_C_NONE, 0);
-  trig(s, 29, 41, 88, 4, 0, RP_C_NONE, RP_ST_SLIDE);  trig(s, 30, 40, 84, 3, 0, AB(2, 2), RP_ST_SLIDE);
-  /* 5 MARIMBA – D minor pentatonic with the dorian B; the harmonic window climbs through each bar (SCAN CENTER locks),
-     two notes ring on a slow vactrol (LPG DECAY locks), off-beats lean back */
-  s = &p->seq[4];
-  {
-    static const uint8_t ST_[] = { 0, 2, 3, 5, 6, 8, 10, 11, 13, 14, 15, 16, 18, 19, 21, 22, 24, 26, 27, 29, 30, 31 };
-    static const uint8_t NT[]  = { 62, 69, 72, 67, 65, 74, 69, 67, 72, 65, 62, 62, 69, 71, 67, 69, 74, 76, 74, 72, 69, 67 };
-    static const uint8_t VL[]  = { 96, 78, 90, 72, 86, 106, 76, 88, 70, 82, 66, 84, 78, 92, 72, 84, 108, 80, 90, 74, 84, 78 };
-    for (int i = 0; i < (int)sizeof ST_; i++) {
-      int st = ST_[i], c = RP_C_NONE;
-      if (st == 14) c = AB(1, 2);
-      else if (st == 15) c = AB(2, 2);
-      else if (st == 30) c = RP_C_P67;
-      else if (st == 31) c = RP_C_FILL;
-      trig(s, st, NT[i], VL[i], 3, (st & 1) ? 3 : ((st & 15) == 0 ? 2 : 0), c, 0);   /* the downbeats lean back off the bass */
-      lock(s, 0, RP_SCAN_CENTER, st, 0.06f + 0.035f * (float)(st & 15));
-    }
-    lock(s, 1, RP_LPG_DECAY, 8, 0.82f); lock(s, 1, RP_LPG_DECAY, 24, 0.85f);
-  }
-  /* 6 KALIMBA – sparse answers high up; one brighter, folded note */
-  s = &p->seq[5];
-  trig(s, 4, 81, 84, 4, 0, RP_C_NONE, 0);    trig(s, 7, 77, 74, 4, 5, RP_C_NONE, 0);    trig(s, 10, 84, 70, 4, 0, RP_C_P50, 0);
-  trig(s, 12, 79, 80, 6, 0, AB(1, 2), 0);    trig(s, 13, 74, 72, 6, 4, AB(2, 2), 0);
-  trig(s, 20, 81, 82, 4, 0, RP_C_NONE, 0);   trig(s, 23, 84, 88, 4, 3, RP_C_NONE, 0);   trig(s, 26, 86, 66, 4, 0, RP_C_P33, 0);
-  trig(s, 28, 79, 78, 6, 0, RP_C_NONE, 0);   trig(s, 30, 77, 70, 6, 4, AB(2, 2), 0);
-  lock(s, 0, RP_FOLD, 23, 0.35f);
-  /* 7 FOLD LEAD – only every second pass (2:2): D .. F .. A gliding, the folder opening on the long notes (FOLD locks) */
-  s = &p->seq[6];
-  trig(s, 0, 62, 96, 14, 0, AB(2, 2), 0);    trig(s, 4, 65, 88, 14, 0, AB(2, 2), RP_ST_SLIDE);
-  trig(s, 8, 69, 100, 22, 0, AB(2, 2), RP_ST_SLIDE);
-  trig(s, 16, 72, 98, 12, 0, AB(2, 2), 0);   trig(s, 20, 69, 86, 8, 0, AB(2, 2), RP_ST_SLIDE);
-  trig(s, 24, 67, 92, 14, 0, AB(2, 2), RP_ST_SLIDE);  trig(s, 28, 65, 84, 12, 0, AB(2, 2), RP_ST_SLIDE);
-  lock(s, 0, RP_FOLD, 0, 0.22f); lock(s, 0, RP_FOLD, 8, 0.55f); lock(s, 0, RP_FOLD, 16, 0.45f); lock(s, 0, RP_FOLD, 24, 0.3f);
-  /* 8 DRONE – one long D that breathes; a trigless lock moves its harmonic window in the second bar */
-  s = &p->seq[7];
-  trig(s, 0, 50, 90, 255, 0, RP_C_NONE, 0);
-  lock(s, 0, RP_SCAN_CENTER, 0, 0.3f);
-  s->step[16].flags = RP_ST_LOCK; lock(s, 0, RP_SCAN_CENTER, 16, 0.5f);
-}
-
-/* A02 "BACKBONE": the breakdown. Same tempo, key and kit; half the notes. The low bongo keeps only the tresillo's
- * downbeats, the high bongo four long accents, the woodblock only the 3-side of the clave; the bass and the drone carry
- * it; the marimba plays a slow D-A-C-E / A-F-G-D arpeggio whose harmonic window CLOSES through each bar (the opposite
- * of A01) and rings on long vactrol locks; the kalimba has two notes, the lead is silent. The drone's fold opens in
- * bar 2 (a trigless FOLD lock). */
-static void breakdown(rp_pattern *p)
-{
-  rp_track_seq *s;
-  p->used = 1; p->length = DEMO_LEN; p->swing = 54; p->scale = 4; p->per_track = 0; p->bpm = 108.0f;
-  strcpy(p->name, "BACKBONE");
-  tracks_clear(p, DEMO_LEN);
-
-  /* 1 BONGO LO – the downbeats of the tresillo, one late ghost (1:2) */
-  s = &p->seq[0];
-  trig(s, 0, 50, 110, 2, 0, RP_C_NONE, 0);   trig(s, 6, 45, 94, 2, 0, RP_C_NONE, 0);
-  trig(s, 16, 50, 100, 2, 0, RP_C_NONE, 0);  trig(s, 22, 45, 90, 2, 0, RP_C_NONE, 0);   trig(s, 26, 48, 84, 2, 0, RP_C_P50, 0);
-  trig(s, 29, 50, 58, 2, 4, AB(1, 2), 0);
-  /* 2 BONGO HI – four accents that ring (slow vactrol locks), a ghost now and then */
-  s = &p->seq[1];
-  trig(s, 7, 62, 100, 4, 0, RP_C_NONE, 0);   trig(s, 11, 57, 52, 2, 5, RP_C_P33, 0);   trig(s, 14, 62, 94, 4, 0, RP_C_NONE, 0);
-  trig(s, 23, 62, 102, 4, 0, RP_C_NONE, 0);  trig(s, 30, 64, 92, 8, 0, RP_C_NONE, 0);
-  lock(s, 0, RP_LPG_DECAY, 7, 0.8f);  lock(s, 0, RP_LPG_DECAY, 14, 0.7f); lock(s, 0, RP_LPG_DECAY, 23, 0.8f);
-  lock(s, 0, RP_LPG_DECAY, 30, 0.86f);
-  /* 3 WOODBLOCK – the 3-side of the clave only, a high ghost */
-  s = &p->seq[2];
-  trig(s, 16, 74, 92, 2, 0, RP_C_NONE, 0);   trig(s, 22, 74, 96, 2, 0, RP_C_NONE, 0);   trig(s, 28, 74, 100, 2, 0, RP_C_NONE, 0);
-  trig(s, 4, 81, 56, 2, 5, RP_C_P25, 0);
-  /* 4 LOG BASS – long notes: D .. A, a slide up to G | D, F, a slide down to E (2:2), a low C */
-  s = &p->seq[3];
-  trig(s, 0, 38, 116, 10, 0, RP_C_NONE, 0);  trig(s, 7, 45, 90, 3, 2, RP_C_NONE, 0);
-  trig(s, 10, 43, 96, 6, 0, RP_C_NONE, RP_ST_SLIDE);
-  trig(s, 16, 38, 102, 10, 0, RP_C_NONE, 0); trig(s, 22, 41, 94, 4, 0, RP_C_NONE, 0);
-  trig(s, 24, 40, 88, 6, 0, AB(2, 2), RP_ST_SLIDE);  trig(s, 28, 36, 92, 4, 0, RP_C_NONE, 0);
-  /* 5 MARIMBA – a slow arpeggio; the harmonic window closes through each bar (SCAN CENTER locks falling), the 3rd
-     and 4th notes of each bar ring on a slow vactrol (LPG DECAY locks), WOOD TONE darker in bar 2 */
-  s = &p->seq[4];
-  {
-    static const uint8_t ST_[] = { 0, 3, 6, 8, 12, 17, 19, 22, 24, 28, 30 };
-    static const uint8_t NT[]  = { 62, 69, 72, 76, 71, 69, 65, 67, 74, 72, 69 };
-    static const uint8_t VL[]  = { 104, 78, 90, 100, 80, 92, 76, 88, 104, 80, 70 };
-    for (int i = 0; i < (int)sizeof ST_; i++) {
-      int st = ST_[i], c = st == 28 ? RP_C_P67 : (st == 30 ? AB(1, 2) : RP_C_NONE);
-      trig(s, st, NT[i], VL[i], st == 8 || st == 24 ? 8 : 4, (st & 1) ? 3 : 0, c, 0);
-      lock(s, 0, RP_SCAN_CENTER, st, 0.58f - 0.032f * (float)(st & 15));
-    }
-    lock(s, 1, RP_LPG_DECAY, 6, 0.8f); lock(s, 1, RP_LPG_DECAY, 8, 0.88f);
-    lock(s, 1, RP_LPG_DECAY, 22, 0.8f); lock(s, 1, RP_LPG_DECAY, 24, 0.9f);
-    for (int st = 16; st < 32; st++) if (s->step[st].flags & RP_ST_TRIG) lock(s, 2, RP_WOOD_TONE, st, 0.45f);
-  }
-  /* 6 KALIMBA – two high notes, the second rings long */
-  s = &p->seq[5];
-  trig(s, 12, 81, 72, 6, 0, RP_C_P50, 0);    trig(s, 27, 86, 66, 8, 4, RP_C_NONE, 0);
-  lock(s, 0, RP_LPG_DECAY, 27, 0.9f);
-  /* 7 FOLD LEAD – silent */
-  /* 8 DRONE – the same D; its folder opens in bar 2 (a trigless FOLD lock), the window sits higher */
-  s = &p->seq[7];
-  trig(s, 0, 50, 90, 255, 0, RP_C_NONE, 0);
-  lock(s, 0, RP_SCAN_CENTER, 0, 0.4f); lock(s, 1, RP_FOLD, 0, 0.15f);
-  s->step[16].flags = RP_ST_LOCK; lock(s, 0, RP_SCAN_CENTER, 16, 0.55f); lock(s, 1, RP_FOLD, 16, 0.4f);
-}
-
-/* A03 "ACID": the acid line through the low pass gate (notes/acid.md). 16 steps, F# phrygian, 126 bpm stored in the
- * pattern (BPM/PAT is on in the factory project, so it plays at 126; with it off, at the project's 108). The register is the
- * reference's: F#1 (46 Hz) and F#2 (92 Hz), up to C3 (131 Hz). Plain notes are struck softly (velocity 38: the
- * vactrol only half lit, a dark ~0.7 kHz squelch), accented ones at 51 + ACCENT (the sequencer adds 0.25: 0.65, a
- * ~3 kHz squelch, +8 dB). A slide follows a note long enough to still sound (len >= 5 quarter steps), so it ties
- * instead of restriking: the gate keeps closing over the new pitch.
- *   T1 ACID 292   the line: 13 notes and 3 rests per pass, 3 slides, 4 – 5 accents; DECAY / RESO / FOLD locks; a
- *                 1:2 / 2:2 turn at the end (F#2 / C3); FILL adds a 1/32 roll in the rest on step 8
- *   T2 BONGO LO   four on the floor, low and tight (a kick-like thump)        T3 WOODBLOCK  the off-beats, quiet, high
- *   T4 ACID SLOW  a sparse answer on a very slow vactrol; every note locked (DECAY, RESO, FOLD); 1:2 / 2:2 alternate
- *   T5 ACID COMBO no trigs: the plucky variant, ready on the keys
- * Kit: T1 ACID 292, T2 BONGO LO, T3 WOODBLOCK, T4 ACID SLOW, T5 ACID COMBO, T6-T8 the default kit's. */
-#define ACID_PAT 2
-static void acid(rp_pattern *p)
-{
-  rp_track_seq *s;
-  p->used = 1; p->length = 16; p->swing = 50; p->scale = 4; p->per_track = 0; p->bpm = 126.0f;
-  strcpy(p->name, "ACID");
-  tracks_clear(p, 16);
-  rp_factory_sound(SND_ACID292, &p->sound[0]);
-  rp_factory_sound(SND_ACIDSLOW, &p->sound[3]);
-  rp_factory_sound(SND_ACIDCOMBO, &p->sound[4]);
-  p->sound[1].p[RP_LEVEL] = 1.0f; p->sound[1].p[RP_SEND] = 0.08f;      /* the support stays under the line */
-  p->sound[1].p[RP_PAN] = 0.5f;   p->sound[2].p[RP_LEVEL] = 0.8f;
-  p->sound[3].p[RP_LEVEL] = 0.68f; p->sound[3].p[RP_PAN] = 0.62f;
-
-  /* 1 ACID 292 – F#1 F#1 F#2 . F#1~G1 F#2 . A1 F#1 C#2~E2 . F#2 ~F#1 G1 | … C#2~E2 C3 . ~F#1 G1 */
-  s = &p->seq[0];
-  trig(s, 0, 30, 51, 3, 0, RP_C_NONE, RP_ST_ACCENT);   trig(s, 1, 30, 38, 2, 0, RP_C_NONE, 0);
-  trig(s, 2, 42, 38, 3, 0, RP_C_NONE, 0);                                              /* 3: rest */
-  trig(s, 4, 30, 40, 6, 0, RP_C_NONE, 0);              trig(s, 5, 31, 38, 4, 0, RP_C_NONE, RP_ST_SLIDE);
-  trig(s, 6, 42, 51, 2, 0, RP_C_NONE, RP_ST_ACCENT);                                   /* 7: rest */
-  trig(s, 8, 33, 38, 2, 0, RP_C_NONE, 0);              trig(s, 9, 30, 42, 3, 0, RP_C_NONE, 0);
-  trig(s, 10, 37, 51, 6, 0, RP_C_NONE, RP_ST_ACCENT);  trig(s, 11, 40, 38, 3, 0, RP_C_NONE, RP_ST_SLIDE);
-  /* rests: 4, 8 and 13 (pass 1) / 14 (pass 2) */
-  trig(s, 12, 48, 51, 10, 0, AB(2, 2), RP_ST_ACCENT);   /* the second pass: up to C3 (the tritone) a step early */
-  trig(s, 13, 42, 40, 6, 0, AB(1, 2), 0);              trig(s, 14, 30, 38, 5, 0, RP_C_NONE, RP_ST_SLIDE);
-  trig(s, 15, 31, 51, 3, 0, RP_C_NONE, RP_ST_ACCENT);
-  trig(s, 7, 42, 44, 4, 0, RP_C_FILL, 0);   s->step[7].retrig = 5;      /* FILL: a 1/32 roll in the rest */
-  lock(s, 0, RP_LPG_DECAY, 0, 0.7f);  lock(s, 0, RP_LPG_DECAY, 4, 0.55f); lock(s, 0, RP_LPG_DECAY, 10, 0.76f);
-  lock(s, 0, RP_LPG_DECAY, 15, 0.72f);
-  lock(s, 1, RP_LPG_RESO, 6, 0.95f);  lock(s, 1, RP_LPG_RESO, 13, 0.8f);
-  lock(s, 2, RP_FOLD, 10, 0.45f);     lock(s, 2, RP_FOLD, 2, 0.38f);
-  /* 2 BONGO LO – four on the floor, low and short */
-  s = &p->seq[1];
-  for (int st = 0; st < 16; st += 4) { trig(s, st, 43, st ? 112 : 120, 2, 0, RP_C_NONE, 0); lock(s, 0, RP_LPG_DECAY, st, 0.5f); }
-  /* 3 WOODBLOCK – the off-beats, a ghost on the last 16th */
-  s = &p->seq[2];
-  for (int st = 2; st < 16; st += 4) trig(s, st, 86, st == 10 ? 76 : 66, 2, 0, RP_C_NONE, 0);
-  trig(s, 15, 88, 44, 2, 3, RP_C_P50, 0);
-  /* 4 ACID SLOW – a sparse answer: C#3 ~ E3 in the first pass, A2 ~ F#2 in the second; long locked vowels */
-  s = &p->seq[3];
-  trig(s, 3, 49, 51, 18, 0, AB(1, 2), RP_ST_ACCENT);   trig(s, 7, 52, 40, 12, 0, AB(1, 2), RP_ST_SLIDE);
-  trig(s, 11, 45, 51, 14, 0, AB(2, 2), RP_ST_ACCENT);  trig(s, 14, 42, 40, 8, 0, AB(2, 2), RP_ST_SLIDE);
-  lock(s, 0, RP_LPG_DECAY, 3, 0.9f);  lock(s, 0, RP_LPG_DECAY, 7, 0.95f); lock(s, 0, RP_LPG_DECAY, 11, 0.88f);
-  lock(s, 0, RP_LPG_DECAY, 14, 0.95f);
-  lock(s, 1, RP_LPG_RESO, 3, 0.95f);  lock(s, 1, RP_LPG_RESO, 7, 0.85f); lock(s, 1, RP_LPG_RESO, 11, 0.95f);
-  lock(s, 1, RP_LPG_RESO, 14, 0.9f);
-  lock(s, 2, RP_FOLD, 3, 0.45f);      lock(s, 2, RP_FOLD, 7, 0.4f);      lock(s, 2, RP_FOLD, 11, 0.45f);
-  lock(s, 2, RP_FOLD, 14, 0.4f);
-}
-
-/* A04 "MOTM": the reference recording's line (notes/reference-analysis.md, notes/acid-tuning.md). One sawtooth drones
+/* A01 "MOTM" (A04 until 2026-12-17, ADR 0025): the reference recording's line (notes/reference-analysis.md,
+ * notes/acid-tuning.md). One sawtooth drones
  * the whole time; an 8-step pitch loop F#1 C3 F#1 F#2 C2 F#2 F#2 D#1 runs under a separate 16-step GATE pattern that
  * only lights the vactrol (ON on 0 2 4-5 7-9 11 13-14, a gate is a whole step). The rests are the filter closing; the
  * oscillator never stops (MOTM ACID: LOWPASS, the gate's floor GATE LEVEL keeps it sounding).
@@ -532,9 +321,9 @@ static void acid(rp_pattern *p)
  * gate, 1 / 2 / 3 steps), and EVERY step carries a TUNE lock – on a trig it is the note itself (0 st), on the other steps
  * it is a trigless lock trig that moves the pitch without striking or retriggering anything (locks hold until the next
  * trig or lock trig; TUNE is added after portamento, so the jump is instant, as in the reference: no glide).
- * 95.9 bpm stored in the pattern (it plays at it while BPM/PAT is on, as in the factory project; as A03). No drums by default:
+ * 95.9 bpm stored in the pattern (it plays at it while BPM/PAT is on, as in the factory project). No drums by default:
  * T2 / T3 carry a kick and an 8th hat on the FILL condition – hold FILL for the reference's drum section. */
-#define MOTM_PAT 3
+#define MOTM_PAT 0      /* A01 (it was A04 until 2026-12-17, ADR 0025) */
 static void motm(rp_pattern *p)
 {
   /* the 16 steps: gate (0 = low, n = a gate of n steps begins here, -1 = held), the pitch (MIDI, A440 – the sound's
@@ -734,8 +523,10 @@ static void motm_full(rp_pattern *p, int sec)
 }
 
 /* The factory song is MOTM FULL alone: rows 1 .. 19 = C01 .. D03, one pass each, no mutes, END on the last row, LOOP
- * off. Song mode stays OFF (PLAY loops A01); SEQ > SONG > F1 SONG (or F6 GO), then PLAY, runs it from row 1 and it stops
- * by itself after D03 (3 min 5 s). A second STOP rewinds it to row 1, its start. */
+ * off. It is THE demo (ADR 0025): song mode is ON in a fresh project, so PLAY – with nothing else pressed – runs it from
+ * row 1 (the song cursor) at its own 95.9 bpm (BPM/PAT), and it stops by itself after D03 (3 min 5 s), back on row 1:
+ * the next PLAY starts it again. STOP pauses, a second STOP rewinds to row 1. SEQ > SONG > F1 SONG turns song mode off:
+ * then PLAY loops the open pattern (A01, the MOTM loop, in a fresh project). */
 static void song(void)
 {
   memset(RP.song, 0, sizeof RP.song);
@@ -743,7 +534,7 @@ static void song(void)
   for (int i = 0; i < MF_NPAT; i++) RP.song[i].pattern = (uint8_t)(MF_PAT + i);
   RP.song[MF_NPAT - 1].flags = 1;
   RP.song_len = MF_NPAT;
-  RP.song_loop = 0; RP.song_mode = 0;
+  RP.song_loop = 0; RP.song_mode = 1;
 }
 
 void rp_factory_load(void)
@@ -758,20 +549,14 @@ void rp_factory_load(void)
     p->length = 16; p->swing = 50; p->scale = 4; p->bpm = 108.0f;
     for (int t = 0; t < RP_TRACKS; t++) { p->seq[t].length = 16; p->seq[t].scale = 4; }
   }
-  memcpy(RP.pat[0].sound, kit, sizeof kit);
-  demo(&RP.pat[0]);
-  memcpy(RP.pat[1].sound, kit, sizeof kit);
-  breakdown(&RP.pat[1]);
-  memcpy(RP.pat[ACID_PAT].sound, kit, sizeof kit);
-  acid(&RP.pat[ACID_PAT]);
   memcpy(RP.pat[MOTM_PAT].sound, kit, sizeof kit);
   motm(&RP.pat[MOTM_PAT]);
   for (int i = 0; i < MF_NPAT; i++) motm_full(&RP.pat[MF_PAT + i], i);
 
   RP.bpm = 108.0f;
   song();
-  /* BPM/PAT on: each pattern plays at the tempo stored in it. A01, A02 and every empty pattern store the project's 108,
-     so they sound as with it off; A03 plays at its 126, A04 and MOTM FULL at their 95.9 – with no extra key (ADR 0024) */
+  /* BPM/PAT on: each pattern plays at the tempo stored in it. A01 and MOTM FULL store 95.9; every empty pattern stores
+     the project's 108, so it sounds as with BPM/PAT off – with no extra key (ADR 0024) */
   RP.tempo_per_pattern = 1;
   RP.mute = 0; RP.solo = 0; RP.rec = 0; RP.metronome = 0;
   for (int i = 0; i < RP_FX_COUNT; i++) RP.fx[i] = RP_FX_PARAM[i].def;

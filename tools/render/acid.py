@@ -7,7 +7,7 @@
 #   python3 tools/render/acid.py table [idx …]              plain / accent / slide: sweep start, end, time to half, level
 #   python3 tools/render/acid.py decay <idx> [note]         sweep time vs RP_LPG_DECAY
 #   python3 tools/render/acid.py memory <idx> [note]        repeated accents: does the vactrol open further?
-#   python3 tools/render/acid.py listen                     build/listen/acid-notes.wav, acid-a03.wav, acid-dry.wav
+#   python3 tools/render/acid.py listen                     build/listen/acid-notes.wav (the acid sounds' notes)
 #   python3 tools/render/acid.py sawfid [note]              the additive saw vs an ideal 1/n saw, by FOLD (dB per harmonic)
 # OVR / ROUTES (render.c) work on every command. Renders with build/render/render (sh tools/render/build.sh).
 import os, subprocess, sys
@@ -141,7 +141,7 @@ def sweep(idx, note=36, vel=0.6, flags=0):
     s = sweep_summary(tr)
     print("  summary: start %(start).0f Hz  end %(end).0f Hz  %(octaves).1f octaves  half after %(t_half).3f s  prominence %(prom).1f dB" % s)
 
-STEP = 60 / 126 / 4                                 # a 16th at A03's 126 bpm
+STEP = 60 / 126 / 4                                 # a 16th at 126 bpm (the tempo the acid sounds were voiced at)
 
 def env10(m):
     c2 = np.cumsum(np.r_[0, m ** 2]); n = (len(m) - 480) // 48
@@ -268,23 +268,8 @@ def listen_notes(path=None):
     print(f"{path}: {len(y) / SR:.1f} s, peak {db(np.abs(y).max()):.1f} dBFS, {os.path.getsize(path) / 1e6:.1f} MB")
     for a, n in cue: print(f"  {a:5.1f} s  {n}")
 
-def listen_pattern():
-    """acid-a03.wav (16 passes of A03 at 126 bpm: 8 plain, then 8 with FILL held in the last pass of each 4) through the
-       spring and leveller, and acid-dry.wav (the same voices, spring and leveller bypassed, the master gain applied)"""
-    bar = 16 * STEP; secs = 16 * bar + 1.5
-    fills = f"{11 * bar:.4f}:{12 * bar:.4f},{15 * bar:.4f}:{16 * bar:.4f}"
-    px = os.path.join(OUT, "a03")
-    env = dict(os.environ, TEMPO_PP="1", FILLS=fills)
-    subprocess.run([REN, "demo", str(secs), px, "2", "0"], check=True, env=env)
-    mix = load(px + ".mix.f32"); pre = load(px + ".pre.f32"); dry = load(px + ".dry.f32"); gr = load(px + ".gr.f32", 1)
-    m = 0.88 ** 2                                            # RP_FX_MASTER's default 0.88, squared as main.c does
-    os.makedirs(LISTEN, exist_ok=True)
-    a = os.path.join(LISTEN, "acid-a03.wav"); d = os.path.join(LISTEN, "acid-dry.wav")
-    write_wav(a, mix); write_wav(d, dry * m)
-    s = int(SR)
-    print(f"{a}: {len(mix) / SR:.1f} s, RMS {db(np.sqrt(np.mean(mix[s:] ** 2))):.1f} dBFS, pre-clip peak {db(np.abs(pre).max()):.1f}, "
-          f"GR mean {gr[s // 32:].mean():.1f} dB, {os.path.getsize(a) / 1e6:.1f} MB; FILL held {fills} s")
-    print(f"{d}: RMS {db(np.sqrt(np.mean((dry[s:] * m) ** 2))):.1f} dBFS, peak {db(np.abs(dry * m).max()):.1f} dBFS, {os.path.getsize(d) / 1e6:.1f} MB")
+# (listen_pattern, which rendered pattern A03 "ACID" to acid-a03.wav / acid-dry.wav, went with A03: the owner removed
+#  the pattern on 2026-12-17, ADR 0025. The pattern is test data now, tests/fixtures/acid.rpf; the sounds stay.)
 
 if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "listen":
-    listen_notes(); listen_pattern()
+    listen_notes()

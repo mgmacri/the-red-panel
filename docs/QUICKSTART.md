@@ -19,13 +19,13 @@ Your work saves itself 3 s after each edit, and with the DAW project.
 
 | # | Press | You get |
 |---|---|---|
-| 1 | A key, a pad or a MIDI note | Track 1, BONGO LO: a wooden drum pluck. |
-| 2 | **PLAY** | The demo "POSSUM STRUT" on all eight tracks. **STOP** stops it. |
+| 1 | A key, a pad or a MIDI note | Track 1, MOTM ACID: an acid bass note. |
+| 2 | **PLAY** | The demo, the song MOTM FULL (3 min 5 s). It stops by itself at the end. **STOP** stops it sooner. **STOP** twice goes back to the start. |
 | 3 | **Encoders 1–4** on PLAY: TILT, FOLD, DECAY, WOOD | Each changes every sound: darker / thinner, more folds, a longer vactrol ring, more wood. |
 | 4 | **A**, then **B** | **A**: the next track; the keys play it. **B**: the next factory sound on it. Tap `UNDO SOUND` to get yours back. |
 | 5 | **F5 MUTE** | The track is muted. Its tab shows an X. Press again to unmute. |
 | 6 | **K3**, then a pad (or **A**, **B** and the **DATA** push) | A matrix route is plugged. **Encoder 3** sets its amount. |
-| 7 | **K6**, **F1 LOCK**, then **encoder 1** | Only the cursor step gets more FOLD. **F1** again lets go. |
+| 7 | **K6**, **F1 LOCK**, then **encoder 1** | Only the cursor step gets more FOLD. **F1** again lets go. Do this while stopped: while the song plays, the grid shows the song's pattern. |
 | 8 | **HOME** | The list of every control on this page. **HOME** again closes it. |
 
 ## Make a kick
@@ -35,19 +35,27 @@ Your work saves itself 3 s after each edit, and with the DAW project.
 3. Turn **encoder 1** (F>PITCH): the note starts higher and falls further. Turn **encoder 4** (F.DEC): a longer or shorter fall. The factory kick sits at about +30 st and 200 ms.
 4. Manual section 6.10 has the full recipe, and a snare with noise.
 
+## The demo: MOTM FULL
+
+1. Press **PLAY**. The song MOTM FULL plays from row 1. It runs 3 min 5 s at 95.9 BPM and stops by itself.
+2. Press **STOP** to pause. Press **STOP** again to go back to row 1.
+3. Press **PLAY** again. It starts from row 1.
+
+Song mode is on in a fresh project. That is why **PLAY** plays the song. A project you saved before keeps its own song. More: manual sections 10.3 and 10.5.
+
+## Loop one pattern: turn song mode off
+
+1. Press **STOP** twice.
+2. **K6**, tap the **SONG** tab, press **F1 SONG**. It goes dark. The toast says `PLAY LOOPS THE PATTERN`.
+3. Turn **DATA** to the pattern you want, for example **A01**.
+4. Press **PLAY**. That pattern loops.
+5. To get the song back: press **F1 SONG** again. It lights. The toast says `PLAY RUNS THE SONG`.
+
 ## Hear the acid patch
 
-1. **K6**, tap the **PATTERN** tab, turn **DATA** to **A04**, then press **PLAY**. It plays at its own tempo, 95.9 BPM.
+1. Turn song mode off (above). Turn **DATA** to **A01** "MOTM", then press **PLAY**. It plays at its own tempo, 95.9 BPM.
 2. **K3**, tap the **ROUTER** tab, set the cursor to ENV and LPG (**A**, **B**), then turn **encoder 3**: that one knob sweeps the bass from dark to wide open.
-3. **RETURN**, then hold **F6 FILL** for the drums. More: manual section 10.4. (A04 is one bar to sweep by hand. MOTM FULL, below, plays the whole piece.)
-
-## Hear MOTM FULL (the factory song, 3 min 5 s)
-
-1. **K6**, tap the **SONG** tab.
-2. Press **F1 SONG**. It lights: SONG PLAYS.
-3. Press **PLAY**. The song plays from row 1 and stops by itself.
-
-Only in a fresh project. Stopped part way? Press **STOP** twice to go back to row 1. More: manual section 10.5.
+3. **RETURN**, then hold **F6 FILL** for the drums. More: manual section 10.4. (A01 is one bar to sweep by hand. MOTM FULL plays the whole piece.)
 
 ## Cheat sheet: the global controls
 

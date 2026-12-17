@@ -5,7 +5,7 @@
 #
 #   python3 tools/render/m606.py reftab                 the reference's per-step cutoff (90th pct of the 2-pole fits) ->
 #                                                       build/render/out/m606_ref_steps.npy + the per-bar table
-#   python3 tools/render/m606.py gen [iter]             rewrite rp_factory.c's MF-DATA block from the targets, the calibration
+#   python3 tools/render/m606.py gen [iter]             rewrite MOTM FULL's bass (data/factory/patterns/C01 .. D03) from the targets, the calibration
 #                                                       and (iter) the last measured per-step error (closed loop)
 #   python3 tools/render/m606.py chain [secs]           render the chain (bass solo + full mix) and measure the per-bar
 #                                                       sweep against the reference -> table + rms error in octaves
@@ -41,7 +41,7 @@ LISTEN = os.path.join(ROOT, "build", "listen")
 # H = legato (static, every step a full-length trig), P = a ping on every step, G = the 16-step gate pattern
 REGIME = "HHHHHGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG"
 assert len(REGIME) == NB
-# the drums per bar (MD_* in rp_factory.c): 0 none 1 entry 2 kick+hat 3 +snare on 12 4 +snare 4/12 5 +open-hat pickup
+# the drums per bar (as data/factory/patterns/C01 .. D03 hold them): 0 none 1 entry 2 kick+hat 3 +snare on 12 4 +snare 4/12 5 +open-hat pickup
 # 6 cymbal section 7 four on the floor 8 the last two kicks
 DRUM = [0] * 24 + [1] + [2] * 14 + [3] + [4] * 5 + [5] + [6] * 12 + [7] * 5 + [8] + [0] * 10
 assert len(DRUM) == NB
@@ -147,22 +147,48 @@ def gen(corr=None, ping=3):
             fc = T[b, p] * (2 ** corr[b, p] if corr is not None and np.isfinite(corr[b, p]) else 1.0)
             a = amount_for(fc, r)
             vel[b, p] = int(np.clip(round(a * 127 / MF_AMT), 1, 127))
-    MODE = {"G": "MB_GATE", "P": "MB_PING", "H": "MB_HOLD"}
-    out = [f"#define MF_PING {ping}            /* a ping's length in 1/4 steps */",
-           "static const uint8_t MF_MODE[MF_BARS] = {"]
-    for i in range(0, NB, 8): out.append("  " + ", ".join(MODE[REGIME[b]] for b in range(i, min(NB, i + 8))) + ",")
-    out.append("};")
-    out.append("static const uint8_t MF_DRUM[MF_BARS] = { " + ", ".join(str(d) for d in DRUM) + " };")
-    out.append("/* MF_VEL: the bass's velocity per step = the hand on the sweep knob (ENV -> LPG = v x MF_AMT / 127), 0 = no note */")
-    out.append("static const uint8_t MF_VEL[MF_BARS][16] = {")
-    for b in range(NB):
-        out.append("  { " + ", ".join(f"{v:3d}" for v in vel[b]) + " },   " + f"/* bar {b:2d} {bar_t(b):6.1f} s {REGIME[b]} */")
-    out.append("};")
-    F = os.path.join(ROOT, "firmware/red-panel/rp_factory.c"); src = open(F).read()
-    a = src.index("\n", src.index("/* MF-DATA BEGIN")) + 1; b = src.index("/* MF-DATA END */")
-    open(F, "w").write(src[:a] + "\n".join(out) + "\n" + src[b:])
+    write_bass(vel, ping)
     np.save(os.path.join(OUT, "m606_vel.npy"), vel)
     return vel
+
+
+# The bass line of MOTM FULL lives in data/factory/patterns/C01 .. D03 (track 1, ADR 0026): `gen` rewrites its steps and its
+# TUNE locks there through the content pipeline's own reader and writer (tools/factory/factory.py), from the per-bar
+# regime (REGIME) and the velocities: G = the 16-step gate pattern (trigs on the gate's ON steps, a lock trig on every
+# other step, a TUNE lock on every step), P = a ping of `ping` quarter steps on every step, H = a full step on every step.
+# The drum tracks are not touched. Review the diff of data/factory before you keep it (CLAUDE.md rule 3).
+GATE16 = [1, 0, 1, 0, 2, -1, 0, 3, -1, -1, 0, 1, 0, 2, -1, 0]   # GATE as lengths: n = a gate of n steps starts, -1 = held
+PITCH8 = [30, 48, 30, 42, 36, 42, 42, 27]                       # F#1 C3 F#1 F#2 C2 F#2 F#2 D#1
+MF_FIRST = 32                                                   # C01: the chain's first slot
+def write_bass(vel, ping):
+    sys.path.insert(0, os.path.join(ROOT, "tools", "factory"))
+    import factory as fac
+    f32 = fac.f32
+    init, lib = fac.read_sounds(os.path.join(fac.DATA, "sounds.txt"))
+    tune = fac.names()["pidx"]["tune"]
+    for sec in range((NB + 3) // 4):
+        path = os.path.join(fac.DATA, "patterns", fac.slot_name(MF_FIRST + sec) + ".txt")
+        slot, p = fac.read_pattern(path, init, lib)
+        tr, e = p["tracks"][0], p["empty_step"]
+        if tune not in tr["lanes"]: raise SystemExit(f"{path}: track 1 has no TUNE lane")
+        lane = tr["lanes"].index(tune)
+        tr["steps"] = {}
+        tr["locks"] = {k: v for k, v in tr["locks"].items() if k[0] != lane}
+        def lock(step, v):                      # rp_edit.c's byte for a normalised value, in float32 as the firmware
+            tr["locks"][(lane, step)] = int(f32(f32(1.0 + f32(f32(v) * 254.0)) + 0.5))
+        for i in range(min(4, NB - 4 * sec)):
+            b, o, base = 4 * sec + i, 16 * i, PITCH8[0]
+            for st in range(16):
+                pitch, v = PITCH8[st & 7], int(vel[b][st])
+                if REGIME[b] == "G":
+                    if GATE16[st] > 0 and v: tr["steps"][o + st] = (1, pitch, v, GATE16[st] * 4, 0, 0, 0); base = pitch
+                    else: tr["steps"][o + st] = (2,) + tuple(e) + (0, 0, 0)
+                    lock(o + st, f32(0.5 + f32((pitch - base) / 48.0)))
+                elif v:
+                    tr["steps"][o + st] = (1, pitch, v, ping if REGIME[b] == "P" else 4, 0, 0, 0)
+                    lock(o + st, 0.5)
+        fac.write_pattern(path, slot, p, init, lib)
+    print(f"wrote the bass of {fac.slot_name(MF_FIRST)} .. {fac.slot_name(MF_FIRST + (NB + 3) // 4 - 1)} in data/factory/patterns")
 
 
 # ---- the 606 voices: measurements (the same functions on the reference's averaged hits and on our renders) ---------

@@ -2,8 +2,8 @@
 # THE RED PANEL – flash check (review R02, NFR-A11Y-003 / -010). Used by tests/a11y/flash-check.sh.
 #
 #   python3 tests/a11y/flash_check.py script <out.json> <full|calm> [seconds] [interval_ms]
-#       writes a wasmtest script: PLAY (the factory demo, A01 at 108 BPM) on the PLAY page and a screenshot every
-#       interval_ms for `seconds` (calm: F3 MOTION is pressed first, so the run is in MOTION CALM)
+#       writes a wasmtest script: PLAY (a fresh project: the demo MOTM FULL from song row 1, 95.9 BPM) on the PLAY
+#       page and a screenshot every interval_ms for `seconds` (calm: F3 MOTION is pressed first, so the run is in MOTION CALM)
 #   python3 tests/a11y/flash_check.py check <shot dir> <full|calm> [interval_ms]
 #       measures the mean luminance of the regions below in every shot and counts bright <-> dark cycles
 #   python3 tests/a11y/flash_check.py model

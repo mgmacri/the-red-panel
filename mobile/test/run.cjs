@@ -125,11 +125,11 @@ async function startPlayer(page, cdp) {
     await tapSel(page, cdp, '#tabs .t[data-view="padsView"]');
     await sleep(1500);
 
-    // PLAY: the demo pattern
+    // PLAY: the demo, MOTM FULL from song row 1 (song mode is on in a fresh project; its first second is near silence)
     await tapSel(page, cdp, '[data-btn="23"]');
-    const mplay = await waitAudio(page, 2500);
+    const mplay = await waitAudio(page, 4000);
     await page.screenshot({ path: path.join(OUT, '06-portrait-playing.png') });
-    check('PLAY: the demo pattern sounds', mplay.rms > 0.005, { peak: +mplay.peak.toFixed(4), rms: +mplay.rms.toFixed(5) });
+    check('PLAY: the demo (MOTM FULL) sounds', mplay.rms > 0.005, { peak: +mplay.peak.toFixed(4), rms: +mplay.rms.toFixed(5) });
     await tapSel(page, cdp, '[data-btn="22"]');
     await sleep(300);
 

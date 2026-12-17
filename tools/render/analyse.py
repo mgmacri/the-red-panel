@@ -4,7 +4,8 @@
 #
 #   python3 tools/render/analyse.py sounds [idx …]      every factory sound (or the given ones): 3 pitches x 2 velocities
 #                                                       + note 60 / vel 0.8, pressure and random responses -> a table
-#   python3 tools/render/analyse.py demo [seconds] [pattern] [fill_from]   the demo mix through spring + leveller
+#   python3 tools/render/analyse.py demo [seconds] [pattern] [fill_from]   a fresh project's PLAY through spring + leveller
+#                                       (the demo, MOTM FULL, from row 1); with a pattern > 0, that pattern looped (song mode off)
 #   python3 tools/render/analyse.py wav <in.f32> <out.wav> [channels]      16-bit WAV for listening
 #   python3 tools/render/analyse.py tour [out.wav]     every sound: 3 notes at velocity 0.3, then 1.0 (build/listen/sounds-tour.wav)
 # Renders with build/render/render (sh tools/render/build.sh first). Scratch files go to build/render/out/.
@@ -142,7 +143,8 @@ def sounds(sel=None):
 
 def demo(secs=17.8, pattern=0, fill=0.0):
     px = os.path.join(OUT, f"demo{pattern}")
-    subprocess.run([REN, "demo", str(secs), px, str(pattern), str(fill)], check=True)
+    env = dict(os.environ, SONG="0") if pattern else None
+    subprocess.run([REN, "demo", str(secs), px, str(pattern), str(fill)], check=True, env=env)
     mix = load(px + ".mix.f32"); pre = load(px + ".pre.f32"); gr = load(px + ".gr.f32", 1); dry = load(px + ".dry.f32")
     snd = load(px + ".send.f32", 1)
     write_wav(px + ".wav", mix)

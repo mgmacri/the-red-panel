@@ -1,0 +1,201 @@
+# THE RED PANEL – factory content (docs/CONTENT.md explains every line). Edit, then: sh tools/build.sh
+# pattern C03. Steps, lanes and tracks count from 1. A step that is not listed holds empty_step.
+
+name MF 03
+length 64
+per_track off
+swing 50
+scale 4
+bpm 95.9
+empty_step 60 100 4
+
+track 1 MOTM ACID
+  lpg_vel 1
+  level 0.757
+  route ENV LPG 72
+  route PRESS LPG 40
+  length 64
+  scale 4
+  step 1 trig F#1 vel 54
+  step 2 lock
+  step 3 trig F#1 vel 60
+  step 4 lock
+  step 5 trig C2 vel 61 len 8
+  step 6 lock
+  step 7 lock
+  step 8 trig D#1 vel 64 len 12
+  step 9 lock
+  step 10 lock
+  step 11 lock
+  step 12 trig F#2 vel 82
+  step 13 lock
+  step 14 trig F#2 vel 111 len 8
+  step 15 lock
+  step 16 lock
+  step 17 trig F#1
+  step 18 lock
+  step 19 trig F#1
+  step 20 lock
+  step 21 trig C2 vel 93 len 8
+  step 22 lock
+  step 23 lock
+  step 24 trig D#1 vel 75 len 12
+  step 25 lock
+  step 26 lock
+  step 27 lock
+  step 28 trig F#2 vel 57
+  step 29 lock
+  step 30 trig F#2 vel 46 len 8
+  step 31 lock
+  step 32 lock
+  step 33 trig F#1 vel 70
+  step 34 lock
+  step 35 trig F#1 vel 82
+  step 36 lock
+  step 37 trig C2 vel 96 len 8
+  step 38 lock
+  step 39 lock
+  step 40 trig D#1 vel 106 len 12
+  step 41 lock
+  step 42 lock
+  step 43 lock
+  step 44 trig F#2 vel 65
+  step 45 lock
+  step 46 trig F#2 vel 60 len 8
+  step 47 lock
+  step 48 lock
+  step 49 trig F#1 vel 54
+  step 50 lock
+  step 51 trig F#1 vel 53
+  step 52 lock
+  step 53 trig C2 vel 49 len 8
+  step 54 lock
+  step 55 lock
+  step 56 trig D#1 vel 39 len 12
+  step 57 lock
+  step 58 lock
+  step 59 lock
+  step 60 trig F#2 vel 37
+  step 61 lock
+  step 62 trig F#2 vel 26 len 8
+  step 63 lock
+  step 64 lock
+  lane 1 tune
+  lock 1 1 0.5000
+  lock 1 2 0.8740
+  lock 1 3 0.5000
+  lock 1 4 0.7520
+  lock 1 5 0.5000
+  lock 1 6 0.6260
+  lock 1 7 0.6260
+  lock 1 8 0.5000
+  lock 1 9 0.5630
+  lock 1 10 0.9370
+  lock 1 11 0.5630
+  lock 1 12 0.5000
+  lock 1 13 0.3740
+  lock 1 14 0.5000
+  lock 1 15 0.5000
+  lock 1 16 0.1890
+  lock 1 17 0.5000
+  lock 1 18 0.8740
+  lock 1 19 0.5000
+  lock 1 20 0.7520
+  lock 1 21 0.5000
+  lock 1 22 0.6260
+  lock 1 23 0.6260
+  lock 1 24 0.5000
+  lock 1 25 0.5630
+  lock 1 26 0.9370
+  lock 1 27 0.5630
+  lock 1 28 0.5000
+  lock 1 29 0.3740
+  lock 1 30 0.5000
+  lock 1 31 0.5000
+  lock 1 32 0.1890
+  lock 1 33 0.5000
+  lock 1 34 0.8740
+  lock 1 35 0.5000
+  lock 1 36 0.7520
+  lock 1 37 0.5000
+  lock 1 38 0.6260
+  lock 1 39 0.6260
+  lock 1 40 0.5000
+  lock 1 41 0.5630
+  lock 1 42 0.9370
+  lock 1 43 0.5630
+  lock 1 44 0.5000
+  lock 1 45 0.3740
+  lock 1 46 0.5000
+  lock 1 47 0.5000
+  lock 1 48 0.1890
+  lock 1 49 0.5000
+  lock 1 50 0.8740
+  lock 1 51 0.5000
+  lock 1 52 0.7520
+  lock 1 53 0.5000
+  lock 1 54 0.6260
+  lock 1 55 0.6260
+  lock 1 56 0.5000
+  lock 1 57 0.5630
+  lock 1 58 0.9370
+  lock 1 59 0.5630
+  lock 1 60 0.5000
+  lock 1 61 0.3740
+  lock 1 62 0.5000
+  lock 1 63 0.5000
+  lock 1 64 0.1890
+
+track 2 606 KICK
+  route ENV FM 25
+  route ENV LPG 50
+  length 64
+  scale 4
+
+track 3 606 SNARE
+  level 0.93
+  route ENV LPG 50
+  route PRESS FM 30
+  length 64
+  scale 4
+
+track 4 606 HAT
+  level 0.92
+  route ENV LPG 100
+  route PRESS FM 30
+  length 64
+  scale 4
+
+track 5 606 OPENHAT
+  level 0.5
+  route ENV LPG 50
+  route PRESS FM 30
+  length 64
+  scale 4
+
+track 6 606 CYMBAL
+  level 0.92
+  route ENV LPG 50
+  route PRESS FM 30
+  length 64
+  scale 4
+
+track 7 FOLD LEAD
+  level 0
+  route ENV FOLD 35
+  route ENV LPG 100
+  route MOD PITCH 1
+  route PRESS FOLD 50
+  route PRESET SCAN 50
+  length 64
+  scale 4
+
+track 8 DRONE
+  level 0
+  route ENV LPG 70
+  route MOD WIDTH 20
+  route MOD PAN 40
+  route RANDOM SCAN 50
+  route PRESS FOLD 50
+  length 64
+  scale 4
