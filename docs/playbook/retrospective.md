@@ -105,3 +105,19 @@ Answers to the template's prompts:
 | Were the approval requests clear and short enough? | For the owner to fill in (SRS section 11) |
 | Are the documents readable for you and for your users? | For the owner to fill in |
 | One thing to do differently next time | For the owner to fill in |
+
+## 8. Addendum, 17 Dec 2026: two agents, one file, one after the other
+
+Two agents had to change `firmware/red-panel/rp_factory.c`: first the agent that wrote LANTERN, then the agent that added MOTM FULL and the 606-style kit. This time they did not edit it at the same time (compare C-1 and R-12). The second agent waited for the first agent's hand-off note (`notes/demo-song.md`) and then started.
+
+**What worked.**
+- **The note came first.** `notes/demo-song.md` said which sounds, patterns and song rows were the first agent's (sounds 24 - 30, B01 - B07, rows 1 - 7) and how they were checked.
+- **Hashes, not trust.** `test_factory` keeps hashes of the old data. The second agent could prove that LANTERN was bit-identical after its own work (`notes/motm-full.md` 5).
+- **Marked blocks.** The second agent's data sits between `MF-DATA` markers that a script rewrites. Nobody edits it by hand.
+- **Each agent kept to its own files.** The first agent wrote in its note that the documents were stale and that it may not edit `docs/`. That gave the documentation agent a clear list.
+
+**What to do differently.**
+1. **Waiting costs clock time.** The second agent stood still until the note arrived. If the work is split in two files from the start (for example one file per piece of factory content), two agents can run at once. Sequencing is the fallback when the split is not there.
+2. **Check hand-off advice against the code.** The second note says that pressing F5 END again on row 7 and on row 26 restores the two ENDs. The code (`rp_ui_seq.c`) keeps one END at most, so it cannot. Now an open issue (SRS OI-34). A hand-off note should say "read from the code" or "read from the notes" for each claim.
+3. **Name the owner of the stale documents.** The first note said the manual was stale, but nobody was asked to fix it, so it stayed wrong until this pass. A hand-off note should end with a line for each file it leaves behind: who updates it, and by when.
+4. **Count what was added.** Totals in the SRS and the counts in the manual and the README drifted again. One script that greps the counts (36 sounds, 26 rows, 49 parameters) would have caught it. This pass used one.

@@ -6,6 +6,12 @@ Easel-style keyboard and a 64-step sequencer with parameter locks, trig conditio
 reverb and an optical levelling amplifier. Plain C, compiled to one `.wasm` that runs in the VIBE FM VST plugin, in the
 browser and on the VIBE FM hardware. Built with the VIBE FM SDK.
 
+It ships with 36 factory sounds, 30 factory patterns in banks A to D and a 26-row song: the demo song LANTERN (3 min 49 s,
+rows 1-7), MOTM FULL (a 3 min 5 s song of the whole segment of a reference recording of a resonant low pass gate, rows
+8-26, with its filter sweep written into the notes' velocities), and a 606-style drum kit made by additive synthesis from
+the instrument's own modules: no noise source, no samples. The factory song loads into a fresh project only. All of it is
+checked by measurement and tests; nobody has listened to it yet. See `docs/OPERATOR-MANUAL.md` sections 10.4 to 10.6.
+
 ## Build
 
 ```sh
@@ -22,6 +28,7 @@ sh tools/build.sh check                                       # … and the SDK'
 sh tools/build.sh emu                # build, check, then the device in the browser: http://127.0.0.1:8766
 # in a DAW: drop build/red-panel.zip onto the VIBE FM VST window
 # keys play the selected track at once; PLAY starts the demo pattern; HOME shows what every control does
+# the song: K6 SEQ, tap SONG, STOP twice, F1 SONG, PLAY = LANTERN (fresh project); docs/QUICKSTART.md has MOTM FULL (row 08)
 # K1 SOUND · K2 GATE · K3 MATRIX · K4 KEYS · K5 FX · K6 SEQ · RETURN = the playing page
 # the project saves itself a few seconds after an edit, and whenever the DAW saves
 ```

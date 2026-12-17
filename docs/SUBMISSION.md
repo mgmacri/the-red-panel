@@ -19,9 +19,11 @@
 
 **Name:** THE RED PANEL
 
-**One line:** A West Coast voice for VIBE FM: harmonic oscillator, slow-vactrol low pass gate, an 8 × 8 pad-toggled matrix, a Digitakt-style sequencer with song mode, a spring reverb and an LA-2A-style leveller. 23 factory sounds, including a measured acid / MOTM patch with true additive sawtooth partials, and four patterns.
+**One line:** A West Coast voice for VIBE FM: harmonic oscillator, slow-vactrol low pass gate, an 8 × 8 pad-toggled matrix, a Digitakt-style sequencer with song mode, a spring reverb and an LA-2A-style leveller. 36 factory sounds and 30 factory patterns: a measured acid / MOTM patch with true additive sawtooth partials; LANTERN, a 3 minute 49 second demo song; MOTM FULL, a 3 minute 5 second song of a whole reference segment, its filter sweep written into the notes' velocities; and a 606-style drum kit made by additive synthesis from the instrument's own modules (no noise source, no samples).
 
 **VIBE features used:** 480 × 320 screen with touch and tappable tabs; 16 RGB pads (trigs, route toggles, patterns, mutes); four encoders, A, B and DATA; FOCUS (everything reachable with one knob and one button, no pads needed); the DAW's song position, loops and tempo; host parameters, mixer and the Editor; project storage; MIDI (bend, pressure, CC, pedal); two-flow audio.
+
+**Factory content (for the description):** 36 sounds; patterns in banks A, B, C and D (30 used); a 26-row song. Rows 1 to 7 are LANTERN and rows 8 to 26 are MOTM FULL. In a fresh project only. All of it was checked by measurement and by tests; nobody has listened to it yet, so the description makes no claim about how it sounds.
 
 **Release files:** `red-panel-vibe.zip` (the Vibe; drop it on the VIBE FM VST window), `red-panel.wasm`, `icon.png` / a screenshot from `docs/img/manual/`.
 

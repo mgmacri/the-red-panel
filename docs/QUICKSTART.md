@@ -32,7 +32,19 @@ Your work saves itself 3 s after each edit, and with the DAW project.
 
 1. **K6**, tap the **PATTERN** tab, turn **DATA** to **A04**, press **F5 BPM/PAT** (its own tempo, 95.9 BPM), then **PLAY**.
 2. **K3**, tap the **ROUTER** tab, set the cursor to ENV and LPG (**A**, **B**), then turn **encoder 3**: that one knob sweeps the bass from dark to wide open.
-3. **RETURN**, then hold **F6 FILL** for the drums. More: manual section 10.4.
+3. **RETURN**, then hold **F6 FILL** for the drums. More: manual section 10.4. (A04 is one bar to sweep by hand. MOTM FULL, below, plays the whole piece.)
+
+## Hear LANTERN (the demo song, 3 min 49 s)
+
+1. **K6**, tap the **SONG** tab, press **STOP** twice (the cursor goes to row 1).
+2. Press **F1 SONG** (it lights: SONG PLAYS).
+3. Press **PLAY**. It stops by itself. Only in a fresh project: manual section 10.5.
+
+## Hear MOTM FULL (the whole reference segment, 3 min 5 s)
+
+1. **K6**, tap **PATTERN**, press **F5 BPM/PAT** (lit). Tap **SONG**, turn **DATA** to row **08**.
+2. Press **F6 GO**.
+3. Press **PLAY**. Do not press **STOP** twice first: that goes back to row 1. More: manual section 10.4.
 
 ## Cheat sheet: the global controls
 
