@@ -132,6 +132,9 @@ static void demo_pass(float seconds, int pattern, int solo, float fill_from, FIL
     f = *e == ',' ? e + 1 : e; if (!*e) break;
   }
   if (getenv("SONG")) RP.song_mode = 1;              /* SONG=1: PLAY runs the factory song from row 1 */
+  if (getenv("TEMPO_PP")) RP.tempo_per_pattern = 1;  /* TEMPO_PP=1: the pattern's own bpm (A03 ACID: 126) */
+  const char *fills = getenv("FILLS");               /* FILLS="a:b,c:d": FILL held from a to b seconds, … */
+  int fill_on = 0;
   if (pattern) rp_send(RP_CMD_PATTERN, 0, pattern, 1, 0.0f);
   rp_send(RP_CMD_PLAY, 0, 0, 0, 0.0f);
   long total = (long)(seconds * SR), pos = 0;
@@ -139,6 +142,16 @@ static void demo_pass(float seconds, int pattern, int solo, float fill_from, FIL
   int filled = 0;
   while (pos < total) {
     if (fill_from > 0.0f && !filled && pos >= (long)(fill_from * SR)) { rp_send(RP_CMD_FILL, 0, 1, 0, 0.0f); filled = 1; }
+    if (fills) {
+      int want = 0; const char *q = fills;
+      while (*q) {
+        char *e; float a = strtof(q, &e); if (*e != ':') break;
+        float b = strtof(e + 1, &e);
+        if (pos >= (long)(a * SR) && pos < (long)(b * SR)) want = 1;
+        q = *e == ',' ? e + 1 : e; if (!*e) break;
+      }
+      if (want != fill_on) { rp_send(RP_CMD_FILL, 0, want, 0, 0.0f); fill_on = want; }
+    }
     rp_cmd c;
     while (rp_cmd_pop(&c)) {
       if (c.type == RP_CMD_STOP) { rp_seq_cmd(&c); rp_voice_all_off(-1); }
@@ -197,6 +210,74 @@ static int do_demo(int argc, char **argv)
   return 0;
 }
 
+/* render notes <idx> <total_s> <out.f32> <t_s:note:vel:len_s:flags> …   (tools/render/acid.py)
+   one factory sound on track 1, dry, a little phrase: flags bit0 = SLIDE (a note_on with slide = 1 and no note_off in
+   between, exactly what rp_seq.c sends), bit1 = ACCENT (velocity + 0.25, clamped, as rp_seq.c does).
+   Overlapping notes without SLIDE get a note_off first (rp_seq.c's order). OVR / ROUTES as for `sound`. */
+typedef struct { long on, off; int note, flags; float vel; } nev;
+static int do_notes(int argc, char **argv)
+{
+  if (argc < 6) { fprintf(stderr, "render notes <idx> <total_s> <out.f32> <t:note:vel:len:flags> …\n"); return 2; }
+  int idx = atoi(argv[2]); float total = (float)atof(argv[3]);
+  nev ev[256]; int n = 0;
+  for (int i = 5; i < argc && n < 256; i++) {
+    float t, v, len; int note, fl;
+    if (sscanf(argv[i], "%f:%d:%f:%f:%d", &t, &note, &v, &len, &fl) != 5) { fprintf(stderr, "bad event %s\n", argv[i]); return 2; }
+    ev[n].on = (long)(t * SR); ev[n].off = (long)((t + len) * SR); ev[n].note = note; ev[n].flags = fl;
+    ev[n].vel = v + ((fl & 2) ? 0.25f : 0.0f); if (ev[n].vel > 1.0f) ev[n].vel = 1.0f;
+    n++;
+  }
+  boot();
+  for (int t = 0; t < RP_TRACKS; t++) rp_voice_all_off(t);
+  rp_factory_sound(idx, &RP.pat[0].sound[0]);
+  for (int t = 1; t < RP_TRACKS; t++) RP.pat[0].sound[t].p[RP_LEVEL] = 0.0f;
+  overrides(&RP.pat[0].sound[0]);
+  if (getenv("PRESS")) rp_voice_pressure(0, (float)atof(getenv("PRESS")));
+  FILE *f = fopen(argv[4], "wb"); if (!f) { perror(argv[4]); return 1; }
+  for (int i = 0; i < 10; i++) chunk_dry();
+  long N = (long)(total * SR); int sounding = -1;
+  for (long pos = 0; pos < N;) {
+    /* events due now; render up to the next event (at most 32 frames) */
+    long next = pos + 32;
+    for (int k = 0; k < n; k++) {
+      if (ev[k].on == pos) {
+        int slide = ev[k].flags & 1;
+        if (sounding >= 0 && !slide) rp_voice_note_off(0, -1);
+        rp_voice_note_on(0, ev[k].note, ev[k].vel, 0, slide); sounding = k;
+      }
+      if (ev[k].off == pos && sounding == k) { rp_voice_note_off(0, -1); sounding = -1; }
+      if (ev[k].on > pos && ev[k].on < next) next = ev[k].on;
+      if (ev[k].off > pos && ev[k].off < next) next = ev[k].off;
+    }
+    int fr = (int)(next - pos); if (fr > N - pos) fr = (int)(N - pos);
+    memset(cl, 0, sizeof cl); memset(cr, 0, sizeof cr); memset(cs, 0, sizeof cs);
+    rp_voice_render(cl, cr, cs, fr, 126.0f);
+    for (int k = 0; k < fr; k++) { float lr[2] = { cl[k], cr[k] }; fwrite(lr, 4, 2, f); }
+    pos += fr;
+  }
+  fclose(f);
+  return 0;
+}
+
+/* render fmt <idx>: every parameter that differs from INIT, in natural units (rp_param_format_snd), and the ON routes */
+static int do_fmt(int argc, char **argv)
+{
+  if (argc < 3) return 2;
+  int idx = atoi(argv[2]);
+  boot();
+  rp_sound s; rp_factory_sound(idx, &s);
+  printf("%s\n", s.name);
+  for (int i = 0; i < RP_P_COUNT; i++) {
+    if (fabsf(s.p[i] - RP_PARAM[i].def) < 1e-6f) continue;
+    char b[32]; rp_param_format_snd(i, s.p, b);
+    printf("  %-12s %-8s %.3f  %s\n", RP_PARAM[i].id, RP_PARAM[i].abbr, s.p[i], b);
+  }
+  for (int a = 0; a < RP_SRC_COUNT; a++)
+    for (int d = 0; d < RP_DST_COUNT; d++)
+      if ((s.mtx_on[a] >> d) & 1) printf("  route %s -> %s %+d\n", RP_SRC_NAME[a], RP_DST_NAME[d], s.mtx_amt[a][d]);
+  return 0;
+}
+
 static int do_list(void)
 {
   boot();
@@ -212,6 +293,8 @@ int main(int argc, char **argv)
   if (argc > 1 && !strcmp(argv[1], "sound")) return do_sound(argc, argv);
   if (argc > 1 && !strcmp(argv[1], "demo")) return do_demo(argc, argv);
   if (argc > 1 && !strcmp(argv[1], "list")) return do_list();
+  if (argc > 1 && !strcmp(argv[1], "notes")) return do_notes(argc, argv);
+  if (argc > 1 && !strcmp(argv[1], "fmt")) return do_fmt(argc, argv);
   fprintf(stderr, "render list | sound … | demo …  (see the header of tools/render/render.c)\n");
   return 2;
 }

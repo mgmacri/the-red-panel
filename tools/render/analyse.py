@@ -245,7 +245,8 @@ if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "wavstats":
 # each sound's own register (the notes the demo / a player would use) for the level balance
 REG = {0: (45, 50, 57), 1: (57, 62, 64), 2: (74, 79, 81), 3: (36, 38, 45), 4: (62, 69, 76), 5: (74, 79, 84), 6: (55, 62, 69),
        7: (38, 50, 62), 8: (48, 60, 72), 9: (60, 72, 84), 10: (62, 74, 86), 11: (48, 60, 72), 12: (48, 60, 72), 13: (36, 48, 60),
-       14: (48, 60, 72), 15: (48, 60, 72), 16: (48, 60, 72), 17: (48, 60, 72), 18: (36, 48, 60)}
+       14: (48, 60, 72), 15: (48, 60, 72), 16: (48, 60, 72), 17: (48, 60, 72), 18: (36, 48, 60),
+       19: (30, 42, 48), 20: (30, 42, 48), 21: (30, 42, 48)}   # the acid sounds: F#1, F#2, C3 (notes/acid.md)
 
 def balance():
     nm = names()
@@ -262,7 +263,8 @@ if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "balance":
 # the level targets of notes/sound-qa.md: plucks by their peak (velocity 0.8, own register), sustained sounds by RMS
 TARGET = {0: ("pk", -7.0), 1: ("pk", -7.0), 2: ("pk", -6.0), 3: ("pk", -9.0), 4: ("pk", -7.5), 5: ("pk", -7.5), 6: ("rms", -17.5),
           7: ("rms", -22.0), 8: ("rms", -19.5), 9: ("rms", -20.0), 10: ("pk", -7.0), 11: ("pk", -7.5), 12: ("rms", -18.5),
-          13: ("pk", -10.0), 14: ("pk", -7.5), 15: ("pk", -7.5), 16: ("pk", -7.0), 17: ("pk", -7.5), 18: ("rms", -18.5)}
+          13: ("pk", -10.0), 14: ("pk", -7.5), 15: ("pk", -7.5), 16: ("pk", -7.0), 17: ("pk", -7.5), 18: ("rms", -18.5),
+          19: ("pk", -9.0), 20: ("pk", -9.0), 21: ("pk", -9.0)}   # the acid sounds: level with LOG BASS
 
 def autolevel(apply=False):
     """suggest (and with apply, write into rp_factory.c) the LEVEL that puts each sound on its target"""

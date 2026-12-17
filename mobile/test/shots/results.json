@@ -1,0 +1,202 @@
+[
+ {
+  "name": "not cross-origin isolated",
+  "ok": true
+ },
+ {
+  "name": "SharedArrayBuffer (info only)",
+  "ok": true,
+  "info": "undefined"
+ },
+ {
+  "name": "start overlay gone",
+  "ok": true
+ },
+ {
+  "name": "audio running (frames rendered)",
+  "ok": true,
+  "info": {
+   "sampleRate": 44100,
+   "buffer": 2048,
+   "storage": "local"
+  }
+ },
+ {
+  "name": "first PLAY page matches wasmtest boot picture (>= 97 % px)",
+  "ok": true,
+  "info": {
+   "identical_px": 100,
+   "identical_below_header": 100
+  }
+ },
+ {
+  "name": "idle level (info)",
+  "ok": true,
+  "info": {
+   "peak": 0,
+   "rms": 0
+  }
+ },
+ {
+  "name": "pad 1 makes sound",
+  "ok": true,
+  "info": {
+   "peak": 0.3156,
+   "rms": 0.04244
+  }
+ },
+ {
+  "name": "two simultaneous touches hold two pads",
+  "ok": true,
+  "info": {
+   "both": [
+    true,
+    true
+   ],
+   "peak": 0.2435,
+   "released": 0
+  }
+ },
+ {
+  "name": "key C makes sound",
+  "ok": true,
+  "info": {
+   "peak": 0.2732,
+   "rms": 0.04118
+  }
+ },
+ {
+  "name": "piano slides with the window",
+  "ok": true,
+  "info": "translateX(-286px)"
+ },
+ {
+  "name": "PLAY: the demo pattern sounds",
+  "ok": true,
+  "info": {
+   "peak": 0.5918,
+   "rms": 0.10858
+  }
+ },
+ {
+  "name": "K3 changes the page (header differs)",
+  "ok": true,
+  "info": {
+   "changed": 0.054
+  }
+ },
+ {
+  "name": "K3 caption from the firmware",
+  "ok": true,
+  "info": "MATRIX"
+ },
+ {
+  "name": "dragging a value column changes the value",
+  "ok": true,
+  "info": {
+   "changed": 0.0286
+  }
+ },
+ {
+  "name": "pad held while another finger drags a value",
+  "ok": true,
+  "info": {
+   "padHeld": true,
+   "changed": 0.0564
+  }
+ },
+ {
+  "name": "SHIFT tap latches, tap again releases (firmware box + button frame follow)",
+  "ok": true,
+  "info": {
+   "latched": true,
+   "unl": true,
+   "latchedDiff": 0.8,
+   "afterDiff": 0
+  }
+ },
+ {
+  "name": "SHIFT held + another control = momentary",
+  "ok": true,
+  "info": {
+   "held": 0.406,
+   "after": 0,
+   "notLatched": true
+  }
+ },
+ {
+  "name": "storage persists across a reload",
+  "ok": true,
+  "info": {
+   "files": [
+    "rp/p00.bin",
+    "rp/p01.bin",
+    "rp/head.bin"
+   ],
+   "vsBefore": 0,
+   "vsFactory": 0.0305
+  }
+ },
+ {
+  "name": "reset project restores the factory values",
+  "ok": true,
+  "info": {
+   "vsFactory": 0
+  }
+ },
+ {
+  "name": "status (info)",
+  "ok": true,
+  "info": {
+   "cpu": 0.9,
+   "underruns": 0,
+   "buffer": 2048
+  }
+ },
+ {
+  "name": "no external requests",
+  "ok": true,
+  "info": []
+ },
+ {
+  "name": "no page errors / console warnings (besides the ScriptProcessor deprecation notice)",
+  "ok": true,
+  "info": []
+ },
+ {
+  "name": "pads >= 44 px and on screen at 390 x 664",
+  "ok": true,
+  "info": {
+   "w": 89,
+   "h": 46.5,
+   "bottom": 656,
+   "vh": 664
+  }
+ },
+ {
+  "name": "landscape 844x390: smallest target, pad sound",
+  "ok": true,
+  "info": {
+   "minTarget": 44,
+   "peak": 0.3156
+  }
+ },
+ {
+  "name": "landscape 750x340: smallest target, pad sound",
+  "ok": true,
+  "info": {
+   "minTarget": 44,
+   "peak": 0.3156
+  }
+ },
+ {
+  "name": "clear error when the wasm is missing",
+  "ok": true,
+  "info": "The firmware file is missing | Could not load red-panel.wasm (HTTP 404). It has to sit next to this page (index.html) when the page is published. | Browser: Chrome 158."
+ },
+ {
+  "name": "clear error when the wasm is broken",
+  "ok": true,
+  "info": "The synth could not start | The firmware file is damaged, or this browser cannot run this kind of WebAssembly (it may be too old). (WebAssembly.instantiate(): expected version 01 00 00 00, found 09 09 09 09 @+4) | Browser: Chrome 158."
+ }
+]

@@ -3,3 +3,4 @@ sdk
 *.o
 out/
 tests/out/
+__pycache__/

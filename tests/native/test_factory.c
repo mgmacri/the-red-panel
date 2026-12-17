@@ -3,7 +3,8 @@
  * gate, sequencer and effects: every sound sounds, at a sane level, without DC or clipping; the tables are valid;
  * the demo is a real groove (enough tracks, valid conditions and locks, the A:B indices really are 1:2 / 2:2) and its
  * rendered mix sits in the level windows of notes/sound-qa.md; the plucks answer velocity (level and brightness); the
- * breakdown A02 and the factory song are valid, and the rendered song plays through both patterns without a gap or a clip.
+ * breakdown A02 and the factory song are valid, and the rendered song plays through both patterns without a gap or a clip;
+ * the acid sounds (an additive 1/n saw, accent, slide, the resonant sweep) and pattern A03 "ACID" (notes/acid.md).
  *   sh tests/native/run.sh tests/native/test_factory.c firmware/red-panel/rp_factory.c firmware/red-panel/rp_params.c firmware/red-panel/rp_core.c firmware/red-panel/rp_voice.c firmware/red-panel/rp_mod.c firmware/red-panel/rp_keys.c firmware/red-panel/rp_osc.c firmware/red-panel/rp_lpg.c firmware/red-panel/rp_seq.c firmware/red-panel/rp_edit.c firmware/red-panel/rp_spring.c firmware/red-panel/rp_comp.c firmware/red-panel/rp_fx_params.c
  * The measurement tools behind the numbers: tools/render/ (render.c + analyse.py).
  */
@@ -218,6 +219,7 @@ static float soft_clip(float x)
 typedef struct { double e, e_skip; float pre_peak, out_peak; double gr; long grn; int bad; } mixres;
 
 static int song_on;                                   /* play(): 1 = with song mode on */
+static int tempo_pp;                                  /* play(): 1 = each pattern at its own tempo (A03: 126 bpm) */
 static int seen_pat[RP_PATTERNS];                     /* play(): the patterns heard */
 static double win_min;                                /* play(): the quietest 250 ms while the sequencer ran (dBFS) */
 static long played;                                   /* play(): frames until the sequencer stopped */
@@ -226,6 +228,7 @@ static void play(int pattern, int solo, float seconds, mixres *m)
 {
   boot();
   RP.song_mode = (uint8_t)song_on;
+  RP.tempo_per_pattern = (uint8_t)tempo_pp;
   memset(seen_pat, 0, sizeof seen_pat); win_min = 0.0; played = 0;
   double we = 0; long wn = 0;
   RP.solo = solo >= 0 ? (uint8_t)(1u << solo) : 0;
@@ -323,6 +326,243 @@ static void test_song_mix(void)
   CHECK(rms >= -23.0 && rms <= -16.0, "song: RMS %.1f dBFS outside -23 .. -16", rms);
 }
 
+
+/* ---- 6. the acid sounds and A03 (notes/acid.md) ------------------------------------------------------------------- */
+static int find_sound(const char *name)
+{
+  for (int i = 0; i < rp_factory_sound_count(); i++) if (!strcmp(rp_factory_sound_name(i), name)) return i;
+  return -1;
+}
+
+/* one sound on track 1, dry; ev: up to 2 notes (start s, note, velocity, length s, slide); mono out, n frames */
+static float mono[(int)(1.5f * SR)];
+static void render_notes(int idx, int n, const float *t, const int *note, const float *vel, const float *len, const int *slide, int frames)
+{
+  boot();
+  rp_factory_sound(idx, &RP.pat[0].sound[0]);
+  for (int k = 1; k < RP_TRACKS; k++) RP.pat[0].sound[k].p[RP_LEVEL] = 0.0f;
+  int on = -1;
+  for (int f = 0; f < frames; f += 32) {
+    for (int k = 0; k < n; k++) {
+      int a = (int)(t[k] * SR) & ~31, b = (int)((t[k] + len[k]) * SR) & ~31;
+      if (f == a) { if (on >= 0 && !slide[k]) rp_voice_note_off(0, -1); rp_voice_note_on(0, note[k], vel[k], 0, slide[k]); on = k; }
+      if (f == b && on == k) { rp_voice_note_off(0, -1); on = -1; }
+    }
+    memset(cl, 0, sizeof cl); memset(cr, 0, sizeof cr); memset(cs, 0, sizeof cs);
+    rp_voice_render(cl, cr, cs, 32, 126.0f);
+    for (int j = 0; j < 32 && f + j < frames; j++) mono[f + j] = 0.5f * (cl[j] + cr[j]);
+  }
+}
+
+static double peak_db_of(int a, int b)
+{
+  float pk = 0.0f;
+  for (int i = a; i < b; i++) if (fabsf(mono[i]) > pk) pk = fabsf(mono[i]);
+  return dB(pk);
+}
+
+/* amplitude-weighted spectral centroid of n frames from a (Hann window, plain DFT up to 8 kHz in 1/n steps) */
+static double amp_centroid(int a, int n)
+{
+  double num = 0, den = 0;
+  for (int k = 1; k * SR / n < 8000.0f; k++) {
+    double re = 0, im = 0, w = 6.283185307179586 * k / n;
+    for (int i = 0; i < n; i++) { double h = 0.5 - 0.5 * cos(6.283185307179586 * i / n), x = mono[a + i] * h; re += x * cos(w * i); im -= x * sin(w * i); }
+    double m = sqrt(re * re + im * im), f = (double)k * SR / n;
+    num += f * m; den += m;
+  }
+  return den > 0 ? num / den : 0.0;
+}
+
+/* where the resonant peak is: the strongest line of f * |X(f)| between 1.5 f0 and 8 kHz (the 1/f of the saw evened out,
+   so what stands out is what the gate's resonance lifts); 2048 frames from a */
+static double reso_peak(int a, double f0)
+{
+  const int n = 2048; double best = 0, bf = 0;
+  for (int k = (int)(1.5 * f0 * n / SR) + 1; k * SR / n < 8000.0f; k++) {
+    double re = 0, im = 0, w = 6.283185307179586 * k / n;
+    for (int i = 0; i < n; i++) { double h = 0.5 - 0.5 * cos(6.283185307179586 * i / n), x = mono[a + i] * h; re += x * cos(w * i); im -= x * sin(w * i); }
+    double f = (double)k * SR / n, v = f * sqrt(re * re + im * im);
+    if (v > best) { best = v; bf = f; }
+  }
+  return bf;
+}
+
+/* the loudest 10 ms in the 40 ms after frame a, re. the 10 ms before it (dB): a new attack transient */
+static double jump_db(int a)
+{
+  double before = 0, after = 0;
+  for (int i = a - 480; i < a; i++) before += (double)mono[i] * mono[i];
+  for (int o = 0; o < 1920; o += 48) {
+    double e = 0; for (int i = a + o; i < a + o + 480; i++) e += (double)mono[i] * mono[i];
+    if (e > after) after = e;
+  }
+  return 10.0 * log10((after + 1e-30) / (before + 1e-30));
+}
+
+static void test_acid_sounds(void)
+{
+  static const char *const NAMES[3] = { "ACID 292", "ACID COMBO", "ACID SLOW" };
+  static const int NOTES[3] = { 30, 42, 48 };                 /* F#1 46 Hz, F#2 92 Hz, C3 131 Hz: the reference's register */
+  const float step = 60.0f / 126.0f / 4.0f;
+  for (int s = 0; s < 3; s++) {
+    int idx = find_sound(NAMES[s]);
+    CHECK(idx >= 19, "%s is in the pool, appended (index %d)", NAMES[s], idx);
+    if (idx < 0) continue;
+    rp_sound snd; rp_factory_sound(idx, &snd);
+    CHECK(rp_param_choice(RP_LPG_MODE, snd.p[RP_LPG_MODE]) == (s == 1 ? 1 : 0), "%s: gate mode", NAMES[s]);
+    CHECK(snd.p[RP_LPG_RESO] >= 0.7f && snd.p[RP_FM] == 0.0f, "%s: high resonance, no FM (the additive saw)", NAMES[s]);
+    for (int h = 1; h < RP_HARM; h++) {                        /* the sliders are a 1/n saw through the taper a = L (0.2 + 0.8 L) */
+      float L = snd.p[RP_H1 + h], a = L * (0.2f + 0.8f * L);
+      CHECK(fabsf(dB(a * (h + 1))) < 0.3, "%s: harmonic %d at %.1f dB re. 1/n", NAMES[s], h + 1, dB(a * (h + 1)));
+    }
+    double pk_sum = 0, acc_sum = 0;
+    for (int k = 0; k < 3; k++) {
+      /* audible and level with the bass sounds: velocity 0.8, a 2-step note */
+      float t0 = 0.05f, v8 = 0.8f, ln = 2.0f * step; int nt = NOTES[k], z = 0;
+      render_notes(idx, 1, &t0, &nt, &v8, &ln, &z, (int)(1.0f * SR));
+      double pk = peak_db_of(0, (int)(1.0f * SR)), e = 0; int bad = 0;
+      for (int i = 0; i < (int)(1.0f * SR); i++) { e += (double)mono[i] * mono[i]; if (!isfinite(mono[i])) bad++; }
+      double rms = dB(sqrt(e / (0.3 * SR)));
+      CHECK(!bad && pk >= -13.0 && pk <= -5.0 && rms >= -30.0, "%s note %d: peak %.1f dBFS (want -13 .. -5, level with LOG BASS), RMS %.1f", NAMES[s], nt, pk, rms);
+      pk_sum += pk;
+      /* ACCENT = the sequencer's velocity + 0.25 on a soft note: louder and brighter in the first 30 ms */
+      float vp = 0.3f, va = 0.55f;
+      render_notes(idx, 1, &t0, &nt, &vp, &ln, &z, (int)(0.6f * SR));
+      double p0 = peak_db_of(0, (int)(0.6f * SR)), c0 = amp_centroid((int)(t0 * SR), 1440);
+      render_notes(idx, 1, &t0, &nt, &va, &ln, &z, (int)(0.6f * SR));
+      double p1 = peak_db_of(0, (int)(0.6f * SR)), c1 = amp_centroid((int)(t0 * SR), 1440);
+      printf("  %-10s note %d: peak %.1f dBFS at 0.8 | accent %+.1f dB, first 30 ms %4.0f -> %4.0f Hz\n", NAMES[s], nt, pk, p1 - p0, c0, c1);
+      CHECK(p1 - p0 >= 5.0, "%s note %d: the accent adds only %.1f dB", NAMES[s], nt, p1 - p0);
+      CHECK(c1 >= 1.3 * c0, "%s note %d: the accent is not brighter in the first 30 ms (%.0f -> %.0f Hz)", NAMES[s], nt, c0, c1);
+      acc_sum += p1 - p0;
+      /* SLIDE: a tied note a fifth up glides without a new attack; the same note not slid strikes again */
+      float tt[2] = { 0.05f, 0.05f + 2.0f * step }, vv[2] = { 0.3f, 0.3f }, ll[2] = { 2.0f * step + 0.01f, 2.0f * step };
+      int nn[2] = { nt, nt + 7 }, sl[2] = { 0, 1 }, rt[2] = { 0, 0 };
+      int at = (int)(tt[1] * SR) & ~31;
+      render_notes(idx, 2, tt, nn, vv, ll, sl, (int)(0.8f * SR));
+      double js = jump_db(at), ps = peak_db_of(at, at + (int)(0.2f * SR));
+      render_notes(idx, 2, tt, nn, vv, ll, rt, (int)(0.8f * SR));
+      double jr = jump_db(at);
+      CHECK(js < 3.0 && jr > js + 5.0, "%s note %d: a slide jumps %.1f dB, a retrig %.1f dB (want < 3 / a restrike)", NAMES[s], nt, js, jr);
+      CHECK(ps > -32.0, "%s note %d: the slid note is audible (%.1f dBFS)", NAMES[s], nt, ps);
+    }
+    CHECK(acc_sum / 3.0 >= 6.0, "%s: the accent adds %.1f dB on average (want >= 6)", NAMES[s], acc_sum / 3.0);
+    (void)pk_sum;
+  }
+  /* ACID 292: a resonant peak that sweeps down >= 2 octaves within the note (vactrol closing) */
+  int idx = find_sound("ACID 292");
+  for (int k = 0; k < 2 && idx >= 0; k++) {
+    float t0 = 0.0f, v = 0.8f, ln = 0.2f; int nt = k ? 42 : 30, z = 0;
+    double f0 = 440.0 * pow(2.0, (nt - 69) / 12.0);
+    render_notes(idx, 1, &t0, &nt, &v, &ln, &z, (int)(1.0f * SR));
+    double hi = 0;
+    for (int ms = 5; ms <= 60; ms += 5) { double f = reso_peak(ms * 48, f0); if (f > hi) hi = f; }
+    double lo = reso_peak(300 * 48, f0);
+    printf("  ACID 292 note %d: the resonant peak %.0f Hz (first 60 ms) -> %.0f Hz at 300 ms: %.1f octaves\n", nt, hi, lo, log2(hi / lo));
+    CHECK(hi >= 1500.0 && hi / lo >= 4.0, "ACID 292 note %d: the peak sweeps %.0f -> %.0f Hz (want >= 1.5 kHz, >= 2 octaves)", nt, hi, lo);
+  }
+}
+
+/* rp_lpg.c: LOWPASS keeps its flat level law up to RESO 0.6 (every sound before the acid ones), and follows the light
+   above it (the acid range): a soft strike is quieter than a hard one */
+static double lpg_peak(int mode, float reso, float strike, float f)
+{
+  rp_lpg_init(SR); rp_lpg_reset(0);
+  float buf[32], pk = 0.0f, ph = 0.0f;
+  for (int c = 0; c < (int)(0.4f * SR / 32.0f); c++) {
+    for (int i = 0; i < 32; i++) { buf[i] = 0.5f * (2.0f * ph - 1.0f); ph += f / SR; if (ph >= 1.0f) ph -= 1.0f; }
+    rp_lpg_in in = { mode, 0.0f, c == 0 ? strike : 0.0f, 0.6f, reso };
+    rp_lpg_render(0, &in, buf, 32);
+    for (int i = 0; i < 32; i++) if (fabsf(buf[i]) > pk) pk = fabsf(buf[i]);
+  }
+  return dB(pk);
+}
+
+static void test_lpg_acid_law(void)
+{
+  double a = lpg_peak(0, 0.5f, 0.25f, 92.5f), b = lpg_peak(0, 0.5f, 0.6f, 92.5f);
+  double c = lpg_peak(0, 0.9f, 0.25f, 92.5f), d = lpg_peak(0, 0.9f, 0.6f, 92.5f);
+  printf("  LOWPASS strike 0.25 -> 0.6: RESO 0.5 %+.1f dB, RESO 0.9 %+.1f dB\n", b - a, d - c);
+  CHECK(fabs(b - a) < 1.5, "LOWPASS at RESO 0.5 stays a pure filter: strike 0.25 -> 0.6 moves the peak %.1f dB", b - a);
+  CHECK(d - c >= 6.0, "LOWPASS at RESO 0.9 follows the light: strike 0.25 -> 0.6 moves the peak %.1f dB", d - c);
+}
+
+static void test_acid_pattern(void)
+{
+  boot();
+  const rp_pattern *p = &RP.pat[2];
+  CHECK(p->used && !strcmp(p->name, "ACID") && p->length == 16 && fabsf(p->bpm - 126.0f) < 0.01f, "A03 ACID: used, 16 steps, 126 bpm");
+  CHECK(!RP.tempo_per_pattern, "tempo per pattern stays off (the project's choice)");
+  CHECK(!strcmp(p->sound[0].name, "ACID 292") && !strcmp(p->sound[3].name, "ACID SLOW"), "A03: T1 ACID 292, T4 ACID SLOW");
+  for (int r = 0; r < RP.song_len; r++) CHECK(RP.song[r].pattern < 2, "the song does not play A03 (row %d)", r + 1);
+  for (int t = 0; t < RP_TRACKS; t++) {
+    const rp_track_seq *s = &p->seq[t];
+    CHECK(s->length >= 1 && s->length <= RP_STEPS && s->scale <= 6, "A03 track %d length / scale", t + 1);
+    for (int i = 0; i < RP_STEPS; i++) {
+      const rp_step *x = &s->step[i];
+      if (!(x->flags & (RP_ST_TRIG | RP_ST_LOCK))) continue;
+      CHECK(x->note <= 127 && x->vel >= 1 && x->vel <= 127 && x->len >= 1 && x->micro >= -23 && x->micro <= 23 && x->retrig <= 8 &&
+            x->cond < RP_C_COUNT, "A03 t%d s%d is valid", t + 1, i + 1);
+    }
+    for (int k = 0; k < RP_LOCK_LANES; k++) {
+      int lp = s->lock_param[k];
+      CHECK(lp == 0xFF || lp < RP_P_COUNT, "A03 t%d lane %d", t + 1, k);
+      for (int j = 0; j < k; j++) CHECK(lp == 0xFF || s->lock_param[j] != lp, "A03 t%d: param %d in two lanes", t + 1, lp);
+      for (int i = 0; i < RP_STEPS; i++)
+        if (s->lock_val[k][i]) CHECK(lp < RP_P_COUNT && (s->step[i].flags & (RP_ST_TRIG | RP_ST_LOCK)), "A03 t%d s%d: a lock without a trig", t + 1, i + 1);
+    }
+  }
+  /* the acid line, per pass (1:2 and 2:2 are the two passes): slides that tie, accents, rests, mixed lengths, locks */
+  const rp_track_seq *s = &p->seq[0];
+  for (int pass = 0; pass < 2; pass++) {
+    int slides = 0, accents = 0, notes = 0, shortn = 0, tied = 0, last = -1;
+    for (int i = 0; i < 16; i++) {
+      const rp_step *x = &s->step[i];
+      if (!(x->flags & RP_ST_TRIG) || x->cond == RP_C_FILL) continue;
+      if (!strcmp(rp_cond_name(x->cond), pass ? "1:2" : "2:2")) continue;
+      notes++; accents += !!(x->flags & RP_ST_ACCENT); shortn += x->len <= 3; tied += x->len >= 5;
+      if (x->flags & RP_ST_SLIDE) {
+        slides++;
+        CHECK(last >= 0 && last * 4 + s->step[last].len > i * 4, "A03 pass %d: the slide on step %d ties (the note before still sounds)", pass + 1, i + 1);
+      }
+      last = i;
+    }
+    CHECK(slides >= 3 && accents >= 3 && accents <= 5 && 16 - notes >= 2 && 16 - notes <= 3 && shortn >= 3 && tied >= 2,
+          "A03 pass %d: %d slides, %d accents, %d rests, %d short / %d tied notes", pass + 1, slides, accents, 16 - notes, shortn, tied);
+  }
+  int lk[RP_P_COUNT] = { 0 };
+  for (int k = 0; k < RP_LOCK_LANES; k++) if (s->lock_param[k] < RP_P_COUNT) for (int i = 0; i < 16; i++) lk[s->lock_param[k]] += !!s->lock_val[k][i];
+  CHECK(lk[RP_LPG_DECAY] >= 2 && lk[RP_LPG_RESO] + lk[RP_FOLD] >= 2, "A03: locks on DECAY (%d), RESO (%d), FOLD (%d)", lk[RP_LPG_DECAY], lk[RP_LPG_RESO], lk[RP_FOLD]);
+  int fill = 0, ab = 0;
+  for (int i = 0; i < 16; i++) {
+    fill += s->step[i].cond == RP_C_FILL && s->step[i].retrig > 0;
+    ab += (s->step[i].flags & RP_ST_TRIG) && (!strcmp(rp_cond_name(s->step[i].cond), "1:2") || !strcmp(rp_cond_name(s->step[i].cond), "2:2"));
+  }
+  CHECK(fill >= 1 && ab >= 2, "A03: a FILL roll (%d) and a 1:2 / 2:2 turn (%d)", fill, ab);
+
+  /* rendered at its own tempo through spring, leveller, master: no silence, no clip; A03 with FILL held as well */
+  mixres m;
+  tempo_pp = 1;
+  const float secs = 1.0f + 4.0f * 4.0f * 60.0f / 126.0f;        /* a second to settle + four passes */
+  play(2, -1, secs, &m);
+  double rms = dB(sqrt(m.e)), pk = dB(m.pre_peak), gr = m.grn ? m.gr / (double)m.grn : 0.0;
+  printf("  A03 mix: RMS %.1f dBFS, peak before the clipper %.1f dBFS, mean gain reduction %.1f dB, quietest 250 ms %.1f dBFS\n", rms, pk, gr, win_min);
+  CHECK(!m.bad && seen_pat[2], "A03: plays, no NaN");
+  CHECK(rms >= -21.0 && rms <= -16.0, "A03: RMS %.1f dBFS outside -21 .. -16", rms);
+  CHECK(pk < -1.0, "A03: peak %.1f dBFS before the soft clip (want < -1)", pk);
+  CHECK(gr >= 1.0 && gr <= 4.0, "A03: mean gain reduction %.1f dB outside 1 .. 4", gr);
+  CHECK(win_min > -40.0, "A03: a gap (%.1f dBFS over 250 ms)", win_min);
+  mixres t;
+  play(2, 0, secs, &t);
+  double r1 = dB(sqrt(t.e));
+  play(2, 3, secs, &t);
+  double r4 = dB(sqrt(t.e));
+  printf("  A03 tracks alone, dry: ACID 292 %.1f dBFS, ACID SLOW %.1f dBFS\n", r1, r4);
+  CHECK(r1 > r4 + 2.0, "A03: the acid line (%.1f) leads the answer (%.1f)", r1, r4);
+  tempo_pp = 0;
+}
+
 int main(void)
 {
   test_tables();
@@ -332,6 +572,9 @@ int main(void)
   test_demo_mix();
   boot();                                             /* rp_factory_load() through rp_core_init(): the song table */
   test_song_mix();
+  test_lpg_acid_law();
+  test_acid_sounds();
+  test_acid_pattern();
   if (fails) { printf("FAIL: %d of %d checks\n", fails, checks); return 1; }
   printf("PASS (%d checks)\n", checks);
   return 0;

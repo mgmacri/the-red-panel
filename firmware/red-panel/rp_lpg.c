@@ -18,7 +18,9 @@
  *        memory:   m (slow traps) fills in ~250 ms while lit, empties in ~1.5 s, and slows the release up to 2.5x.
  *   2. x maps through power laws (the LDR's R ~ light^-p) to cutoff and level, one table pair per mode, built at init:
  *        cutoff ~ x^3 + a little x (sub-audio .. > 20 kHz), level ~ x^2 / (x^2 + a^2) with a = 0.03 (LOWPASS: only
- *        to close for good), 0.45 (COMBO) and 1 (GATE, whose cutoff stays above 10 kHz).
+ *        to close for good), 0.45 (COMBO) and 1 (GATE, whose cutoff stays above 10 kHz). LOWPASS above RESO 0.6 fades
+ *        COMBO's level law in (full at RESO 0.9): a Q-20 filter closing through the fundamental would otherwise end
+ *        every note in a +26 dB boom, and no strike / accent could change the level (notes/acid.md, measured).
  *   3. The gate is a zero-delay-feedback (TPT) state variable 2-pole whose damping runs from 2 (two real poles, the
  *      gentle slope of the unity-gain stage) down to 0.05 (the feedback mod, just short of self-oscillation). The part
  *      of the damping that the feedback removes is soft-saturated by the band-pass level, as the feedback amplifier
@@ -50,6 +52,9 @@
 #define LP_F1      1500.0f   /*     level law in COMBO) instead of being chopped off by the 12 dB slope */
 #define GATE_A     1.00f     /* GATE: nearly a square-law VCA */
 #define LP_A       0.03f     /* LOWPASS: the level only gives way below x = 0.03 (cutoff < 50 Hz) so that closed = silent */
+#define LP_RES_R0  0.60f     /* LOWPASS at high resonance (the acid range, notes/acid.md): above this RESO ...          */
+#define LP_RES_R1  0.90f     /* ... the level follows the light again, up to a knee of LP_RES_A at this RESO and above: */
+#define LP_RES_A   0.45f     /*     level = x^2 (1 + a^2) / (x^2 + a^2) – COMBO's law, LOWPASS's cutoff. RESO <= 0.6: as before */
 #define K_OCT      -5.321928f /* damping = 2 * 2^(K_OCT * reso): 2 (Q 0.5) .. 0.05 (Q 20) at reso = 1 */
 #define SAT_C      0.25f     /* feedback saturation: at |bp| = 2 half the resonance is gone */
 #define T_XFADE    0.005f    /* a mode change crossfades for this long */
@@ -64,6 +69,7 @@ typedef struct {
   float ic1, ic2, bp;        /* the 2-pole's two integrators, the last band-pass sample (for the saturation) */
   float k;                   /* damping in force (smoothed) */
   float k_target, reso_in;   /* cached per-chunk maths */
+  float ra, ra_t;            /* LOWPASS at high RESO: the level law's knee squared, smoothed / its target (0 = off) */
   float kr, decay_in;
   float xf;                  /* mode crossfade 1 -> 0 */
   int   mode, old_mode;
@@ -142,7 +148,13 @@ void rp_lpg_render(int track, const rp_lpg_in *in, float *io, int frames)
   float cv_t = sane(in->cv, 0.0f, X_MAX), decay = sane(in->decay, 0.0f, 1.0f), reso = sane(in->reso, 0.0f, 1.0f);
 
   if (decay != l->decay_in) { l->decay_in = decay; l->kr = kr0 * vd_exp2(-T_REL_OCT * decay); }
-  if (reso != l->reso_in)   { l->reso_in = reso; l->k_target = 2.0f * vd_exp2(reso * K_OCT); }
+  if (reso != l->reso_in) {
+    l->reso_in = reso; l->k_target = 2.0f * vd_exp2(reso * K_OCT);
+    float u = (reso - LP_RES_R0) * (1.0f / (LP_RES_R1 - LP_RES_R0));
+    u = u < 0.0f ? 0.0f : (u > 1.0f ? 1.0f : u);
+    u = u * u * (3.0f - 2.0f * u) * LP_RES_A;      /* smoothstep: the knee fades in without a corner */
+    l->ra_t = u * u;
+  }
   if (mode != l->mode) {
     if (l->mode >= 0) { l->old_mode = l->mode; l->xf = 1.0f; }
     l->mode = mode;
@@ -151,7 +163,8 @@ void rp_lpg_render(int track, const rp_lpg_in *in, float *io, int frames)
   if (l->q > X_MAX) l->q = X_MAX;
 
   float x = l->x, q = l->q, m = l->m, cv = l->cv, k = l->k, ic1 = l->ic1, ic2 = l->ic2, bp = l->bp, xf = l->xf;
-  const float k_t = l->k_target, kr = l->kr;
+  const float k_t = l->k_target, kr = l->kr, ra_t = mode == 0 ? l->ra_t : 0.0f;
+  float ra = l->ra;
   const float *tg = tab_g[mode], *ta = tab_a[mode];
   const float *og = tab_g[l->old_mode < 0 ? mode : l->old_mode], *oa = tab_a[l->old_mode < 0 ? mode : l->old_mode];
 
@@ -178,6 +191,11 @@ void rp_lpg_render(int track, const rp_lpg_in *in, float *io, int frames)
       g += (g0 - g) * xf; a += (a0 - a) * xf;
       xf -= xf_step;
     }
+    if (ra_t > 0.0f || ra > 1e-9f) {               /* LOWPASS, high RESO: the level follows the light (smoothed like k) */
+      ra += (ra_t - ra) * k_reso;
+      float x2 = x * x, al = x2 * (1.0f + ra) / (x2 + ra + 1e-30f);
+      if (al < a) a = al;
+    }
 
     /* --- the 2-pole (TPT), feedback saturated by the band-pass level --- */
     float e1 = 1.0f + bp * bp * SAT_C;
@@ -201,6 +219,7 @@ void rp_lpg_render(int track, const rp_lpg_in *in, float *io, int frames)
   if (xf < 0.0f) xf = 0.0f;
   if (!finite_f(ic1) || !finite_f(ic2) || !finite_f(bp)) ic1 = ic2 = bp = 0.0f;              /* inf / NaN input */
   if (!finite_f(x) || !finite_f(m) || !finite_f(q) || !finite_f(cv)) x = m = q = cv = 0.0f;
-  l->x = x; l->q = q; l->m = m; l->cv = cv; l->k = k; l->ic1 = ic1; l->ic2 = ic2; l->bp = bp; l->xf = xf;
+  if (ra < 1e-9f && ra_t <= 0.0f) ra = 0.0f;
+  l->x = x; l->q = q; l->m = m; l->cv = cv; l->k = k; l->ic1 = ic1; l->ic2 = ic2; l->bp = bp; l->xf = xf; l->ra = ra;
   l->glow = x < 1.0f ? x : 1.0f;
 }

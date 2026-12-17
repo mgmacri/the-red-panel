@@ -46,6 +46,8 @@ typedef struct {
 
 #define HARM(a, b, c, d, e, f, g, h) \
   { RP_H1, a }, { RP_H2, b }, { RP_H3, c }, { RP_H4, d }, { RP_H5, e }, { RP_H6, f }, { RP_H7, g }, { RP_H8, h }
+/* the additive sawtooth: harmonic k at 1/k (sliders through rp_osc.c's taper a = L (0.2 + 0.8 L), L = slider) */
+#define SAW HARM(1.0f, 0.675f, 0.533f, 0.448f, 0.39f, 0.348f, 0.316f, 0.29f)
 #define ENV RP_SRC_ENV
 #define MOD RP_SRC_MOD
 #define RND RP_SRC_RANDOM
@@ -170,8 +172,26 @@ static const fsound SOUNDS[] = {
       { RP_LPG_VEL, 1.0f }, { RP_LEVEL, 0.84f }, END },
     { { ENV, RP_DST_LPG, 100 }, { ENV, RP_DST_FOLD, 30 }, { PRS, RP_DST_FOLD, 40 }, { ENV, RP_DST_PITCH, -4 },
       { RND, RP_DST_MODRATE, 20 } } },
+
+  /* ---- acid through a low pass gate (notes/acid.md) ---- */
+  { "ACID 292",                 /* an additive 1/n saw (the eight sliders), the folder only as a bandwidth extender, into a
+                                   resonant LOWPASS gate: plain notes squelch from ~1 kHz, accents from ~3 kHz */
+    { SAW, { RP_FOLD, 0.42f }, { RP_WOOD, 0.0f }, { RP_LPG_MODE, 0.0f }, { RP_LPG_DECAY, 0.62f }, { RP_LPG_RESO, 0.88f },
+      { RP_LPG_VEL, 1.0f }, { RP_ENV_ATK, 0.27f }, { RP_ENV_DEC, 0.35f }, { RP_ENV_MODE, 0.5f }, { RP_PORTA, 0.3f }, { RP_SEND, 0.1f }, { RP_LEVEL, 0.85f }, END },
+    { { ENV, RP_DST_LPG, 50 }, { PRS, RP_DST_LPG, 40 }, { RND, RP_DST_FOLD, 3 } } },
+  { "ACID COMBO",               /* the same saw through COMBO: the level law is the gate's own, a brighter, plucky bongo-acid */
+    { SAW, { RP_FOLD, 0.42f }, { RP_WOOD, 0.0f }, { RP_LPG_MODE, 0.5f }, { RP_LPG_DECAY, 0.5f }, { RP_LPG_RESO, 0.75f },
+      { RP_LPG_VEL, 1.0f }, { RP_ENV_ATK, 0.27f }, { RP_ENV_DEC, 0.3f }, { RP_ENV_MODE, 0.5f }, { RP_PORTA, 0.3f }, { RP_SEND, 0.12f }, { RP_LEVEL, 0.92f }, END },
+    { { ENV, RP_DST_LPG, 50 }, { PRS, RP_DST_LPG, 40 }, { RND, RP_DST_FOLD, 3 } } },
+  { "ACID SLOW",                /* a very slow vactrol: long, vowel-like sweeps that overlap, so the memory stacks */
+    { SAW, { RP_FOLD, 0.42f }, { RP_WOOD, 0.0f }, { RP_LPG_MODE, 0.0f }, { RP_LPG_DECAY, 0.85f }, { RP_LPG_RESO, 0.9f },
+      { RP_LPG_VEL, 1.0f }, { RP_ENV_ATK, 0.3f }, { RP_ENV_DEC, 0.5f }, { RP_ENV_MODE, 0.5f }, { RP_PORTA, 0.4f }, { RP_SEND, 0.25f }, { RP_LEVEL, 0.85f }, END },
+    { { ENV, RP_DST_LPG, 60 }, { PRS, RP_DST_LPG, 40 }, { RND, RP_DST_FOLD, 3 } } },
 };
 #define NSOUNDS ((int)(sizeof SOUNDS / sizeof SOUNDS[0]))
+#define SND_ACID292   19      /* the pool's order is permanent: append only */
+#define SND_ACIDCOMBO 20
+#define SND_ACIDSLOW  21
 
 int rp_factory_sound_count(void) { return NSOUNDS; }
 
@@ -374,6 +394,68 @@ static void breakdown(rp_pattern *p)
   s->step[16].flags = RP_ST_LOCK; lock(s, 0, RP_SCAN_CENTER, 16, 0.55f); lock(s, 1, RP_FOLD, 16, 0.4f);
 }
 
+/* A03 "ACID": the acid line through the low pass gate (notes/acid.md). 16 steps, F# phrygian, 126 bpm when the pattern
+ * keeps its own tempo (PATTERN page, F5 BPM/PAT; otherwise it plays at the project's 108). The register is the
+ * reference's: F#1 (46 Hz) and F#2 (92 Hz), up to C3 (131 Hz). Plain notes are struck softly (velocity 38: the
+ * vactrol only half lit, a dark ~0.7 kHz squelch), accented ones at 51 + ACCENT (the sequencer adds 0.25: 0.65, a
+ * ~3 kHz squelch, +8 dB). A slide follows a note long enough to still sound (len >= 5 quarter steps), so it ties
+ * instead of restriking: the gate keeps closing over the new pitch.
+ *   T1 ACID 292   the line: 13 notes and 3 rests per pass, 3 slides, 4 – 5 accents; DECAY / RESO / FOLD locks; a
+ *                 1:2 / 2:2 turn at the end (F#2 / C3); FILL adds a 1/32 roll in the rest on step 8
+ *   T2 BONGO LO   four on the floor, low and tight (a kick-like thump)        T3 WOODBLOCK  the off-beats, quiet, high
+ *   T4 ACID SLOW  a sparse answer on a very slow vactrol; every note locked (DECAY, RESO, FOLD); 1:2 / 2:2 alternate
+ *   T5 ACID COMBO no trigs: the plucky variant, ready on the keys
+ * Kit: T1 ACID 292, T2 BONGO LO, T3 WOODBLOCK, T4 ACID SLOW, T5 ACID COMBO, T6-T8 the default kit's. */
+#define ACID_PAT 2
+static void acid(rp_pattern *p)
+{
+  rp_track_seq *s;
+  p->used = 1; p->length = 16; p->swing = 50; p->scale = 4; p->per_track = 0; p->bpm = 126.0f;
+  strcpy(p->name, "ACID");
+  tracks_clear(p, 16);
+  rp_factory_sound(SND_ACID292, &p->sound[0]);
+  rp_factory_sound(SND_ACIDSLOW, &p->sound[3]);
+  rp_factory_sound(SND_ACIDCOMBO, &p->sound[4]);
+  p->sound[1].p[RP_LEVEL] = 1.0f; p->sound[1].p[RP_SEND] = 0.08f;      /* the support stays under the line */
+  p->sound[1].p[RP_PAN] = 0.5f;   p->sound[2].p[RP_LEVEL] = 0.8f;
+  p->sound[3].p[RP_LEVEL] = 0.68f; p->sound[3].p[RP_PAN] = 0.62f;
+
+  /* 1 ACID 292 – F#1 F#1 F#2 . F#1~G1 F#2 . A1 F#1 C#2~E2 . F#2 ~F#1 G1 | … C#2~E2 C3 . ~F#1 G1 */
+  s = &p->seq[0];
+  trig(s, 0, 30, 51, 3, 0, RP_C_NONE, RP_ST_ACCENT);   trig(s, 1, 30, 38, 2, 0, RP_C_NONE, 0);
+  trig(s, 2, 42, 38, 3, 0, RP_C_NONE, 0);                                              /* 3: rest */
+  trig(s, 4, 30, 40, 6, 0, RP_C_NONE, 0);              trig(s, 5, 31, 38, 4, 0, RP_C_NONE, RP_ST_SLIDE);
+  trig(s, 6, 42, 51, 2, 0, RP_C_NONE, RP_ST_ACCENT);                                   /* 7: rest */
+  trig(s, 8, 33, 38, 2, 0, RP_C_NONE, 0);              trig(s, 9, 30, 42, 3, 0, RP_C_NONE, 0);
+  trig(s, 10, 37, 51, 6, 0, RP_C_NONE, RP_ST_ACCENT);  trig(s, 11, 40, 38, 3, 0, RP_C_NONE, RP_ST_SLIDE);
+  /* rests: 4, 8 and 13 (pass 1) / 14 (pass 2) */
+  trig(s, 12, 48, 51, 10, 0, AB(2, 2), RP_ST_ACCENT);   /* the second pass: up to C3 (the tritone) a step early */
+  trig(s, 13, 42, 40, 6, 0, AB(1, 2), 0);              trig(s, 14, 30, 38, 5, 0, RP_C_NONE, RP_ST_SLIDE);
+  trig(s, 15, 31, 51, 3, 0, RP_C_NONE, RP_ST_ACCENT);
+  trig(s, 7, 42, 44, 4, 0, RP_C_FILL, 0);   s->step[7].retrig = 5;      /* FILL: a 1/32 roll in the rest */
+  lock(s, 0, RP_LPG_DECAY, 0, 0.7f);  lock(s, 0, RP_LPG_DECAY, 4, 0.55f); lock(s, 0, RP_LPG_DECAY, 10, 0.76f);
+  lock(s, 0, RP_LPG_DECAY, 15, 0.72f);
+  lock(s, 1, RP_LPG_RESO, 6, 0.95f);  lock(s, 1, RP_LPG_RESO, 13, 0.8f);
+  lock(s, 2, RP_FOLD, 10, 0.45f);     lock(s, 2, RP_FOLD, 2, 0.38f);
+  /* 2 BONGO LO – four on the floor, low and short */
+  s = &p->seq[1];
+  for (int st = 0; st < 16; st += 4) { trig(s, st, 43, st ? 112 : 120, 2, 0, RP_C_NONE, 0); lock(s, 0, RP_LPG_DECAY, st, 0.5f); }
+  /* 3 WOODBLOCK – the off-beats, a ghost on the last 16th */
+  s = &p->seq[2];
+  for (int st = 2; st < 16; st += 4) trig(s, st, 86, st == 10 ? 76 : 66, 2, 0, RP_C_NONE, 0);
+  trig(s, 15, 88, 44, 2, 3, RP_C_P50, 0);
+  /* 4 ACID SLOW – a sparse answer: C#3 ~ E3 in the first pass, A2 ~ F#2 in the second; long locked vowels */
+  s = &p->seq[3];
+  trig(s, 3, 49, 51, 18, 0, AB(1, 2), RP_ST_ACCENT);   trig(s, 7, 52, 40, 12, 0, AB(1, 2), RP_ST_SLIDE);
+  trig(s, 11, 45, 51, 14, 0, AB(2, 2), RP_ST_ACCENT);  trig(s, 14, 42, 40, 8, 0, AB(2, 2), RP_ST_SLIDE);
+  lock(s, 0, RP_LPG_DECAY, 3, 0.9f);  lock(s, 0, RP_LPG_DECAY, 7, 0.95f); lock(s, 0, RP_LPG_DECAY, 11, 0.88f);
+  lock(s, 0, RP_LPG_DECAY, 14, 0.95f);
+  lock(s, 1, RP_LPG_RESO, 3, 0.95f);  lock(s, 1, RP_LPG_RESO, 7, 0.85f); lock(s, 1, RP_LPG_RESO, 11, 0.95f);
+  lock(s, 1, RP_LPG_RESO, 14, 0.9f);
+  lock(s, 2, RP_FOLD, 3, 0.45f);      lock(s, 2, RP_FOLD, 7, 0.4f);      lock(s, 2, RP_FOLD, 11, 0.45f);
+  lock(s, 2, RP_FOLD, 14, 0.4f);
+}
+
 /* The factory song (RP.song_mode stays OFF: PLAY loops A01; the SONG page's switch runs this):
  *   1  A01 x2  everything (the lead speaks in the second pass)
  *   2  A02 x1  the breakdown, WOODBLOCK and KALIMBA muted on top: bongos, bass, marimba and drone only
@@ -408,6 +490,8 @@ void rp_factory_load(void)
   demo(&RP.pat[0]);
   memcpy(RP.pat[1].sound, kit, sizeof kit);
   breakdown(&RP.pat[1]);
+  memcpy(RP.pat[ACID_PAT].sound, kit, sizeof kit);
+  acid(&RP.pat[ACID_PAT]);
 
   RP.bpm = 108.0f;
   song();
