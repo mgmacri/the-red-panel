@@ -32,6 +32,7 @@
 | [0020](0020-midi-omni-by-default.md) | MIDI is OMNI by default, with a MULTI mode | accepted (the owner may veto) |
 | [0021](0021-host-loop-wrap-on-the-exact-frame.md) | The sequencer wraps on the exact frame when the host loops | accepted |
 | [0022](0022-additive-series-extension-instead-of-saw-oscillator.md) | Additive SERIES extension partials instead of a conventional sawtooth oscillator | accepted |
+| [0023](0023-noise-and-function-generator-with-dedicated-depths.md) | Noise from the 266 and a 281e-style function generator with dedicated depths, not a ninth matrix source | accepted (the owner decided the modules; the owner may veto the depths) |
 
 ## Decisions that are still open
 

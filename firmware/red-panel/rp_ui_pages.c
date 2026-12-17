@@ -10,8 +10,9 @@
  *
  *   PLAY   tabs = the eight tracks. The sound's name big, its eight harmonics live, the vactrol lamp, the mascot.
  *   SOUND  HARMONICS (eight Easel sliders) · SCAN (the window over the harmonics) · TIMBRE (the folder's transfer
- *          curve + the wood block) · MOD OSC (its wave) · PITCH/MIX
- *   GATE   LPG (the vactrol's response as a curve that lengthens with DECAY + the lamp) · ENV (attack / sustain / decay)
+ *          curve + the wood block) · MOD OSC (its wave) · PITCH/MIX · NOISE (the 266-style noise: colour and level)
+ *   GATE   LPG (the vactrol's response as a curve that lengthens with DECAY + the lamp) · ENV (attack / sustain / decay) · FUNCTION (the 281e-style
+ *          second envelope: its times, mode and three depths; beside ENV so the two envelopes are found together)
  *   KEYS   ARP · KEYBOARD · PRESETS over a stylised touch-plate keyboard; the pads are the Easel's touch plates
  *   FX     SPRING (a tank whose springs sway with what is sent into it) · LEVELER (a cream VU meter showing gain
  *          reduction) · MIXER (eight strips)
@@ -135,7 +136,7 @@ const rp_page RP_PG_PLAY = { "PLAY", PLAY_TABS, 8, page_enter, play_draw, play_e
  * SOUND and GATE: table-driven. A tab = one or two sets of four parameters (F1 / F2 choose) + a picture.
  * ===================================================================================================================*/
 typedef struct { const char *cap[2]; int p[2][4]; void (*body)(int set); } tabdef;
-static uint8_t set_of[2][5];             /* which set each tab shows: [0] SOUND, [1] GATE */
+static uint8_t set_of[2][6];             /* which set each tab shows: [0] SOUND, [1] GATE */
 
 static void body_harm(int set)
 {
@@ -318,23 +319,103 @@ static void body_env(int set)
   if (tr->choices) vg_text(tr->choices[rp_param_choice(RP_ENV_TRIG, pv(RP_ENV_TRIG))], 412, BY + 106, VG_SMALL, RPC_CREAM, VG_CENTER);
 }
 
-static const char *const SOUND_TABS[5] = { "HARMONICS", "SCAN", "TIMBRE", "MOD OSC", "PITCH/MIX" };
-static const tabdef SOUND_DEF[5] = {
+/* NOISE (SOUND tab 6): the Buchla 266's noise, one generator a voice, mixed into the gate's input beside the oscillator.
+   The picture is the spectrum the colour makes: LOW falls 3 dB an octave, FLAT is level, HIGH rises 3 dB an octave; the
+   line sits higher the louder NOISE is. The colour and the level are also written in words (not colour alone). */
+static void body_noise(int set)
+{
+  int col = rp_param_choice(RP_NOISE_COLOR, pv(RP_NOISE_COLOR)), off = pv(RP_NOISE) < 0.001f, x0 = BX + 16, yb = BY + 116, h = 78;
+  float db = off ? -60.0f : 12.0412f * vd_log2(pv(RP_NOISE)), slope = col == 0 ? -3.0f : col == 2 ? 3.0f : 0.0f, px = 0, py = 0;
+  const rp_param_desc *m = &RP_PARAM[RP_NOISE_COLOR];
+  char b[24];
+  static const char *const WORDS[3] = { "more bass", "even hiss", "more top" }, *const SLOPE[3] = { "-3 dB per octave", "0 dB per octave", "+3 dB per octave" };
+  (void)set;
+  rpw_panel(BX, BY, 300, BH, "NOISE  \xC2\xB7  WHAT IT SOUNDS LIKE");
+  cell(BX + 10, BY + 28, 280, 96);
+  vg_rect(x0 - 4, yb, 272, 1, RPC_DIM);
+  for (int k = 0; k <= 20; k++) {                  /* 10 octaves, 20 Hz .. 20 kHz; 0 dB at the middle */
+    float oct = (float)k * 0.5f, d = db + slope * (oct - 5.0f), v = (d + 40.0f) / 55.0f, x = (float)x0 + (float)k * 12.5f, y;
+    if (v < 0.0f) v = 0.0f;
+    if (v > 1.0f) v = 1.0f;
+    y = (float)yb - v * (float)h;
+    if (k) vg_line(px, py, x, y, 2.0f, off ? RPC_DIM : RPC_ORANGE);
+    px = x; py = y;
+  }
+  vg_text("20 Hz", BX + 14, BY + 106 + 0, VG_SMALL, RPC_DIM, VG_LEFT);
+  vg_text("20 kHz", BX + 286, BY + 106 + 0, VG_SMALL, RPC_DIM, VG_RIGHT);
+  if (m->choices) vg_text(m->choices[col], BX + 284, BY + 31, VG_SMALL, RPC_CREAM, VG_RIGHT);
+  rpw_panel(314, BY, 156, BH, "INTO THE GATE");
+  rp_param_format(RP_NOISE, pv(RP_NOISE), b);
+  label("LEVEL", 324, BY + 28);
+  vg_text(b, 462, BY + 26, VG_BOLD, RPC_CREAM, VG_RIGHT);
+  vg_text(off ? "NOISE IS OFF" : "NOISE IS ON", 324, BY + 48, VG_BOLD, RPC_CREAM, VG_LEFT);
+  vg_text(m->choices ? m->choices[col] : "", 324, BY + 68, VG_BOLD, RPC_CREAM, VG_LEFT);
+  label(WORDS[col], 324 + 52, BY + 70);
+  label(SLOPE[col], 324, BY + 88);
+  label("with the oscillator", 324, BY + 108);
+}
+
+/* FUNCTION (GATE tab 3): the 281e-style function generator, a second envelope. The picture is its shape: a straight rise
+   and a curved fall, drawn from F.ATK / F.DEC (the picture's time scale is its own, as ENV's is), a repeat when the mode
+   is CYCLE and a hold when it is SUSTAINED. The three depths are written beside it in words with their signs. */
+static void body_func(int set)
+{
+  float a = pv(RP_FG_ATK), d = pv(RP_FG_DEC), fg = clamp01(ST.fg[UI.track & 7]), px, py;
+  int mode = rp_param_choice(RP_FG_MODE, pv(RP_FG_MODE)), x0 = BX + 14, yb = BY + 118, h = 80, reps = mode == 2 ? 2 : 1;
+  int wa = 4 + (int)(a * 40.0f), wd = 10 + (int)(d * 54.0f), ws = mode == 1 ? 24 : 0;
+  const rp_param_desc *m = &RP_PARAM[RP_FG_MODE];
+  char b[24];
+  static const int DP[3] = { RP_FG_PITCH, RP_FG_LPG, RP_FG_NOISE };
+  static const char *const DN[3] = { "TO PITCH", "TO GATE", "TO NOISE" };
+  (void)set;
+  rpw_panel(BX, BY, 330, BH, "FUNCTION GENERATOR  \xC2\xB7  2ND ENVELOPE");
+  cell(BX + 10, BY + 28, 170, 96);
+  vg_rect(x0 - 2, yb, 162, 1, RPC_DIM);
+  px = (float)x0; py = (float)yb;
+  for (int r = 0; r < reps; r++) {
+    float x = px;
+    if (x + (float)(wa + ws + wd) > (float)(x0 + 158)) break;
+    vg_line(x, (float)yb, x + (float)wa, (float)(yb - h), 2.0f, RPC_GREEN);
+    vg_line(x + (float)wa, (float)(yb - h), x + (float)(wa + ws), (float)(yb - h), 2.0f, RPC_GREEN);
+    px = x + (float)(wa + ws); py = (float)(yb - h);
+    for (int k = 1; k <= 12; k++) {
+      float f = (float)k / 12.0f, xx = x + (float)(wa + ws) + f * (float)wd, yy = (float)yb - (float)h * (1.0f - f) * (1.0f - f);
+      vg_line(px, py, xx, yy, 2.0f, RPC_GREEN);
+      px = xx; py = yy;
+    }
+  }
+  if (m->choices) vg_text(m->choices[mode], BX + 174, BY + 31, VG_SMALL, RPC_CREAM, VG_RIGHT);
+  for (int i = 0; i < 3; i++) {                     /* the depths, in words with their signs: 0 = no effect */
+    int y = BY + 32 + i * 30;
+    label(DN[i], BX + 190, y);
+    rp_param_format(DP[i], pv(DP[i]), b);
+    vg_text(b, BX + 322, y + 14, VG_BOLD, RPC_CREAM, VG_RIGHT);
+  }
+  rpw_panel(344, BY, 126, BH, "NOW");
+  { static rpui_level lv[RP_TRACKS]; rpw_led(407, BY + 58, 18, RPC_GREEN, rpui_lamp(&lv[UI.track & 7], fg, 0.7f)); }   /* calm (R02) */
+  rpw_meter(356, BY + 88, 102, 12, fg, RPC_GREEN);                 /* the true meter */
+  vg_text("F.GEN", 407, BY + 106, VG_SMALL, RPC_CREAM, VG_CENTER);
+}
+
+static const char *const SOUND_TABS[6] = { "HARMONICS", "SCAN", "TIMBRE", "MOD OSC", "PITCH/MIX", "NOISE" };
+static const tabdef SOUND_DEF[6] = {
   { { "H 1-4", "H 5-8" }, { { RP_H1, RP_H2, RP_H3, RP_H4 }, { RP_H5, RP_H6, RP_H7, RP_H8 } }, body_harm },
   { { "SCAN", "SERIES" }, { { RP_SCAN_CENTER, RP_SCAN_WIDTH, RP_SCAN_TILT, RP_SCAN_MIX }, { RP_SERIES, RP_SCAN_TILT, -1, -1 } }, body_scan },
   { { "", "" }, { { RP_FOLD, RP_SYM, RP_WOOD, RP_WOOD_TONE }, { -1, -1, -1, -1 } }, body_timbre },
   { { "FM", "AM" }, { { RP_MOD_RANGE, RP_MOD_RATE, RP_MOD_SHAPE, RP_FM }, { RP_MOD_RANGE, RP_MOD_RATE, RP_MOD_SHAPE, RP_AM } }, body_mod },
   { { "PITCH", "MIX" }, { { RP_TUNE, RP_FINE, RP_PORTA, -1 }, { RP_LEVEL, RP_PAN, RP_SEND, -1 } }, body_pitch },
+  { { "", "" }, { { RP_NOISE, RP_NOISE_COLOR, RP_FG_NOISE, -1 }, { -1, -1, -1, -1 } }, body_noise },
 };
-static const char *const GATE_TABS[2] = { "LOW PASS GATE", "ENVELOPE" };
-static const tabdef GATE_DEF[2] = {
+static const char *const GATE_TABS[3] = { "LOW PASS GATE", "ENVELOPE", "FUNCTION" };
+static const tabdef GATE_DEF[3] = {
   { { "RESO", "VEL" }, { { RP_LPG_MODE, RP_LPG_LEVEL, RP_LPG_DECAY, RP_LPG_RESO }, { RP_LPG_MODE, RP_LPG_LEVEL, RP_LPG_DECAY, RP_LPG_VEL } }, body_lpg },
   { { "MODE", "TRIG" }, { { RP_ENV_ATK, RP_ENV_SUS, RP_ENV_DEC, RP_ENV_MODE }, { RP_ENV_ATK, RP_ENV_SUS, RP_ENV_DEC, RP_ENV_TRIG } }, body_env },
+  { { "TIMES", "DEPTHS" }, { { RP_FG_ATK, RP_FG_DEC, RP_FG_MODE, -1 }, { RP_FG_PITCH, RP_FG_LPG, RP_FG_NOISE, RP_FG_DEC } }, body_func },
 };
 
 static const tabdef *cur_def(int *which, int *tab)
 {
-  int g = UI.page == RPP_GATE, n = g ? 2 : 5, t = UI.tab[UI.page];
+  int g = UI.page == RPP_GATE, n = g ? 3 : 6, t = UI.tab[UI.page];
   if (t < 0 || t >= n) t = 0;
   *which = g; *tab = t;
   return g ? &GATE_DEF[t] : &SOUND_DEF[t];
@@ -365,33 +446,32 @@ static int table_event(const vibe_event *e)
 
 static const char *const SOUND_HELP[] = {
   "ENCODER 1-4", "the four values shown (SHIFT: fine)",
-  "TABS", "tap: HARMONICS  SCAN  TIMBRE  MOD OSC  PITCH/MIX",
-  "F1 / F2", "which four: H 1-4 / H 5-8, SCAN / SERIES, FM / AM, PITCH / MIX",
-  "SERIES", "SCAN tab, F2: 0 = 8 harmonics, up = harmonics 9 on (full saw)",
+  "TABS", "HARMONICS SCAN TIMBRE MOD OSC PITCH/MIX NOISE",
+  "F1 / F2", "H 1-4 / H 5-8, SCAN / SERIES, FM / AM, PITCH / MIX",
+  "SERIES NOISE", "SCAN F2: SERIES; NOISE tab: NOISE, N.COLOR, F>NOISE",
   "F4 / F5", "STRIKE: play the track / MUTE it",
   "A / B / DATA", "track / browse sounds (UNDO SOUND chip) / pattern",
   "LOCK S5 (header)", "a SEQ step is latched: the values LOCK it (L)",
   "SHIFT", "tap = latched (chip bottom right); tap again = off",
   "FOCUS", "hold DATA pressed 0.6 s: DATA walks, a push uses",
   "RETURN", "back to PLAY (first lets go of a latched step)",
-  "PADS (VIBE FM)", "1-8 play the tracks, 9-16 mute them",
-  "< > (VIBE FM)", "the tabs",
+  "PADS / < >", "VIBE FM: pads 1-8 play, 9-16 mute; < > = tabs",
 };
 static const char *const GATE_HELP[] = {
   "ENCODER 1-4", "the four values shown (SHIFT: fine)",
-  "TABS", "tap: LOW PASS GATE / ENVELOPE",
-  "F1 / F2", "the 4th value: RESO or VEL, E.MODE or E.TRIG",
+  "TABS", "tap: LOW PASS GATE / ENVELOPE / FUNCTION",
+  "F1 / F2", "RESO / VEL, E.MODE / E.TRIG, TIMES / DEPTHS",
+  "FUNCTION", "F.ATK F.DEC F.MODE | F>PITCH F>GATE F>NOISE",
   "F4 / F5", "STRIKE: play the track (watch the lamp) / MUTE",
   "A / B / DATA", "track / browse sounds (UNDO SOUND chip) / pattern",
   "LOCK S5 (header)", "a SEQ step is latched: the values LOCK it (L)",
   "SHIFT", "tap = latched (chip bottom right); tap again = off",
   "FOCUS", "hold DATA pressed 0.6 s: DATA walks, a push uses",
   "RETURN", "back to PLAY (first lets go of a latched step)",
-  "PADS (VIBE FM)", "1-8 play the tracks, 9-16 mute them",
-  "< > (VIBE FM)", "the tabs",
+  "PADS / < >", "VIBE FM: pads 1-8 play, 9-16 mute; < > = tabs",
 };
-const rp_page RP_PG_SOUND = { "SOUND", SOUND_TABS, 5, page_enter, table_draw, table_event, 0, SOUND_HELP, sizeof SOUND_HELP / sizeof SOUND_HELP[0] / 2, 0, 0 };
-const rp_page RP_PG_GATE  = { "GATE", GATE_TABS, 2, page_enter, table_draw, table_event, 0, GATE_HELP, sizeof GATE_HELP / sizeof GATE_HELP[0] / 2, 0, 0 };
+const rp_page RP_PG_SOUND = { "SOUND", SOUND_TABS, 6, page_enter, table_draw, table_event, 0, SOUND_HELP, sizeof SOUND_HELP / sizeof SOUND_HELP[0] / 2, 0, 0 };
+const rp_page RP_PG_GATE  = { "GATE", GATE_TABS, 3, page_enter, table_draw, table_event, 0, GATE_HELP, sizeof GATE_HELP / sizeof GATE_HELP[0] / 2, 0, 0 };
 
 /* =====================================================================================================================
  * KEYS – the Easel's keyboard: arpeggiator, hold, legato, octave / transpose, four preset voltages

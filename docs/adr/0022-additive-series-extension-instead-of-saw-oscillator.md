@@ -23,7 +23,7 @@ We add one per-track parameter, `RP_SERIES` (appended at the end of `enum rp_par
 |---|---|
 | The oscillator stays additive: every partial is a sine the player can think of as a harmonic (the West Coast way) | A saw made this way is a little funky: it sums sines, it is not an analogue ramp, and it can sound slightly different from a plain saw |
 | Measured: partials 9 to 200 follow 1/k within 0.03 dB; off the harmonic lines at most -80.6 dB (233 Hz to 7 kHz); -132 dB above 0.47 fs; a 6-octave glide has no step bigger than the static waveform's | Six tables of 2048 samples are held for ever (static, shared by all voices) |
-| The harmonic profile k2 to 24 fell from 10.6 dB to 1.2 dB rms from the reference (target 2) | Not an automation parameter in the DAW (`daw` 0); one more value to set per sound |
+| The harmonic profile k2 to 24 fell from 10.6 dB to 1.2 dB rms from the reference (target 2) | Not an automation parameter in the DAW when decided (`daw` 0; it became one on 17 Dec 2026, ADR 0023); one more value to set per sound |
 | Cheap: about 10 ns per sample per voice; MOTM ACID with SERIES takes 0.24 s per minute of sound against 0.31 s for ACID 292 with the folder | The 15 kHz limit of the reference's recording cannot confirm the top partials by ear |
 | Old projects and sounds are unchanged (default 0; the loader tolerates the appended parameter) | |
 

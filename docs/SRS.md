@@ -4,11 +4,11 @@
 >
 > - **What this is.** The requirements for THE RED PANEL, a West Coast synthesiser firmware for the VIBE FM SDK.
 > - **How it is organised.** Milestones > Epics > Features > Stories > Tasks, classified by [`TAXONOMY.md`](TAXONOMY.md).
-> - **Size.** 7 milestones, 26 epics, 81 features, 114 stories, 347 tasks. 165 functional requirements,
+> - **Size.** 7 milestones, 26 epics, 85 features, 124 stories, 376 tasks. 180 functional requirements,
 >   28 non-functional requirements, 15 constraints.
 > - **How to use it.** Find your work by ID in section 7. Check the brief in section 10. Open questions for the owner are
 >   in section 11.
-> - **Status.** Version 0.2, 16 Dec 2026, checked against the repository and the gate. 99 of 114 stories and 320 of 347 tasks are `done` (recounted by script 17 Dec 2026 after the acid / MOTM work, F1.6.4, and LANTERN, the dark-range pass, MOTM FULL and the 606-style kit, F1.6.5 to F1.6.8); the rest
+> - **Status.** Version 0.2, 16 Dec 2026, checked against the repository and the gate. 108 of 124 stories and 348 of 376 tasks are `done` (recounted by script 17 Dec 2026 after the acid / MOTM work, F1.6.4, LANTERN, the dark-range pass, MOTM FULL and the 606-style kit, F1.6.5 to F1.6.8, and the noise source, the function generator, their controls and the rebuilt kit, F1.6.9 to F1.6.12); the rest
 >   waits for the owner or is listed in section 11. Nobody has listened to the new content (OI-30). Gate: 27 of 27 checks on 17 Dec (see 7.2 and `notes/docs.md`).
 
 | | |
@@ -47,7 +47,7 @@ It is built in a two-day hackathon (16 to 18 December 2026) for the VIBE Box Cha
 
 | In scope | Out of scope |
 |---|---|
-| Eight monophonic West Coast voices: harmonic oscillator, modulation oscillator, wavefolder, wood body, low pass gate | Polyphony within a track |
+| Eight monophonic West Coast voices: harmonic oscillator, modulation oscillator, wavefolder, wood body, noise source, function generator, low pass gate | Polyphony within a track |
 | Modulation sources and an 8 x 8 matrix router toggled from the pads | Sample playback, audio input processing |
 | A Digitakt-style sequencer with song mode | MIDI output, clock output |
 | A Music Easel style keyboard mode | A custom Editor page (SDK 16), a stage (SDK 23) |
@@ -105,7 +105,8 @@ keys / MIDI / pads / encoders ──► control flow ──► RP (project)  ─
                                         │ rp_send()                │ read
                                         ▼                          ▼
 audio flow:  commands ► sequencer + keyboard ► 8 x voice ► mix ► spring ► levelling amplifier ► master ► out
-             voice = mod sources ► matrix ► harmonic osc (FM / AM) ► wavefolder ► wood ► low pass gate ► level / pan / send
+             voice = mod sources ► matrix ► harmonic osc (FM / AM) ► wavefolder ► wood ► (+ noise) ► low pass gate ► level / pan / send
+                    function generator ► pitch / gate / noise depths (not a matrix source)
                                         │
                                         ▼ ST (status) ──► display, pad lights
 ```
@@ -185,20 +186,20 @@ A dagger (†) marks a number that this SRS set as a target. All other numbers c
 
 ### 7.2 Status roll-up
 
-Counted by script from the tables in this document, first on 16 Dec 2026 and again on 17 Dec 2026 after features F1.6.4 to F1.6.8 and story S5.3.1.2 (the task and story status cells; the 16 Dec table had one M5 task counted as ready that the cell says is done, corrected now). Added on 17 Dec: four features, 12 stories, 36 tasks (F1.6.5 to F1.6.8 and S5.3.1.2), 14 requirements. Epic E1.6 stays `in progress`. Epics, features and milestones have no status cell of their own: their status is derived from their stories (rule below).
+Counted by script from the tables in this document, first on 16 Dec 2026 and again on 17 Dec 2026 after features F1.6.4 to F1.6.12 and story S5.3.1.2 (the task and story status cells; the 16 Dec table had one M5 task counted as ready that the cell says is done, corrected now). Added on 17 Dec: four features, 12 stories, 36 tasks (F1.6.5 to F1.6.8 and S5.3.1.2), 14 requirements; then four features, 10 stories, 29 tasks and 15 requirements (F1.6.9 to F1.6.12, the noise source, the function generator, their controls and the rebuilt kit). Epic E1.6 stays `in progress`. Epics, features and milestones have no status cell of their own: their status is derived from their stories (rule below).
 
 **Tasks by milestone.**
 
 | Milestone | proposed | ready | in progress | done | deferred | Total |
 |---|---|---|---|---|---|---|
 | M0 | 0 | 3 | 0 | 32 | 0 | 35 |
-| M1 | 0 | 7 | 0 | 113 | 0 | 120 |
+| M1 | 0 | 8 | 0 | 141 | 0 | 149 |
 | M2 | 0 | 1 | 1 | 56 | 0 | 58 |
 | M3 | 0 | 0 | 0 | 58 | 1 | 59 |
 | M4 | 0 | 0 | 0 | 18 | 0 | 18 |
 | M5 | 0 | 8 | 0 | 42 | 3 | 53 |
 | M6 | 0 | 0 | 0 | 1 | 3 | 4 |
-| **All** | 0 | 19 | 1 | 320 | 7 | 347 |
+| **All** | 0 | 20 | 1 | 348 | 7 | 376 |
 
 **All levels.**
 
@@ -206,9 +207,9 @@ Counted by script from the tables in this document, first on 16 Dec 2026 and aga
 |---|---|---|---|---|---|---|
 | Milestones | 0 | 0 | 4 | 3 | 0 | 7 |
 | Epics | 0 | 0 | 9 | 17 | 0 | 26 |
-| Features | 0 | 2 | 12 | 66 | 1 | 81 |
-| Stories | 0 | 2 | 12 | 99 | 1 | 114 |
-| Tasks | 0 | 19 | 1 | 320 | 7 | 347 |
+| Features | 0 | 2 | 13 | 69 | 1 | 85 |
+| Stories | 0 | 2 | 13 | 108 | 1 | 124 |
+| Tasks | 0 | 20 | 1 | 348 | 7 | 376 |
 
 **How the statuses are decided.**
 
@@ -217,7 +218,7 @@ Counted by script from the tables in this document, first on 16 Dec 2026 and aga
 - A **feature**, **epic** or **milestone** is `done` when all its stories are `done` or `deferred`; `in progress` when some are `done` or `in progress`; `ready` when none has started.
 - `deferred` always says to when, or why. `proposed` means an idea nobody has accepted.
 - Acceptance criteria that the build changed are marked **Changed 16 Dec 2026** in the story. Numbers marked † are still targets set by this SRS.
-- What is not done (16 Dec 2026, updated 17 Dec): the owner's listening tests and approvals (OI-01 to OI-05, OI-30), the manual's readability pass, `LICENSE`, the tag, `fmhub.json`, the 60-second video, the first CI run, and the three small tests listed under the stories that are `in progress`.
+- What is not done (16 Dec 2026, updated 17 Dec): the owner's listening tests and approvals (OI-01 to OI-05, OI-30, now including the noise, the function generator and the rebuilt kit), the manual's readability pass, `LICENSE`, the tag, `fmhub.json`, the 60-second video, the first CI run, and the three small tests listed under the stories that are `in progress`.
 
 ### M0 · Foundations
 
@@ -311,7 +312,7 @@ Then it prints `ok` per file with no warnings
 ```gherkin
 Given `rp.h`
 When any module includes it
-Then it finds the 49 track parameters (48 on 16 Dec; SERIES was appended on 17 Dec), the 8 x 8 matrix, the sequencer data, the keyboard config, the 9 effect parameters, `RP`, `ST`, the command set and every module API
+Then it finds the 57 track parameters (48 on 16 Dec; SERIES and then the eight noise and function generator parameters were appended on 17 Dec), the 8 x 8 matrix, the sequencer data, the keyboard config, the 9 effect parameters, `RP`, `ST`, the command set and every module API
   And every function is tagged [A], [C], [I] or [*] for the flow that may call it
 ```
 
@@ -1280,12 +1281,12 @@ Then `rp_param_format` writes at most 11 characters with a unit (for example `44
   And every `abbr` is at most 7 characters
 ```
 
-**Evidence (16 Dec 2026).** `test_voice` `params` and `fmt_is`: names, units and ranges of the 48 parameters of 16 Dec (49 since SERIES) (`rp_params.c`).
+**Evidence (16 Dec 2026).** `test_voice` `params` and `fmt_is`: names, units and ranges of the 48 parameters of 16 Dec (57 since SERIES and the noise and function generator parameters) (`rp_params.c`).
 
 | Task | What | Domain | Owner | Verification | Status |
 |---|---|---|---|---|---|
 | T1.6.2.1.a | Write `RP_PARAM[]`, the group names and the source / destination names in `rp_params.c` | PLATFORM | VOICE | unit test | done |
-| T1.6.2.1.b | Write `rp_param_format` for all 48 parameters (49 since SERIES) | PLATFORM | VOICE | unit test | done |
+| T1.6.2.1.b | Write `rp_param_format` for all 48 parameters (57 since SERIES, the noise and the function generator) | PLATFORM | VOICE | unit test | done |
 | T1.6.2.1.c | Test: unique ids, abbr length, format length, stepped choices round-trip | PLATFORM | VOICE | unit test | done |
 
 ##### F1.6.3 · Factory kit and demo
@@ -1541,7 +1542,7 @@ Then SERIES shows 0 to 100 % and the panel reads SERIES ON: HARMONICS 9 UP above
   And HOME on the SOUND page lists SERIES and the F1 / F2 captions SCAN / SERIES
 ```
 
-**Evidence (17 Dec 2026).** Two edits in `rp_ui_pages.c`: the SCAN tab's F-key sets and the status line, and the SOUND help rows. The picture is `docs/img/manual/sound-series.png` (made by `docs/manual-shots/gen_shots.py`). `sh tools/test.sh` ALL PASSED (27 checks), `sh tools/build.sh check` PASSED (vibe-check Editor checks pass), `tests/a11y/flash-check.sh` PASSED. SERIES is not a DAW automation parameter (`daw` flag 0 in `rp_params.c`); the Editor list is unchanged.
+**Evidence (17 Dec 2026).** Two edits in `rp_ui_pages.c`: the SCAN tab's F-key sets and the status line, and the SOUND help rows. The picture is `docs/img/manual/sound-series.png` (made by `docs/manual-shots/gen_shots.py`). `sh tools/test.sh` ALL PASSED (27 checks), `sh tools/build.sh check` PASSED (vibe-check Editor checks pass), `tests/a11y/flash-check.sh` PASSED. SERIES was not a DAW automation parameter when this story was done (`daw` flag 0); it became one on 17 Dec 2026 with the noise and function generator parameters (S1.6.10.3; OI-35 closed).
 
 | Task | What | Domain | Owner | Verification | Status |
 |---|---|---|---|---|---|
@@ -1833,7 +1834,9 @@ Then it PASSES with the CPU of its own random-play scenario at a mean 4.8 %, a 9
 
 **Evidence (17 Dec 2026).** `test_factory` section 8 (the drum transcription bar by bar; the whole render from row 8: length, all 19 patterns, none of LANTERN, no NaN, peak, RMS, drums over bass 0.3 - 4 dB, no gap, silence after the END) and the two-END song table in section 5; `build/render/m606 chain` (the song from a row, solos per track mask). Native render cost: 186.7 s in 3.3 s CPU (1.8 % of real time). Sounds 1 - 30, B01 - B07 and rows 1 - 7 are bit-identical to the LANTERN-only version (hashes in `test_factory` section 8). `sh tools/test.sh` ALL PASSED, `sh tools/build.sh check` PASSED, `tests/a11y/flash-check.sh` PASSED.
 
-**Known limits** (see OI-31, OI-34, OI-36). The loudest section, the full kit, is -19.1 dBFS RMS: 2 dB under the -17 dBFS target, because raising it would put the coincident kick, snare and cymbal peaks into the soft clipper. A host transport cannot reach row 8 (`locate()` stops at the first END). The voice-overs of the reference (74.5 - 79 s, 100 - 104 s) are not reproduced.
+**Changed 17 Dec 2026.** With the rebuilt kit (F1.6.12) the drums sit 1.9 - 2.3 dB under the bass in the drum sections, the loudest section is -19.2 dBFS RMS, the true peak before the clipper is -1.8 dBFS and the drum onsets are within 2.2 ms of the grid (S1.6.12.2). The section RMS and peak figures in the criteria above are the first kit's.
+
+**Known limits** (see OI-31, OI-34, OI-36). The loudest section, the full kit, was -19.1 dBFS RMS (now -19.2): 2 dB under the -17 dBFS target, because raising it would put the coincident kick, snare and cymbal peaks into the soft clipper. A host transport cannot reach row 8 (`locate()` stops at the first END). The voice-overs of the reference (74.5 - 79 s, 100 - 104 s) are not reproduced.
 
 | Task | What | Domain | Owner | Verification | Status |
 |---|---|---|---|---|---|
@@ -1872,7 +1875,7 @@ Then the owner answers the 11 questions of notes/motm-full.md 9 (does the sweep 
 
 ##### F1.6.8 · Additive 606-style kit
 
-Six drum sounds made only from the instrument's own modules: the harmonic oscillator with SERIES and TILT, the folder, WOOD, the mod oscillator's FM and AM, and the vactrol in GATE mode. There is no noise source and there are no samples. They were found by a random and local search against the reference's measured drums. Added 17 Dec 2026. Source: `notes/motm-full.md` 4.
+Six drum sounds made only from the instrument's own modules: the harmonic oscillator with SERIES and TILT, the folder, WOOD, the mod oscillator's FM and AM, and the vactrol in GATE mode. There was no noise source and there are no samples. **Superseded 17 Dec 2026 for sounds 31, 32, 33, 35 and 36: they were rebuilt with the noise and the function generator (F1.6.12); 606 OPENHAT is as described here.** They were found by a random and local search against the reference's measured drums. Added 17 Dec 2026. Source: `notes/motm-full.md` 4.
 
 ###### S1.6.8.1 · Play a drum kit built by additive synthesis
 
@@ -1884,7 +1887,7 @@ Six drum sounds made only from the instrument's own modules: the harmonic oscill
 
 **Requirements.**
 
-- **REQ-OSC-022** (functional, Should, unit test): The factory pool shall be appended (never reordered) with sounds 31 606 KICK, 32 606 SNARE, 33 606 HAT, 34 606 OPENHAT, 35 606 CYMBAL and 36 606 TOM, each made only from the harmonic oscillator (sliders, SERIES, TILT), the folder, WOOD, the mod oscillator (FM, AM) and the vactrol in GATE mode with LPG VEL 1, using no noise source and no sample.
+- **REQ-OSC-022** (functional, Should, unit test): The factory pool shall be appended (never reordered) with sounds 31 606 KICK, 32 606 SNARE, 33 606 HAT, 34 606 OPENHAT, 35 606 CYMBAL and 36 606 TOM, each made only from the harmonic oscillator (sliders, SERIES, TILT), the folder, WOOD, the mod oscillator (FM, AM) and the vactrol in GATE mode with LPG VEL 1, using no noise source and no sample. **Changed 17 Dec 2026:** the rebuilt kit may also use NOISE and the function generator (REQ-OSC-024); no sample.
 
 **Acceptance criteria.** Each voice rendered alone at its chain note, at velocity 1.
 
@@ -1896,6 +1899,8 @@ Then the peaks are -4.7 (kick), -8.1 (snare), -9.0 (hat), -7.3 (open hat), -4.9 
   And the kick pitch falls from 151 Hz (4 - 16 ms) to 50 Hz (100 - 180 ms) and the tom's from 183 to 93 Hz
   And every sound is in GATE mode with LPG VEL 1, patches ENV -> LPG and has at least two routes (the factory rule in test_voice)
 ```
+
+**Changed 17 Dec 2026.** The numbers of this story's criteria (peaks, -20 dB times, the kick's 151 to 50 Hz) belong to the first kit; the rebuilt kit's numbers are in S1.6.12.1.
 
 **Evidence (17 Dec 2026).** `test_factory` section 8 (the kit's names and ids, GATE mode and LPG VEL 1, per-voice level, decay, centroid and pitch fall). Names have at most 11 characters, so "606 OPENHAT". The PRESS -> FM routes do nothing in the sequencer; they are there for the two-route rule and dirty the metal when played with pressure.
 
@@ -1932,7 +1937,9 @@ Then notes/motm-full.md and manual section 10.6 give for each voice the measured
   And the shape error (rms) is 2.1 dB (snare), 1.4 (hat), 1.9 (open hat) and 4.1 (cymbal)
 ```
 
-**Evidence (17 Dec 2026).** `notes/motm-full.md` 4 and 6; manual 10.6. The causes are engine limits: one envelope per voice (the kick's click), no noise source (the snare and hats are sidebands), no high-pass (OI-32).
+**Changed 17 Dec 2026.** The measured values above are the first kit's. The kit was rebuilt (F1.6.12; S1.6.12.1 has the new values and the remaining misses). The manual's table 10.6 shows before and after.
+
+**Evidence (17 Dec 2026).** `notes/motm-full.md` 4 and 6; manual 10.6. The causes were engine limits: one envelope per voice (the kick's click), no noise source (the snare and hats were sidebands), no high-pass (OI-32). The first two were removed by the noise and the function generator; the third remains.
 
 | Task | What | Domain | Owner | Verification | Status |
 |---|---|---|---|---|---|
@@ -1966,6 +1973,367 @@ Then the owner says whether the snare is a snare or a ringing plate, the hats sh
 |---|---|---|---|---|---|
 | T1.6.8.3.a | Render `606-kit.wav` | QA | VOICE | demo | done |
 | T1.6.8.3.b | Listen and answer (SRS OI-30) | QA | OWNER | listening test | ready |
+
+##### F1.6.9 · Noise source after the Buchla 266
+
+Each track gets an audio-rate noise source modelled on the noise outputs of the Buchla 266 Source of Uncertainty (flat, -3 dB per octave, +3 dB per octave), mixed into the low pass gate's input beside the oscillator. Added 17 Dec 2026 on the owner's decision "integrate the Buchla source of uncertainty for noise" (brief line B19). Sources: `notes/noise-fg.md` 1 to 4, ADR 0023. The 266's random voltages are not built: RANDOM covers the stored and the smoothed one (FUTURE-MODULES FM-03).
+
+###### S1.6.9.1 · Add noise of three colours to a sound
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| MOD | functional | Should | M | unit test | done |
+
+**Story.** As a sound designer, I want a noise level and a three-way colour switch on every track, so that I can make snares, hats, breath and wind from the instrument's own voice.
+
+**Requirements.**
+
+- **REQ-MOD-010** (functional, Should, unit test): Each track shall have an audio noise source with the parameters NOISE (id 49, default 0 = off, square law on the gain, step name "OFF" or dB) and N.COLOR (id 50, 3 steps LOW, FLAT, HIGH, default FLAT), mixed after the oscillator and the wood body into the low pass gate's input. Its generator shall be a per-track xorshift32 with a fixed seed per track, separate from RANDOM's, so renders repeat and no existing random sequence moves.
+- **REQ-MOD-011** (performance, Should, unit test): The three colours shall have slopes of -3, 0 and +3 dB per octave within 0.5 dB in third-octave bands from 50 Hz to 15 kHz, at 44.1, 48 and 96 kHz, and the same RMS (0.25 at NOISE 1, within 0.001); the cross-correlation of two tracks over lags of plus or minus 64 samples shall be at most 0.01; NOISE shall follow a 12 dB square law.
+
+**Also verifies.** NFR-RT-001, NFR-RT-003.
+
+**Acceptance criteria.**
+
+```gherkin
+Given a track with NOISE 1 and the gate open, at 44.1, 48 and 96 kHz
+When the three colours are analysed in third-octave bands from 50 Hz to 15 kHz
+Then the slopes are -3, 0 and +3 dB per octave within 0.46 - 0.50 dB (the filter itself is within 0.2 dB)
+  And the RMS is 0.250 +- 0.001 for all three, and NOISE 0.5 is 12 dB lower than 1
+  And two renders of the same track are identical
+  And the cross-correlation between tracks 1 and 2 is at most 0.008 (LOW), 0.005 (FLAT) and 0.006 (HIGH)
+  And all 8 tracks differ
+Given NOISE 0
+Then the noise branch does not run and the output is bit-identical to the output before the noise existed
+```
+
+**Evidence (17 Dec 2026).** `test_mod` section 'the noise' (`noise_colours`, `noise_tracks`) and `test_voice` `noise_fg`; `notes/noise-fg.md` 1, 2 and 4. The filters are 5 first-order pole / zero sections at 20, 79.9, 289, 1144 and 5681 Hz (poles) and 43, 150.5, 566, 2434 and 16884 Hz (zeros), matched-z, computed at init; HIGH is the exact inverse of LOW. The noise enters at the gate's input; feeding it into the wood body as well was measured on the snare and rejected (cost 1.04 against 1.05, with a boxy shell). Nobody has listened.
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.6.9.1.a | Write `vd_noise_next`, the colour filters and the level normalisation in `rp_mod.c` | MOD | VOICE | unit test | done |
+| T1.6.9.1.b | Mix the noise at the gate's input in `rp_voice.c`; skip the branch at NOISE 0 | MOD | VOICE | unit test | done |
+| T1.6.9.1.c | Measure slopes, level, repeatability and independence at 3 sample rates (`test_mod`) | MOD | VOICE | unit test | done |
+
+##### F1.6.10 · Function generator after the Buchla 281e
+
+Each track gets a second envelope, one channel of a Buchla 281e-style function generator, with its own three depths instead of a ninth matrix source (ADR 0023). Added 17 Dec 2026 on the owner's decision "model 281e for the fast envelope" (brief line B19). Source: `notes/noise-fg.md` 1 to 4. The 281e's quadrature mode is not built (FUTURE-MODULES FM-23).
+
+###### S1.6.10.1 · Shape a fast second envelope
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| MOD | functional | Should | M | unit test | done |
+
+**Story.** As a sound designer, I want a second envelope with times from 1 ms to 10 s and three modes, so that a click, a sweep and a slow cycle can run beside the Easel envelope.
+
+**Requirements.**
+
+- **REQ-MOD-012** (functional, Should, unit test): Each track shall have a function generator with F.ATK (id 51, 1 ms to 10 s, exponential, default 1 ms), F.DEC (id 52, 1 ms to 10 s, default 100 ms) and F.MODE (id 53, TRANSIENT, SUSTAINED or CYCLE), a linear attack from the current level, a decay that reaches 0 exactly at the set time, started by the same events as RP_ENV_TRIG, and a level ST.fg[track] (0 to 1) at the end of each control tick.
+
+**Also verifies.** NFR-RT-001.
+
+**Acceptance criteria.**
+
+```gherkin
+Given the function generator at its extreme times
+Then the 1 ms and the 10 s ends are within 10 % of the setting
+  And the attack is linear (50 % at half the time) and the decay passes 50 % at 12 - 20 % of its time
+Given F.MODE SUSTAINED, TRANSIENT and CYCLE
+Then SUSTAINED holds while the gate is high, TRANSIENT ignores the gate length
+  And CYCLE with F.ATK 50 ms and F.DEC 50 ms runs 10 cycles a second and stops when the gate falls
+Given a retrigger while the level is above 0
+Then the slope stays bounded (no click)
+```
+
+**Evidence (17 Dec 2026).** `test_mod` `fg_times`, `fg_modes`; `rp_map_fg_s` checked in `test_voice`. ENV's own cycling does not fire it. `notes/noise-fg.md` 1 and 4.
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.6.10.1.a | Write the function generator in `rp_mod.c` (attack, decay, the three modes, the trigger events) | MOD | VOICE | unit test | done |
+| T1.6.10.1.b | Measure times, modes and the retrigger slope (`test_mod`) | MOD | VOICE | unit test | done |
+
+###### S1.6.10.2 · Aim the function generator with its own depths
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| MOD | functional | Should | M | unit test | done |
+
+**Story.** As a sound designer, I want three depths of my own on the function generator, that I can lock on a step, so that a kick's sweep or a snare's burst can change from step to step, which a matrix route amount cannot.
+
+**Requirements.**
+
+- **REQ-MOD-013** (functional, Should, unit test): The function generator shall act through three ordinary, lockable parameters: F>PITCH (id 54, bipolar, plus or minus 48 st at the ends, 48 x b x |b|, 0 at the centre), F>GATE (id 55, bipolar, plus or minus 100, added to the gate's control as the matrix's LPG destination is) and F>NOISE (id 56, 0 to 100 %, a VCA on the noise only: gain = NOISE x (1 - F>NOISE x (1 - fg))); the matrix shall stay 8 x 8 with eight sources.
+
+**Also verifies.** REQ-SEQ-007.
+
+**Acceptance criteria.**
+
+```gherkin
+Given F>PITCH +27.5 st (the value at the depth's top for the test)
+Then the pitch sweeps from 223.9 Hz down to 46.25 Hz, each of 299 chunks within 0.002 st of the curve
+  And the oscillator glides its increment linearly inside a chunk (segments of 0.67 ms or less)
+Given F>NOISE 1
+Then the noise is a burst in the first 10 ms, then silence; at 0.5 half the noise stays
+Given F>GATE +50 and -50
+Then the gate opens to 0.5 and closes by 0.5 x ST.fg
+Given F>PITCH at its centre, F>GATE at its centre and F>NOISE 0
+Then the output is bit-identical to the output before the function generator existed
+```
+
+**Evidence (17 Dec 2026).** `test_voice` `noise_fg` (the pitch sweep, the F>NOISE burst, F>GATE both ways, the CYCLE voice staying alive); the depths are lockable because they are ordinary parameters (REQ-SEQ-007). A dedicated FM depth was not added: the kick's click came out right with ENV -> FM (-12.2 dB against the reference's -12). `notes/noise-fg.md` 1, 2 and 4.
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.6.10.2.a | Apply F>PITCH per chunk (glide inside the chunk), F>GATE and F>NOISE in `rp_voice.c` | MOD | VOICE | unit test | done |
+| T1.6.10.2.b | Skip each path at its neutral value | MOD | VOICE | unit test | done |
+| T1.6.10.2.c | Test the sweep, the burst, the gate depths and CYCLE (`test_voice`) | MOD | VOICE | unit test | done |
+
+###### S1.6.10.3 · Old sounds, patterns and projects are unchanged
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| PLATFORM | compliance | Must | M | unit test | done |
+
+**Story.** As a player with saved work, I want every sound, pattern and project that existed before the noise and the function generator to sound and load exactly as before, so that nothing I made changes.
+
+**Requirements.**
+
+- **REQ-PLATFORM-023** (compliance, Must, unit test): The eight parameters (ids 49 to 56, RP_P_COUNT 57) shall be appended at the end of the table; a project file written with 49 parameters (and the earlier layouts) shall load with the new ones at their defaults; the DAW map shall list 18 parameters per track and still fit VIBE_MAX_PARAMS (256).
+- **REQ-QA-014** (compliance, Must, unit test): Sounds 1 to 30, patterns A01 to A04 and the LANTERN song (B01 to B07) rendered with the build before and after shall be bit-identical (105 renders).
+
+**Also verifies.** REQ-OSC-016.
+
+**Acceptance criteria.**
+
+```gherkin
+Given a project file saved with 49 parameters per sound
+When it is loaded
+Then the new eight parameters are at their defaults and a round trip is exact
+Given sounds 0 - 29, A01 - A04 and B01 - B07 rendered with the old and the new build
+Then the 105 renders are bit-identical
+Given vibe-check
+Then the Editor (10 cards) passes and the DAW map has 18 parameters per track (187 in all)
+```
+
+**Evidence (17 Dec 2026).** `test_store` (the 49-parameter layout and the earlier ones, plus a round trip), `test_factory` section 8 (hashes of sounds 24 - 30, B01 - B07 and song rows 1 - 7), the 105-render comparison in `notes/noise-fg.md` 2, `tools/build.sh check`. SERIES became a DAW automation parameter at the same time, which closes OI-35. `rp_store.c` needed no change.
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.6.10.3.a | Append ids 49 - 56 after RP_SERIES; set the `daw` flags (series, noise, fg_dec, fg_pitch, fg_lpg, fg_noise) | PLATFORM | PLATFORM | unit test | done |
+| T1.6.10.3.b | Test the 49-parameter file and the earlier layouts (`test_store`) | PLATFORM | PLATFORM | unit test | done |
+| T1.6.10.3.c | Render 105 old renders with both builds and compare | QA | QA | unit test | done |
+
+##### F1.6.11 · Controls for the noise and the function generator
+
+Where a player finds the eight new parameters, in the pattern of the existing pages (the tab table of `rp_ui_pages.c`, F-key sets as SERIES has them). Added 17 Dec 2026. Source: `notes/noise-fg.md` 6; the pictures are `docs/img/manual/sound-noise.png`, `gate-function.png`, `gate-function-depths.png`, `home-sound-noise.png` and `home-gate-function.png` (made by `docs/manual-shots/gen_shots.py`).
+
+###### S1.6.11.1 · Set the noise from the SOUND page
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| UI | accessibility | Should | L | scripted wasmtest | done |
+
+**Story.** As a player on the VIBE Box (no pads, no keys), I want NOISE and N.COLOR beside the oscillator controls, so that I can add and colour the noise without leaving the SOUND page.
+
+**Requirements.**
+
+- **REQ-UI-031** (accessibility, Should, scripted wasmtest): SOUND shall have a sixth tab, NOISE, reachable by touch, FOCUS or the tab keys only, with NOISE (encoder 1), N.COLOR (encoder 2, one step a detent, step name from `rp_param_format`) and F>NOISE (encoder 3); the panel shall state the state in words ("NOISE IS ON" / "NOISE IS OFF", the colour name, "more bass" / "even hiss" / "more top", the slope in dB per octave) and draw the colour on a 20 Hz to 20 kHz chart that does not move; the SOUND HOME shall list the tab and its controls.
+
+**Also verifies.** REQ-UI-014, REQ-UI-021, NFR-A11Y-001.
+
+**Acceptance criteria.**
+
+```gherkin
+Given the SOUND page on a VIBE Box
+When I tap the NOISE tab and turn encoder 1 from the left end
+Then NOISE reads OFF, then dB, and the panel says NOISE IS OFF or NOISE IS ON
+  And encoder 2 steps LOW, FLAT, HIGH and the panel names the colour in words as well as drawing it
+  And no element changes faster than the encoder is turned (no animation)
+  And HOME lists NOISE, N.COLOR and F>NOISE
+  And the six tabs fit the tab row and no text is cut
+```
+
+**Evidence (17 Dec 2026).** Edits in `rp_ui_pages.c` only (`body_noise`, the tab tables, `SOUND_HELP`). The screenshot `sound-noise.png` was looked at: the labels fit and nothing overlaps; the right-hand panel was reworded after a first picture showed the colour sentence cut. `sh tools/test.sh` ALL PASSED (27 checks), `sh tools/build.sh check` PASSED, `tests/a11y/flash-check.sh` PASSED. The first build with the tab table short of one entry crashed the 60 s random-event fuzz (a null body function); vibe-check caught it, the entry was added.
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.6.11.1.a | SOUND tab 6 NOISE: encoders NOISE, N.COLOR, F>NOISE; `body_noise` (chart and words) | UI | UI | scripted wasmtest | done |
+| T1.6.11.1.b | SOUND help rows: tabs, SERIES and NOISE; keep the overview in one column of 11 rows | UI | UI | inspection | done |
+| T1.6.11.1.c | Screenshots `sound-noise`, `home-sound-noise` in `gen_shots.py` and `copy.sh` | UI | UI | scripted wasmtest | done |
+
+###### S1.6.11.2 · Set the function generator beside the envelope
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| UI | accessibility | Should | L | scripted wasmtest | done |
+
+**Story.** As a player on the VIBE Box, I want the function generator on the GATE page beside the Easel envelope, with its times and its three depths on two F-key sets, so that I find the two envelopes together.
+
+**Requirements.**
+
+- **REQ-UI-032** (accessibility, Should, scripted wasmtest): GATE shall have a third tab, FUNCTION: F1 TIMES shows F.ATK, F.DEC, F.MODE, F2 DEPTHS shows F>PITCH, F>GATE, F>NOISE and F.DEC; the bipolar depths shall draw from the centre; step parameters shall show their step name; the panel shall write the three depths in words with their signs and draw the shape (a repeat for CYCLE, a hold for SUSTAINED); the lamp from ST.fg shall go through `rpui_lamp` (no more than about two bright-dark cycles a second, steady in MOTION CALM) and be paired with a true meter; the GATE HOME shall list the tab and its controls.
+- **REQ-UI-033** (accessibility, Should, scripted wasmtest): The overview texts of the SOUND and GATE pages shall stay readable: at most 11 rows (one column) and no row cut by the overview's width.
+
+**Also verifies.** REQ-UI-014, NFR-A11Y-003, NFR-A11Y-010.
+
+**Acceptance criteria.**
+
+```gherkin
+Given the GATE page on a VIBE Box
+When I tap the FUNCTION tab and press F2
+Then the encoders show F>PITCH, F>GATE, F>NOISE and F.DEC, and the lit key says DEPTHS
+  And F>PITCH and F>GATE draw from the centre and read +17.3 st or 0 with their sign
+  And F.MODE reads TRANSIENT, SUSTAINED or CYCLE
+  And the lamp does not flash faster than 2 Hz and the flash check passes, in MOTION FULL and CALM
+  And HOME lists FUNCTION, F.ATK F.DEC F.MODE and F>PITCH F>GATE F>NOISE
+```
+
+**Evidence (17 Dec 2026).** Edits in `rp_ui_pages.c` only (`body_func`, the tab tables, `GATE_HELP`). `gate-function.png`, `gate-function-depths.png` and `home-gate-function.png` were looked at: the labels fit and nothing overlaps. The lamp follows the ENVELOPE tab's pattern (`rpui_lamp`, 0.7). `tests/a11y/flash-check.sh` PASSED. A first GATE overview of 12 rows switched the SDK's overview to two narrow columns that cut the text; it was cut back to 11 rows.
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.6.11.2.a | GATE tab 3 FUNCTION with F1 TIMES / F2 DEPTHS; `body_func` (shape, depths in words, NOW lamp and meter) | UI | UI | scripted wasmtest | done |
+| T1.6.11.2.b | GATE help rows (TABS, F1 / F2, FUNCTION) | UI | UI | inspection | done |
+| T1.6.11.2.c | Screenshots `gate-function`, `gate-function-depths`, `home-gate-function` | UI | UI | scripted wasmtest | done |
+| T1.6.11.2.d | Run the gate (`tools/test.sh`, `build.sh check`, `flash-check.sh`) | UI | UI | unit test | done |
+
+###### S1.6.11.3 · Know both modules from the documents
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| DOCS | usability | Should | L | inspection | done |
+
+**Story.** As a player, I want the manual to say what the noise and the function generator are, where their controls are and how to use them, so that I can make a kick, a snare and a slow LFO without guessing.
+
+**Requirements.**
+
+- **REQ-DOCS-014** (usability, Should, inspection): The manual shall have sections 6.9 (noise after the 266) and 6.10 (function generator after the 281e), each with what it is, where its controls are, each control's range and sound, three recipes (kick, snare, CYCLE on the gate), what was left out and why the function generator has its own depths; the parameter reference, signal flow, glossary, DAW list, limitations and counts shall agree (57 parameters, 187 DAW parameters); QUICKSTART shall have a "make a kick" recipe; ADR 0023 shall record the decision.
+- **REQ-DOCS-015** (compliance, Should, inspection): FUTURE-MODULES, SUBMISSION and the README shall mark the noise source and the second envelope as done, keep the remaining candidates and claim nothing unverified.
+
+**Also verifies.** REQ-DOCS-013.
+
+**Acceptance criteria.**
+
+```gherkin
+Given docs/ after the change
+Then OPERATOR-MANUAL 6.9 and 6.10, 5.2, 5.3, 5.8, 10.6, 11, 12.1 and 13 give the same 57 parameters
+  And every relative link and image path in docs/ resolves
+  And no document says the instrument has no noise source
+```
+
+**Evidence (17 Dec 2026).** `docs/OPERATOR-MANUAL.md`, `docs/QUICKSTART.md`, `docs/FUTURE-MODULES.md`, `docs/SUBMISSION.md`, `README.md`, `docs/adr/0023-*.md`; the links and counts were checked by script on 17 Dec 2026.
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.6.11.3.a | Write manual 6.9 and 6.10 and update 5.2, 5.3, 5.8, 10.6, 11, 12.1, 13 | DOCS | DOCS | inspection | done |
+| T1.6.11.3.b | QUICKSTART recipe, FUTURE-MODULES, SUBMISSION, README | DOCS | DOCS | inspection | done |
+| T1.6.11.3.c | ADR 0023 | DOCS | DOCS | inspection | done |
+| T1.6.11.3.d | Check links, image paths and counts by script | DOCS | DOCS | inspection | done |
+
+##### F1.6.12 · The 606-style kit rebuilt with the noise and the function generator
+
+Sounds 31 to 35 (606 KICK, SNARE, HAT, CYMBAL, TOM) were rebuilt with NOISE and the function generator, following the owner's earlier request to keep an additive identity for the metal. 606 OPENHAT is unchanged. Added 17 Dec 2026. Source: `notes/noise-fg.md` 5. It supersedes the "no noise source" wording of REQ-OSC-022 and the kit numbers of S1.6.8.1 and S1.6.8.2, which stay below as the history of the first kit.
+
+###### S1.6.12.1 · Move the kit closer to the reference
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| DSP-OSC | performance | Should | M | unit test | done |
+
+**Story.** As a player, I want the kit's kick, snare, hat and cymbal rebuilt on the noise and the function generator, so that their measured misses shrink.
+
+**Requirements.**
+
+- **REQ-OSC-024** (functional, Should, unit test): The kit's sounds shall be rebuilt as follows and the pool's order kept: 606 KICK a sine (H1 alone) with F>PITCH about +30.4 st and F.DEC about 196 ms, ENV -> FM 25 and ENV -> LPG 50 in GATE mode; 606 SNARE a tone plus FLAT noise opened by F>NOISE 53 %, COMBO gate; 606 HAT the additive metal body (SERIES) plus HIGH noise; 606 CYMBAL the series at TUNE +12 st with less fold plus HIGH noise lifted by the function generator; 606 TOM the kick's recipe with F>PITCH +14 st over about 100 ms. 606 OPENHAT shall be unchanged. Nothing shall be a sample.
+- **REQ-OSC-025** (performance, Should, unit test): Each rebuilt voice shall be scored with the same measures as before (1/3-octave shape, centroid, decay times, line contrast, peak) and its cost shall not rise except as written down: kick start pitch 228 Hz (reference 226) with the click's high part gone in 4 - 8 ms (reference 5 - 10); snare 1 - 2 kHz band -9.4 / -9.7 / -9.6 dB (reference -8.5 / -9.5 / -8.3); hat cost 0.767 (from 0.951); cymbal cost 0.943 (from 1.518).
+
+**Also verifies.** REQ-OSC-023.
+
+**Acceptance criteria.**
+
+```gherkin
+Given each voice rendered alone at its chain note, at velocity 1
+When scored with `M606_OLD=<old binary> python3 tools/render/m606.py score`
+Then the kick's pitch runs 228 223 198 171 119 76 56 48 Hz (reference 226 217 202 150 100 85 56 47), the click is -12.2 dB (reference -12) and decays 18 / 30 / 64 ms (reference 17 / 20 / 84)
+  And the snare is -9.4 / -9.7 / -9.6 dB at 1131 / 1425 / 1795 Hz, shape 1.61, centroid 3761 Hz, cost 0.937 (before 0.907; the main miss is fixed, the cost is level)
+  And the hat band is -16.1 -9.0 -6.2 -4.3 -2.1 -2.1 -5.0 dB, centroid 5881 Hz, -20 dB at 38 ms, cost 0.767
+  And the cymbal is -17.4 / -15.7 / -7.9 dB at 2.85 / 3.59 / 4.53 kHz, shape 1.36, centroid 5702 Hz, cost 0.943
+  And the tom runs 188 to 93 Hz with -20 dB at 56 ms
+  And the open hat's cost is 0.972 as before
+Given `tests/native/test_factory.c` section 8
+Then each voice's peak, decay, centroid and pitch fall are inside their windows and the metal voices carry SERIES and HIGH noise
+```
+
+**Evidence (17 Dec 2026).** `test_factory` section 8; `notes/noise-fg.md` 5. Not met: the open hat. A search with noise found cost 0.877 but at a peak of -17 dBFS, 10 dB quieter and too quiet at LEVEL 1, so the old recipe was kept. Remaining misses: the hat's three lowest bands are 2 - 3 dB hot; the cymbal is 1 - 4 dB under the reference at 2.8 - 4.5 kHz; the snare's decay is a little longer at -6 dB; the gate is still a low pass only (OI-32).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.6.12.1.a | Search and round the recipes with noise and the function generator (`m606.py`) | DSP-OSC | VOICE | inspection | done |
+| T1.6.12.1.b | Write sounds 31 - 36 in `rp_factory.c` | DSP-OSC | VOICE | unit test | done |
+| T1.6.12.1.c | Update the kit checks in `test_factory` section 8 | DSP-OSC | VOICE | unit test | done |
+
+###### S1.6.12.2 · MOTM FULL's drums keep their balance
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| DSP-LPG | performance | Should | M | unit test | done |
+
+**Story.** As a player, I want MOTM FULL to keep its drum balance with the rebuilt kit, so that the song still matches the reference's mix.
+
+**Requirements.**
+
+- **REQ-QA-015** (performance, Should, unit test): With the rebuilt kit the drum track levels shall be snare 0.93, hat 0.92, cymbal 0.92, open hat 0.5, kick 1.0, the drums shall sit 1.9 - 2.3 dB under the bass in the drum sections (target 2 dB), 370 of 370 drum bars shall match the transcription with onsets within 2.2 ms of the grid, and the bass, its sweep and the drum pattern shall be unchanged.
+
+**Also verifies.** REQ-OSC-021.
+
+**Acceptance criteria.**
+
+```gherkin
+Given MOTM FULL rendered from row 8
+Then the drums are 1.9 - 2.3 dB under the bass in the drum sections
+  And 370 of 370 drum track-bars match, onsets within 2.2 ms of the grid
+  And the loudest section is -19.2 dBFS RMS and the true peak before the clipper is -1.8 dBFS (sample peak -1.8)
+  And sounds 1 - 30 and the bass are bit-identical to before
+```
+
+**Evidence (17 Dec 2026).** `test_factory` section 8; `notes/noise-fg.md` 5. Changed 17 Dec 2026: the drum balance, the loudest-section RMS and the peak of S1.6.7.3 (-19.1, -1.44) are replaced by these numbers. Not met: the loudest section is still 2 dB under the -17 dBFS target (OI-36). The kick is at LEVEL 1 and the bass sets the balance, so the rest is MASTER's job: MASTER +2 dB would put about 0.2 dB of the coincident peaks into the clipper.
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.6.12.2.a | Set the drum track levels and re-check the transcription and balance (`m606.py level`, `drums`) | DSP-LPG | VOICE | unit test | done |
+| T1.6.12.2.b | Re-run `test_factory` section 8 with the new kit | DSP-LPG | VOICE | unit test | done |
+
+###### S1.6.12.3 · Listen to the new kit
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| QA | usability | Should | M | listening test | in progress |
+
+**Story.** As the owner, I want to hear the noise, the function generator and the rebuilt kit, before and after, so that I can say whether the kit is closer to a 606.
+
+**Requirements.**
+
+- **REQ-QA-016** (usability, Should, listening test): The build shall provide `noise-fg-demo.wav`, `606-kit.wav`, `606-kit-before-after.wav`, `motm-ab-drums.wav`, `motm-full.wav` and `motm-full-fx.wav`, and the owner's checklist (`notes/noise-fg.md` 7); the owner shall judge them.
+
+**Also verifies.** REQ-QA-013.
+
+**Acceptance criteria.**
+
+```gherkin
+Given build/listen/ after `m606.py listen`
+When the owner listens
+Then the owner says whether LOW rumbles without hum and HIGH hisses without whistling, whether the FG sweep is smooth, whether the CYCLE LFO is even
+  And whether the kick is a punchy ~230 Hz "dmm", the snare's boxy band is gone, the hat is wider and still metallic, the cymbal less harsh
+  And whether the new kit is closer to a 606 everywhere
+```
+
+**Evidence (17 Dec 2026).** The files are listed in `notes/noise-fg.md` 7. Awaiting owner (OI-30). Nobody has listened to the noise, the function generator or the rebuilt kit.
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.6.12.3.a | Render the listening files | QA | QA | demo | done |
+| T1.6.12.3.b | Listen and answer (SRS OI-30) | QA | OWNER | listening test | ready |
 
 ### M2 · The Player
 
@@ -2826,7 +3194,7 @@ Then at step 5 the voice gets note-on 60 at that velocity
 
 **Requirements.**
 
-- **REQ-SEQ-007** (functional, Must, unit test): Any of the 49 track parameters shall be lockable per step, on up to 8 lock lanes per track per pattern.
+- **REQ-SEQ-007** (functional, Must, unit test): Any of the 57 track parameters shall be lockable per step, on up to 8 lock lanes per track per pattern.
 - **REQ-SEQ-008** (functional, Must, unit test): A lock on a step without a note trig shall form a trigless trig that applies locks without striking.
 
 **Acceptance criteria.**
@@ -3959,7 +4327,7 @@ Then it has a summary box, a quick start ('sound in 60 seconds'), one chapter pe
   And it names inspirations only as inspirations
 ```
 
-**Evidence (16 Dec 2026).** `docs/OPERATOR-MANUAL.md` (1896 lines, 13 chapters, each with an "In short" box; sections 10.4 to 10.6 and the song rows added 17 Dec, S5.3.1.2), `docs/QUICKSTART.md`, 40 screenshots in `docs/img/manual/` with alt text, parameter tables written row by row from `RP_PARAM[]` and `RP_FX_PARAM[]`. `notes/manual.md` lists 17 inconsistencies; three need a decision (OI-27, OI-28, OI-29). The readability pass against NFR-DOC (T5.3.1.1.f) is not done.
+**Evidence (16 Dec 2026).** `docs/OPERATOR-MANUAL.md` (2044 lines, 13 chapters, each with an "In short" box; sections 10.4 to 10.6 and the song rows added 17 Dec, S5.3.1.2; sections 6.9 and 6.10 and the NOISE and FUNCTION pictures added 17 Dec, S1.6.11.3), `docs/QUICKSTART.md`, 45 screenshots in `docs/img/manual/` with alt text, parameter tables written row by row from `RP_PARAM[]` and `RP_FX_PARAM[]`. `notes/manual.md` lists 17 inconsistencies; three need a decision (OI-27, OI-28, OI-29). The readability pass against NFR-DOC (T5.3.1.1.f) is not done.
 
 | Task | What | Domain | Owner | Verification | Status |
 |---|---|---|---|---|---|
@@ -3981,7 +4349,7 @@ Then it has a summary box, a quick start ('sound in 60 seconds'), one chapter pe
 **Requirements.**
 
 - **REQ-DOCS-012** (usability, Should, inspection): The manual shall give numbered steps, with every key name verified against `rp_ui_seq.c`, to play LANTERN and to play MOTM FULL from row 08 (and why STOP twice first is wrong); say that the factory song loads only into a fresh project and how to get one; describe exactly what F5 END does; keep A04 as the one-bar loop; explain the velocity sweep in one plain paragraph; and give each kit voice's known miss in an honest table.
-- **REQ-DOCS-013** (compliance, Should, inspection): The counts of factory content (36 sounds, banks A to D with 30 patterns in use, a 26-row song, 49 parameters per sound) shall be the same in every document, and a script shall check that the relative links and image paths in `docs/` resolve.
+- **REQ-DOCS-013** (compliance, Should, inspection): The counts of factory content (36 sounds, banks A to D with 30 patterns in use, a 26-row song, 57 parameters per sound) shall be the same in every document, and a script shall check that the relative links and image paths in `docs/` resolve.
 
 **Also verifies.** NFR-DOC-001, NFR-DOC-002, NFR-DOC-003
 
@@ -3995,7 +4363,7 @@ Then each step names a control that exists on that tab (K6, PATTERN, SONG, F5 BP
   And no document names the style reference's artist or track
 Given the six documents that state counts
 When the counts are grepped
-Then they agree: 36 sounds, 26 song rows, 49 parameters, banks A to D
+Then they agree: 36 sounds, 26 song rows, 57 parameters, banks A to D
 ```
 
 **Evidence (17 Dec 2026).** `docs/OPERATOR-MANUAL.md` sections 4.8, 5.7, 7.5, 7.6, 10.1, 10.3 to 10.6 and 13; `docs/QUICKSTART.md` (two recipes); the three screenshots `seq-song`, `seq-song-playing` (now the real rows) and the new `seq-song-row8`, regenerated with `docs/manual-shots/gen_shots.py` and looked at. A link and image-path check ran over `docs/` and `README.md`: all resolve. Not tried on a device or in the plugin.
@@ -4386,7 +4754,7 @@ Each line of the owner's brief, the requirements that answer it, the stories tha
 | **B08** | Leverage the Microsoft ISE Engineering Fundamentals Playbook | REQ-QA-002, REQ-QA-003, REQ-QA-004, REQ-DOCS-003, REQ-DOCS-004, REQ-DOCS-009, NFR-PERF-002, REQ-QA-007, REQ-QA-008 | S0.3.1.1, S0.3.2.1, S0.3.3.1, S0.4.2.1, S5.2.3.1, S5.2.3.2, S5.3.2.1 | inspection, scripted wasmtest, unit test, vibe-check | `docs/playbook/` (adopted, adapted, skipped), ADR 0001 - 0021, `playbook/retrospective.md`, two independent reviews. CI never ran (OI-16); the playbook itself could not be opened (OI-25). | done |
 | **B09** | Effects: only a spring reverb (Buchla) and an LA-2A compressor clone | REQ-FX-001, REQ-FX-002, REQ-FX-003, REQ-FX-004, REQ-FX-005, REQ-FX-006, REQ-FX-007, REQ-FX-008, REQ-UI-024, REQ-PLATFORM-009, NFR-PERF-001, NFR-RT-001, NFR-RT-003 | S4.1.1.1, S4.1.2.1, S4.2.1.1, S4.2.2.1, S4.2.3.1, S4.3.1.1, S4.3.2.1 | inspection, scripted wasmtest, unit test | `test_spring` (RT60 within 2 %), `test_comp`, `rp.h` / `rp_fx_params.c` inspection: nine effect parameters, two effects. Not heard yet (OI-18). | done, listening by owner |
 | **B10** | A matrix router; the keyboard pads toggle routes on and off | REQ-MOD-006, REQ-MOD-007, REQ-MOD-008, REQ-UI-002, REQ-UI-003, REQ-UI-004, REQ-UI-005, NFR-A11Y-001, NFR-A11Y-004, NFR-A11Y-005 | S2.1.1.1, S2.1.1.2, S2.1.2.1, S2.1.3.1 | scripted wasmtest, unit test | `test_voice`, `test_uiseq`, `uiseq-tour.json`, `nopads.json` (router by A / B / push, two-tap jack by touch). | done |
-| **B11** | An operator manual | REQ-DOCS-007, REQ-DOCS-008, NFR-DOC-001, NFR-DOC-002, NFR-DOC-003 | S5.3.1.1 | inspection | `docs/OPERATOR-MANUAL.md` (1896 lines, 13 chapters, 40 screenshots) and `docs/QUICKSTART.md` exist; `notes/manual.md` lists 17 inconsistencies (OI-27 - OI-29). The readability pass against NFR-DOC is not done (T5.3.1.1.f). | in progress |
+| **B11** | An operator manual | REQ-DOCS-007, REQ-DOCS-008, NFR-DOC-001, NFR-DOC-002, NFR-DOC-003 | S5.3.1.1 | inspection | `docs/OPERATOR-MANUAL.md` (2044 lines, 13 chapters, 45 screenshots) and `docs/QUICKSTART.md` exist; `notes/manual.md` lists 17 inconsistencies (OI-27 - OI-29). The readability pass against NFR-DOC is not done (T5.3.1.1.f). | in progress |
 | **B12** | Replicate the Music Easel features for the keyboard player mode | REQ-MOD-001, REQ-MOD-002, REQ-MOD-003, REQ-MOD-004, REQ-MOD-005, REQ-KEYS-001, REQ-KEYS-002, REQ-KEYS-003, REQ-KEYS-004, REQ-KEYS-005, REQ-UI-006, NFR-A11Y-001, NFR-A11Y-004, NFR-A11Y-006, NFR-RT-004, REQ-PLATFORM-021, REQ-UI-028 | S1.5.1.1, S1.5.2.1, S1.5.3.1, S1.5.4.1, S2.2.1.1, S2.2.2.1, S2.2.3.1, S2.2.4.1, S2.2.5.1, S2.3.3.4, S5.1.1.2 | scripted wasmtest, unit test | `test_mod` (envelope, pulser, random, sequential voltage source), `test_keys` (arpeggiator, hold, presets), `test_voice` (portamento). One deviation: OI-15. | done |
 | **B13** | Maximise rich woody harmonics | REQ-OSC-010, REQ-OSC-011, REQ-OSC-012, REQ-PLATFORM-008, REQ-OSC-014, REQ-OSC-015 | S1.3.1.1, S1.3.2.1, S1.6.3.1, S1.6.3.2 | demo, listening test, scripted wasmtest, unit test | `test_osc` wood and folder tests; `test_factory` (3571 checks) and the sound QA numbers in `notes/sound-qa.md`. Nobody has listened; listening files are in `build/listen/`: owner (OI-02, OI-22). | in progress, owner |
 | **B14** | A list of other modules, for consideration only if time allows | REQ-DOCS-011, REQ-MOD-009 | S6.1.1.1, S6.1.2.1 | inspection, unit test | `docs/FUTURE-MODULES.md` checked against the final contract on 16 Dec; the stretch module itself is deferred (S6.1.2.1). | done |
@@ -4394,10 +4762,11 @@ Each line of the owner's brief, the requirements that answer it, the stories tha
 | **B16** | Accessibility of the instrument's UI and of the documents is a first-class non-functional requirement | REQ-UI-001, REQ-PLATFORM-007, REQ-UI-005, REQ-UI-007, REQ-UI-008, REQ-UI-009, REQ-UI-011, REQ-UI-012, REQ-UI-013, REQ-UI-014, REQ-UI-015, REQ-UI-016, REQ-ART-001, REQ-ART-002, REQ-UI-021, REQ-UI-022, REQ-SEQ-021, REQ-UI-023, REQ-DOCS-007, REQ-DOCS-008, NFR-A11Y-001, NFR-A11Y-002, NFR-A11Y-003, NFR-A11Y-004, NFR-A11Y-005, NFR-A11Y-006, NFR-A11Y-008, NFR-A11Y-009, NFR-A11Y-010, NFR-A11Y-011, NFR-A11Y-012, NFR-DOC-001, NFR-DOC-002, NFR-DOC-003, NFR-A11Y-007, NFR-A11Y-013, REQ-PLATFORM-019, REQ-PLATFORM-022, REQ-QA-008, REQ-QA-009, REQ-UI-025, REQ-UI-026, REQ-UI-027, REQ-UI-028, REQ-UI-029, REQ-UI-030 | S0.2.2.1, S0.3.4.1, S1.6.2.1, S1.6.4.5, S2.1.3.1, S2.3.1.1, S2.3.3.1, S2.3.3.2, S2.3.3.3, S2.3.3.4, S2.3.4.1, S2.3.4.2, S2.3.4.3, S2.3.4.4, S2.4.1.1, S3.4.3.1, S3.4.4.1, S3.4.4.2, S5.1.1.2, S5.1.2.1, S5.2.3.2, S5.3.1.1 | demo, inspection, scripted wasmtest, unit test, vibe-check | Flash check PASSED; `nopads.json`; contrast table 8.2; MOTION CALM; SHIFT latch; SURE? / UNDO; review R01 - R24 fixed. Open: mascot on every page (OI-13); manual not yet checked (B11). | in progress, owner |
 | **B17** | A long factory demo song, in the general style of a reference the owner supplied (added 17 Dec 2026) | REQ-OSC-018, REQ-OSC-019, REQ-QA-011, REQ-DOCS-012 | S1.6.5.1, S1.6.5.2, S1.6.5.3, S5.3.1.2 | unit test, scripted wasmtest, listening test | `test_factory` 5a / 5b; `song-play.json`; `notes/demo-song.md`. Duration 228.9 s, peak -4.0 dBFS before the clipper. Nobody has listened (OI-30). | in progress, owner |
 | **B18** | Extend the MOTM demo to the whole segment, adding a 606 by additive synthesis with existing modules (added 17 Dec 2026) | REQ-LPG-014, REQ-LPG-015, REQ-OSC-020, REQ-OSC-021, REQ-OSC-022, REQ-OSC-023, REQ-QA-012, REQ-QA-013, REQ-DOCS-012, REQ-DOCS-013 | S1.6.7.1, S1.6.7.2, S1.6.7.3, S1.6.7.4, S1.6.8.1, S1.6.8.2, S1.6.8.3, S5.3.1.2 | unit test, scripted wasmtest, listening test, inspection | `test_factory` section 8; `notes/motm-full.md`. Sweep 0.036 oct rms per bar; drums 370 / 370 track-bars; the kit's misses listed (OI-32); 2 dB under the level target (OI-36). Nobody has listened (OI-30). | in progress, owner |
+| **B19** | Integrate the Buchla source of uncertainty for noise and the model 281e for the fast envelope (added 17 Dec 2026; the owner's words) | REQ-MOD-010, REQ-MOD-011, REQ-MOD-012, REQ-MOD-013, REQ-PLATFORM-023, REQ-QA-014, REQ-UI-031, REQ-UI-032, REQ-UI-033, REQ-OSC-024, REQ-OSC-025, REQ-QA-015, REQ-QA-016, REQ-DOCS-014, REQ-DOCS-015 | S1.6.9.1, S1.6.10.1, S1.6.10.2, S1.6.10.3, S1.6.11.1, S1.6.11.2, S1.6.11.3, S1.6.12.1, S1.6.12.2, S1.6.12.3 | unit test, scripted wasmtest, inspection, listening test | `test_mod`, `test_voice`, `test_store`, `test_factory`; the 105 old renders bit-identical; `tools/test.sh` ALL PASSED, `build.sh check` and `flash-check.sh` PASSED; screenshots in `docs/img/manual/`; ADR 0023. Nobody has listened (OI-30). | in progress, owner |
 
 ## 11. Open issues and validation
 
-Things the swarm cannot close alone. The first table is open (16 Dec 2026, 23 issues; OI-01 and OI-02 updated, and OI-30 to OI-37 added, 17 Dec: 31 open); the second is closed with its evidence. Each open issue says what, why it matters, what is needed and who.
+Things the swarm cannot close alone. The first table is open (16 Dec 2026, 23 issues; OI-01 and OI-02 updated, and OI-30 to OI-37 added, 17 Dec: 31 open; OI-35 closed and OI-38 added later that day: 31 open); the second is closed with its evidence. Each open issue says what, why it matters, what is needed and who.
 
 ### 11.1 Open
 
@@ -4426,14 +4795,14 @@ Things the swarm cannot close alone. The first table is open (16 Dec 2026, 23 is
 | OI-27 | **Changing the sound with encoder B has no SURE? and no UNDO** (`rp_ui.c` `set_sound`, also in FOCUS). One detent on any page replaces the track's sound and loses every edit of it (`notes/manual.md` item 1). | NFR-A11Y-012 (confirm before destroy) is not met for this action. A player with a tremor can lose a sound. | Decide: add SURE? / UNDO to a sound change when the sound has unsaved edits, or accept and keep the warning in the manual. | Owner decides; UI-CORE | S3.4.4.2, NFR-A11Y-012 |
 | OI-28 | **PLAY encoder 1 is CENTER, which is silent on 5 of the 8 kit sounds** (SCAN MIX is 0 on BONGO LO, WOODBLOCK, LOG BASS, KALIMBA and FOLD LEAD, so the scan window is not used). The first knob of the start page does nothing on track 1 (`notes/manual.md` item 2). | A first-time player turns the first knob and hears nothing change. | Give the kit SCAN MIX above 0, or put another value on PLAY encoder 1. | Owner decides; VOICE or UI-CORE | S2.3.1.1, S1.6.3.2 |
 | OI-29 | **Encoder pushes on the VIBE Box may play pads.** The firmware does not call `vibe_extras_own`, so on the Box the host may turn the pushes of encoders 1 - 4 into pads 1 - 4 (play track 1, or toggle step 1 on GRID). Unverified (`notes/manual.md` item 15). | It could toggle steps by accident on hardware. | Test on a device, or read the host code; then call `vibe_extras_own` or document it. | Owner (device); PLATFORM | S5.1.1.1, R-01 |
-| OI-30 | **Nobody has listened to LANTERN, the 606-style kit, MOTM FULL or the dark-range pass.** Everything about them is measured (renders of the real modules and the real wasm), not heard. | Brief lines B03, B13, B17 and B18 end with the owner's ears. The numbers cannot say whether the song is good, the snare is a snare, or the sweep follows the hand. | Listen to `build/listen/demo-song.wav`, `demo-song-dry.wav`, `606-kit.wav`, `motm-full.wav`, `motm-full-fx.wav`, `motm-ab-drums.wav`, `motm-ab-dark.wav`; answer the 12-point checklist (`notes/demo-song.md` 5) and the 11 questions (`notes/motm-full.md` 9). Plugin and Playground are untested too (OI-04). | Owner | S1.6.5.3, S1.6.7.4, S1.6.8.3, S1.6.6.1, R-14 |
-| OI-31 | **Engine limit: matrix route amounts cannot be locked.** Lock lanes hold sound parameters, not route amounts, so A04's hand sweep (the ENV -> LPG amount) cannot be written on steps. MOTM FULL works around it with velocity x LPG VEL, which makes velocity the sweep knob and takes it away from accents. | A lockable amount would let A04 itself carry the sweep and leave velocity free. | Decide whether to add a lockable "route amount" lane (FUTURE-MODULES FM-19). Needs an append-only contract change. | Owner decides; integrator | S1.6.7.2, `notes/motm-full.md` 7 |
-| OI-32 | **Engine limits behind the kit's misses.** (a) No audio-rate noise source: RANDOM is control rate, 50 Hz at most, so snare and hats are FM / AM / fold sidebands, grainier and more pitched than noise. (b) One envelope per voice: the kick's click cannot die faster than its pitch fall (click 26 ms against 10 ms; start pitch 165 Hz, not 226). (c) The vactrol is a low pass only: no high-pass or band-pass to carve the hats. | The biggest misses of S1.6.8.2 come from these. | Listen first (OI-30). If the misses matter: FUTURE-MODULES FM-20 (noise source) and FM-21 (a second envelope and a band-pass mode for percussion). | Owner decides | S1.6.8.2, `notes/motm-full.md` 6 and 7 |
+| OI-30 | **Nobody has listened to LANTERN, the noise, the function generator, the rebuilt 606-style kit, MOTM FULL or the dark-range pass.** Everything about them is measured (renders of the real modules and the real wasm), not heard. | Brief lines B03, B13, B17, B18 and B19 end with the owner's ears. The numbers cannot say whether the song is good, the snare is a snare, the sweep follows the hand, or LOW noise rumbles without hum. | Listen to `build/listen/demo-song.wav`, `demo-song-dry.wav`, `noise-fg-demo.wav`, `606-kit.wav`, `606-kit-before-after.wav`, `motm-full.wav`, `motm-full-fx.wav`, `motm-ab-drums.wav`, `motm-ab-dark.wav`; answer the 12-point checklist (`notes/demo-song.md` 5), the 11 questions (`notes/motm-full.md` 9) and the table in `notes/noise-fg.md` 7. Plugin and Playground are untested too (OI-04). | Owner | S1.6.5.3, S1.6.7.4, S1.6.8.3, S1.6.12.3, S1.6.6.1, R-14 |
+| OI-31 | **Engine limit: matrix route amounts cannot be locked.** Lock lanes hold sound parameters, not route amounts, so A04's hand sweep (the ENV -> LPG amount) cannot be written on steps. MOTM FULL works around it with velocity x LPG VEL, which makes velocity the sweep knob and takes it away from accents. The function generator's depths (F>PITCH, F>GATE, F>NOISE) are ordinary parameters and can be locked (S1.6.10.2), but the matrix routes still cannot. | A lockable amount would let A04 itself carry the sweep and leave velocity free. | Decide whether to add a lockable "route amount" lane (FUTURE-MODULES FM-19). Needs an append-only contract change. | Owner decides; integrator | S1.6.7.2, S1.6.10.2, `notes/motm-full.md` 7 |
+| OI-32 | **Engine limit behind the kit's remaining misses: the gate is a low pass only.** There is no high-pass or band-pass to carve the hats' low end; the hat's three lowest bands are 2 - 3 dB hot. (a) The missing audio-rate noise and (b) the single envelope per voice were removed on 17 Dec 2026 by the noise source and the function generator (S1.6.9.1, S1.6.10.1; the kick now starts at 228 Hz and its click dies in 4 - 8 ms). | The rest of the hat's miss comes from this. | Listen first (OI-30). If it matters: FUTURE-MODULES FM-21 (a band-pass or high-pass gate mode). | Owner decides | S1.6.8.2, S1.6.12.1, `notes/noise-fg.md` 5 |
 | OI-33 | **Engine limit: every song row restarts all tracks, and a row change jumps every sound setting at once.** Polymeter drift lasts one pass only; there is no slow glide between rows. LANTERN works around it with different probabilities per row and trigless lock trigs every second beat; a lock trig replaces all of a track's locks. | The slow arcs of a long piece cost many locks, and the polymeter cannot run on across rows. | Decide whether a row may continue the tracks without restarting, and whether sound settings may glide between rows. | Owner decides; SEQ | S1.6.5.1, `notes/demo-song.md` 7 |
 | OI-34 | **One END control, two songs; the host cannot reach row 8.** The SONG tab's F5 END keeps one END at most: pressing it removes every END and sets one on the cursor row unless that row had it. The factory song has two (rows 7 and 26), and F5 cannot bring both back, so the advice in the notes (press F5 on row 7 and on row 26) does not work. Losing row 7's END makes LANTERN run on into MOTM FULL; losing row 26's changes nothing, because the last row ends the song. A host transport stops at the first END (`locate()`), so it cannot reach row 8. | A player can lose the end of LANTERN by accident; DAW users cannot start MOTM FULL. | Decide: allow many ENDs, add a "start row" field, or make the second piece a second song. Until then the manual (5.7, 10.4) tells players what F5 does. | Owner decides; UI-SEQ and SEQ | S3.4.4.2, S1.6.7.3, `notes/motm-full.md` 7 |
-| OI-35 | **SERIES is not a DAW automation parameter** (`daw` flag 0 in `rp_params.c`; the Editor list is unchanged). | A DAW user cannot automate the full-saw switch that MOTM ACID, FULL SAW, AIR and three kit voices depend on. | Decide whether SERIES takes one of the 26 per-track DAW slots (`notes/platform.md`). | Owner decides; PLATFORM | S1.6.4.5 |
-| OI-36 | **MOTM FULL's loudest section is 2 dB under target.** The full-kit section is -19.1 dBFS RMS against about -17. The kit is at its maximum level, and with the 2 dB drum balance held the coincident kick, snare and cymbal hits set the true peak at -1.44 dBFS. Raising everything 2 dB puts those peaks into the soft clipper, which the reference does too (its kick clips). | It may sound quiet next to LANTERN (-17.4 dBFS in its loudest row) and A04. | Listen (OI-30). If wanted, raise MASTER by 2 dB (about 99 %) and let the clipper take the kick's tips; or decide that is not acceptable. | Owner | S1.6.7.3, `notes/motm-full.md` 5 |
+| OI-36 | **MOTM FULL's loudest section is 2 dB under target.** With the rebuilt kit the loudest section is -19.2 dBFS RMS against about -17 (it was -19.1). The kick is at its maximum level and the bass sets the balance (the drums sit 1.9 - 2.3 dB under it, target 2 dB); the coincident kick and snare hits set the true peak before the clipper at -1.8 dBFS. MASTER +2 dB would put only about 0.2 dB of those peaks into the clipper. | It may sound quiet next to LANTERN (-17.4 dBFS in its loudest row) and A04. | Listen (OI-30). If wanted, raise MASTER by 2 dB (about 99 %); or decide that is not acceptable. | Owner | S1.6.7.3, S1.6.12.2, `notes/noise-fg.md` 5 |
 | OI-37 | **The factory song reaches only fresh projects.** The factory content loads only when no saved project exists, and there is no "load factory project" command in the UI. A project saved before LANTERN keeps its old three-row song. On the phone player RESET PROJECT... starts fresh; on a device the project is the files under `rp/`. | Players with a saved project will not find LANTERN or MOTM FULL in the song tab. | Decide whether to add a "restore the factory song" command (needs a UI place and a SURE? / UNDO). The manual (10.5) says how to get a fresh project. | Owner decides; PLATFORM and UI-SEQ | S1.6.5.1, S5.3.1.2, `notes/demo-song.md` 7 |
+| OI-38 | **606 OPENHAT is unchanged and plays as a quiet tick.** A search with noise found a better shape (cost 0.877) but only at a peak of -17 dBFS, 10 dB quieter and too quiet even at LEVEL 1, so the old additive recipe (cost 0.972) was kept; it sits at track level 0.5 in MOTM FULL. | The open hat is the one kit voice the noise and the function generator did not improve. | Listen (OI-30); if it is wanted, a louder noise recipe needs a way to restore the level (a higher LEVEL range, or a second gate flavour: FUTURE-MODULES FM-02). | Owner decides; VOICE | S1.6.12.1, `notes/noise-fg.md` 5 |
 
 ### 11.2 Closed
 
@@ -4444,6 +4813,7 @@ Things the swarm cannot close alone. The first table is open (16 Dec 2026, 23 is
 | OI-09 | **Target numbers (†).** | Closed: each module's notes gave measured numbers; they are in the Evidence lines. The † values stay as the thresholds the tests use. |
 | OI-11 | **Contract comment on the number of A:B conditions.** | Closed: `rp.h` corrected to 35 (`notes/integration.md`). |
 | OI-14 | **MIDI channels.** | Closed in the build: OMNI is the default, MULTI is a mode (ADR 0020, supersedes ADR 0015). The owner may still veto. |
+| OI-35 | **SERIES was not a DAW automation parameter.** | Closed 17 Dec 2026: `daw` flag 1 on SERIES, NOISE, F.DEC, F>PITCH, F>GATE and F>NOISE; the DAW map has 18 parameters per track (187 in all) and still fits VIBE_MAX_PARAMS (S1.6.10.3). |
 | OI-19 | **Parameter locks on the VIBE Box.** | Closed: the F1 LOCK latch on SEQ GRID and STEP; `box-locks.json` and `test_uiseq` `test_box_locks` pass. |
 
 ## 12. Risk register
@@ -4498,6 +4868,8 @@ All functional requirements by domain. The Status column is the status of the re
 | REQ-DOCS-011 | A ranked list of candidate modules shall be kept in `docs/FUTURE-MODULES.md`; none is in scope unless the owner says so. | functional | Should | inspection | S6.1.1.1 | B14 | done |
 | REQ-DOCS-012 | The manual shall give verified steps to play LANTERN and MOTM FULL, how to get a fresh project, what F5 END does, and each kit voice's known miss. | usability | Should | inspection | S5.3.1.2 | B11, B16, B17, B18 | done |
 | REQ-DOCS-013 | Factory content counts shall agree in every document, and the links and image paths in `docs/` shall resolve (checked by script). | compliance | Should | inspection | S5.3.1.2 | B11 | done |
+| REQ-DOCS-014 | The manual shall have sections 6.9 and 6.10 for the noise and the function generator (controls, ranges, three recipes, what was left out, why own depths), with the reference, signal flow, glossary, DAW list and counts in step; QUICKSTART shall have a kick recipe; ADR 0023 shall record the decision. | usability | Should | inspection | S1.6.11.3 | B19 | done |
+| REQ-DOCS-015 | FUTURE-MODULES, SUBMISSION and the README shall mark the noise source and the second envelope as done, keep the remaining candidates and claim nothing unverified. | compliance | Should | inspection | S1.6.11.3 | B19 | done |
 
 ### REQ-FX
 
@@ -4555,6 +4927,10 @@ All functional requirements by domain. The Status column is the status of the re
 | REQ-MOD-007 | Each route shall be ON or OFF and have a bipolar amount of -100..+100; an OFF route contributes nothing. | functional | Must | unit test | S2.1.1.1 | B10 | done |
 | REQ-MOD-008 | The envelope shall reach the low pass gate only through the matrix route ENV -> LPG (no hard-wired path). | functional | Must | unit test | S2.1.1.2 | B10, B03 | done |
 | REQ-MOD-009 | Stretch modules shall be started only after M5 is complete and with the owner's approval. | constraint | Could | inspection | S6.1.2.1 | B14, B15 | deferred |
+| REQ-MOD-010 | Each track shall have a noise source (NOISE, N.COLOR) mixed into the gate's input, with a repeatable per-track generator separate from RANDOM. | functional | Should | unit test | S1.6.9.1 | B19 | done |
+| REQ-MOD-011 | The noise colours shall be -3, 0 and +3 dB per octave within 0.5 dB from 50 Hz to 15 kHz, at the same RMS, independent between tracks. | performance | Should | unit test | S1.6.9.1 | B19 | done |
+| REQ-MOD-012 | Each track shall have a function generator (F.ATK, F.DEC 1 ms to 10 s, F.MODE TRANSIENT / SUSTAINED / CYCLE) started by RP_ENV_TRIG's events, with ST.fg. | functional | Should | unit test | S1.6.10.1 | B19 | done |
+| REQ-MOD-013 | The function generator shall act through lockable depths F>PITCH (plus or minus 48 st), F>GATE and F>NOISE; the matrix shall stay 8 x 8. | functional | Should | unit test | S1.6.10.2 | B19 | done |
 
 ### REQ-OSC
 
@@ -4581,8 +4957,10 @@ All functional requirements by domain. The Status column is the status of the re
 | REQ-OSC-019 | LANTERN shall stop at its END after 228.9 s, peak -4.0 dBFS before the clipper, loudest rows -17.4 / -17.2 dBFS RMS, no gap, silence after the END. | performance | Should | scripted wasmtest | S1.6.5.2 | B17 | done |
 | REQ-OSC-020 | The factory project shall hold C01 - C16 and D01 - D03 (MOTM FULL, 74 bars at 95.9 bpm) on song rows 8 - 26 with an END on row 26 and the drums on their own tracks. | functional | Should | unit test | S1.6.7.3 | B18 | done |
 | REQ-OSC-021 | MOTM FULL from row 8 shall stop at its END after 185.2 s, peak -1.44 dBFS before the clipper, RMS -19.7 dBFS, drums 370 / 370 track-bars right, silence after the END. | performance | Should | scripted wasmtest | S1.6.7.3 | B18 | done |
-| REQ-OSC-022 | The factory pool shall be appended with sounds 31 - 36 (606 KICK, SNARE, HAT, OPENHAT, CYMBAL, TOM), made only from existing modules, in GATE mode, with no noise source and no sample. | functional | Should | unit test | S1.6.8.1 | B18 | done |
+| REQ-OSC-022 | The factory pool shall be appended with sounds 31 - 36 (606 KICK, SNARE, HAT, OPENHAT, CYMBAL, TOM), made only from existing modules, in GATE mode, with no sample (the first kit also had no noise source; rebuilt with NOISE and the function generator: REQ-OSC-024). | functional | Should | unit test | S1.6.8.1 | B18 | done |
 | REQ-OSC-023 | Each kit voice shall be scored against the reference and its biggest miss written down in the notes and the manual. | usability | Should | inspection | S1.6.8.2 | B18 | done |
+| REQ-OSC-024 | The kit's kick, snare, hat, cymbal and tom shall be rebuilt with NOISE and the function generator; the open hat shall be unchanged; no samples. | functional | Should | unit test | S1.6.12.1 | B19 | done |
+| REQ-OSC-025 | Each rebuilt voice shall be scored with the reference's measures and its before and after values written down (kick 228 Hz start, snare 1 - 2 kHz at -9.4 to -9.7 dB, hat cost 0.767, cymbal cost 0.943). | performance | Should | unit test | S1.6.12.1 | B19 | done |
 
 ### REQ-PLATFORM
 
@@ -4610,6 +4988,7 @@ All functional requirements by domain. The Status column is the status of the re
 | REQ-PLATFORM-020 | The command ring shall never drop a critical command (note off, all off, stop, pedal up) and shall coalesce bend and pressure. | functional | Must | unit test | S0.2.3.2 | B01, B15 | done |
 | REQ-PLATFORM-021 | The sustain pedal (CC 64 and the pedal switch) shall hold notes; pedal up shall release them. | functional | Should | unit test | S5.1.1.2 | B01, B12 | done |
 | REQ-PLATFORM-022 | The saved project shall also hold the place on the screen, the MIDI mode and MOTION. | functional | Should | scripted wasmtest | S5.1.2.1 | B01, B16 | done |
+| REQ-PLATFORM-023 | Parameters 49 to 56 shall be appended (57 in all); older project files shall load with them at their defaults; the DAW map shall list 18 per track within 256. | compliance | Must | unit test | S1.6.10.3 | B19 | done |
 
 ### REQ-QA
 
@@ -4628,6 +5007,9 @@ All functional requirements by domain. The Status column is the status of the re
 | REQ-QA-011 | The build shall render listening files of LANTERN and a 12-point checklist; the owner shall judge them. | usability | Should | listening test | S1.6.5.3 | B17 | in progress |
 | REQ-QA-012 | The build shall render `motm-full.wav`, `motm-full-fx.wav` and `motm-ab-drums.wav` and an 11-question checklist; the owner shall judge them. | usability | Should | listening test | S1.6.7.4 | B18 | in progress |
 | REQ-QA-013 | The build shall render `606-kit.wav`; the owner shall judge the kit. | usability | Should | listening test | S1.6.8.3 | B18 | in progress |
+| REQ-QA-014 | Sounds 1 - 30, A01 - A04 and B01 - B07 shall render bit-identically before and after the noise and the function generator (105 renders). | compliance | Must | unit test | S1.6.10.3 | B19 | done |
+| REQ-QA-015 | With the rebuilt kit MOTM FULL's drums shall sit 1.9 - 2.3 dB under the bass, 370 of 370 drum bars right, onsets within 2.2 ms. | performance | Should | unit test | S1.6.12.2 | B19 | done |
+| REQ-QA-016 | The build shall provide the noise, kit and MOTM listening files and the owner's checklist; the owner shall judge them. | usability | Should | listening test | S1.6.12.3 | B19 | in progress |
 
 ### REQ-SEQ
 
@@ -4639,7 +5021,7 @@ All functional requirements by domain. The Status column is the status of the re
 | REQ-SEQ-004 | The sequencer shall follow the host transport (play, stop, tempo, position) when there is one, and its own tempo (30 - 300 BPM) when there is none. | functional | Must | scripted wasmtest | S3.1.1.2 | B04 | done |
 | REQ-SEQ-005 | Tempo shall be global or per pattern (`RP.tempo_per_pattern`). | functional | Should | unit test | S3.1.1.2 | B04 | done |
 | REQ-SEQ-006 | Each track shall have up to 64 steps; a note trig has note, velocity, length (0.25 - 63.5 steps or INF), slide and accent. | functional | Must | unit test | S3.1.2.1 | B04 | done |
-| REQ-SEQ-007 | Any of the 49 track parameters shall be lockable per step, on up to 8 lock lanes per track per pattern. | functional | Must | unit test | S3.1.2.2 | B04 | done |
+| REQ-SEQ-007 | Any of the 57 track parameters shall be lockable per step, on up to 8 lock lanes per track per pattern. | functional | Must | unit test | S3.1.2.2 | B04 | done |
 | REQ-SEQ-008 | A lock on a step without a note trig shall form a trigless trig that applies locks without striking. | functional | Must | unit test | S3.1.2.2 | B04 | done |
 | REQ-SEQ-009 | Trigs shall support the conditions FILL, PRE, NEI, 1ST (each with its inverse), 21 probability values from 1 % to 99 %, and the 35 A:B ratios with B = 2..8. | functional | Must | unit test | S3.1.3.1 | B04 | done |
 | REQ-SEQ-010 | Each trig shall have micro timing of -23..+23 in 1/24 steps. | functional | Should | unit test | S3.1.3.2 | B04 | done |
@@ -4692,4 +5074,7 @@ All functional requirements by domain. The Status column is the status of the re
 | REQ-UI-028 | The KEYS page shall show a touch keyboard that plays notes. | accessibility | Should | scripted wasmtest | S2.3.3.4 | B12, B16 | done |
 | REQ-UI-029 | Destructive actions shall ask SURE? within 3 s, and one UNDO shall restore the state before the last one. | accessibility | Should | scripted wasmtest | S3.4.4.2 | B04, B16 | done |
 | REQ-UI-030 | SOUND · SCAN shall offer SERIES on F2 by encoder and touch alone, state it in words and in %, and list it in HOME. | accessibility | Should | scripted wasmtest | S1.6.4.5 | B02, B16 | done |
+| REQ-UI-031 | SOUND shall have a NOISE tab (NOISE, N.COLOR, F>NOISE) reachable without pads or keys, stating its state in words, with a still chart. | accessibility | Should | scripted wasmtest | S1.6.11.1 | B16, B19 | done |
+| REQ-UI-032 | GATE shall have a FUNCTION tab (F1 TIMES, F2 DEPTHS) with bipolar depths from the centre, step names, depths in words and a lamp that obeys the smoothing helper. | accessibility | Should | scripted wasmtest | S1.6.11.2 | B16, B19 | done |
+| REQ-UI-033 | The SOUND and GATE overviews shall stay at 11 rows with no row cut. | accessibility | Should | scripted wasmtest | S1.6.11.2 | B16, B19 | done |
 

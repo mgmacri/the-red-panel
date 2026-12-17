@@ -3,13 +3,13 @@
 A West Coast instrument for the VIBE FM: eight monophonic voices – a harmonic oscillator, a modulation oscillator, a
 wavefolder and a "wood" body into a vactrol low pass gate – patched through an 8 × 8 matrix from the pads, played from an
 Easel-style keyboard and a 64-step sequencer with parameter locks, trig conditions and a song mode. Two effects: a spring
-reverb and an optical levelling amplifier. Plain C, compiled to one `.wasm` that runs in the VIBE FM VST plugin, in the
+reverb and an optical levelling amplifier. Each voice also has a noise source (LOW, FLAT or HIGH, after the Buchla 266's noise outputs) and a second envelope, a function generator after one channel of the Buchla 281e, with its own depths for pitch, gate and noise. A voice has 57 parameters. Plain C, compiled to one `.wasm` that runs in the VIBE FM VST plugin, in the
 browser and on the VIBE FM hardware. Built with the VIBE FM SDK.
 
 It ships with 36 factory sounds, 30 factory patterns in banks A to D and a 26-row song: the demo song LANTERN (3 min 49 s,
 rows 1-7), MOTM FULL (a 3 min 5 s song of the whole segment of a reference recording of a resonant low pass gate, rows
 8-26, with its filter sweep written into the notes' velocities), and a 606-style drum kit made by additive synthesis from
-the instrument's own modules: no noise source, no samples. The factory song loads into a fresh project only. All of it is
+the instrument's own modules (the additive oscillator, the noise source and the function generator): no samples. The factory song loads into a fresh project only. All of it is
 checked by measurement and tests; nobody has listened to it yet. See `docs/OPERATOR-MANUAL.md` sections 10.4 to 10.6.
 
 ## Build

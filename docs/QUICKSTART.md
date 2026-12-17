@@ -28,6 +28,13 @@ Your work saves itself 3 s after each edit, and with the DAW project.
 | 7 | **K6**, **F1 LOCK**, then **encoder 1** | Only the cursor step gets more FOLD. **F1** again lets go. |
 | 8 | **HOME** | The list of every control on this page. **HOME** again closes it. |
 
+## Make a kick
+
+1. Choose a track with **A**. Turn **B** to **606 KICK** (sound 31). Press **F4 STRIKE**: it plays.
+2. **K2** (GATE), tap the **FUNCTION** tab, press **F2 DEPTHS**.
+3. Turn **encoder 1** (F>PITCH): the note starts higher and falls further. Turn **encoder 4** (F.DEC): a longer or shorter fall. The factory kick sits at about +30 st and 200 ms.
+4. Manual section 6.10 has the full recipe, and a snare with noise.
+
 ## Hear the acid patch
 
 1. **K6**, tap the **PATTERN** tab, turn **DATA** to **A04**, press **F5 BPM/PAT** (its own tempo, 95.9 BPM), then **PLAY**.

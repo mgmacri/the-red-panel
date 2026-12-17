@@ -17,6 +17,8 @@ Firmware version 0.1.0 · December 2026 · for VIBE FM VST, the browser emulator
 4. [A guided first session](#4-a-guided-first-session)
 5. [Reference: pages and parameters](#5-reference-pages-and-parameters)
 6. [The voice explained](#6-the-voice-explained)
+   - [6.9 Noise (after the Buchla 266 Source of Uncertainty)](#69-noise-after-the-buchla-266-source-of-uncertainty)
+   - [6.10 Function generator (after the Buchla 281e)](#610-function-generator-after-the-buchla-281e)
 7. [The sequencer for Digitakt users](#7-the-sequencer-for-digitakt-users)
 8. [The Easel keyboard mode (KEYS)](#8-the-easel-keyboard-mode-keys)
 9. [Effects](#9-effects)
@@ -29,7 +31,8 @@ Firmware version 0.1.0 · December 2026 · for VIBE FM VST, the browser emulator
 
 > **In short**
 > - Eight monophonic voices, one per track.
-> - One voice: harmonic oscillator, wavefolder, wood body, low pass gate.
+> - One voice: harmonic oscillator, wavefolder, wood body, a noise source, low pass gate.
+> - Two envelopes: the Easel-style ENV and a second, faster function generator (FG).
 > - An 8 × 8 matrix patches the modulation.
 > - A 64-step sequencer plays it, with locks, conditions and a song.
 > - A spring reverb and a levelling amplifier finish the sound.
@@ -37,7 +40,7 @@ Firmware version 0.1.0 · December 2026 · for VIBE FM VST, the browser emulator
 **The instrument in five lines.**
 
 1. THE RED PANEL has eight tracks. Each track plays one note at a time.
-2. A track's voice is a harmonic oscillator with eight harmonics, a wavefolder, a "wood" body and a low pass gate with a slow vactrol.
+2. A track's voice is a harmonic oscillator with eight harmonics, a wavefolder, a "wood" body and a low pass gate with a slow vactrol. A noise source (after the Buchla 266) mixes in beside the oscillator. A second envelope, a function generator (after the Buchla 281e), can bend the pitch, open the gate and open the noise.
 3. A matrix of 8 sources × 8 destinations patches envelopes, random voltages and pressure into the voice.
 4. A 64-step sequencer with parameter locks, trig conditions, 64 patterns and a song plays the eight tracks.
 5. Every track sends into a spring reverb. The whole mix goes through a levelling amplifier.
@@ -57,12 +60,14 @@ The diagram reads left to right. The list under it says the same thing in order.
  keys / MIDI / DAW / sequencer
           |
           v
- HARMONIC OSC --> SCAN --> AM --> WAVEFOLDER --> WOOD --> LOW PASS GATE --> LEVEL, PAN
- (H1 .. H8)      window    ^                     body     ^  strike from       |
-                           |                              |  the note          | SEND
-                      MOD OSC (FM, AM)                    |                    v
-                                                ENV through the matrix     SPRING
-                                                                               |
+ HARMONIC OSC --> SCAN --> AM --> WAVEFOLDER --> WOOD --> (+) --> LOW PASS GATE --> LEVEL, PAN
+ (H1 .. H8)      window    ^                     body      ^  ^  strike from       |
+        ^                  |                               |  |  the note          | SEND
+        | F>PITCH     MOD OSC (FM, AM)         NOISE, N.COLOR |  |                   v
+        |                                      (x F>NOISE)   |  ENV through the   SPRING
+        |                                           ^        |  matrix; F>GATE        |
+        +------------------ FUNCTION GENERATOR -----+--------+  from the FG           |
+                            (F.ATK, F.DEC, F.MODE)                                     |
  8 tracks summed + spring return --> LEVELLER --> MASTER --> soft clip --> out L / R
 ```
 
@@ -70,10 +75,12 @@ The diagram reads left to right. The list under it says the same thing in order.
 2. The harmonic oscillator makes eight harmonics. The scan window chooses which ones sound.
 3. The mod oscillator can modulate the pitch (FM) and the level (AM).
 4. The wavefolder adds bright harmonics. The wood body adds a resonant wooden tone.
-5. The low pass gate opens on each note (the strike) and closes slowly. The envelope reaches it only through the matrix.
-6. Each track has a level, a pan and a send to the spring reverb.
-7. The eight tracks and the spring return are summed. The levelling amplifier evens the level.
-8. The master level follows. A soft clip above 90 % of full scale protects the output.
+5. The noise source (NOISE, N.COLOR) is added to the tone just before the gate. The gate treats it like the oscillator.
+6. The function generator runs beside the envelope on the same trigger. It can bend the pitch (F>PITCH), open the gate (F>GATE) and open the noise (F>NOISE). It is not a matrix source.
+7. The low pass gate opens on each note (the strike) and closes slowly. The envelope reaches it only through the matrix.
+8. Each track has a level, a pan and a send to the spring reverb.
+9. The eight tracks and the spring return are summed. The levelling amplifier evens the level.
+10. The master level follows. A soft clip above 90 % of full scale protects the output.
 
 ## 2. Getting it running
 
@@ -488,7 +495,7 @@ only when S.MIX is above 0 % (6.2).
 
 ### 5.2 SOUND (K1)
 
-**What it is for:** the oscillator side of the voice. **Tabs:** HARMONICS · SCAN · TIMBRE · MOD OSC · PITCH/MIX.
+**What it is for:** the oscillator side of the voice, and its noise. **Tabs:** HARMONICS · SCAN · TIMBRE · MOD OSC · PITCH/MIX · NOISE.
 
 Soft keys on every SOUND tab: F3 `-`, **F4 STRIKE**, **F5 MUTE**, F6 `-`. **F1 / F2** choose which values the encoders show.
 
@@ -499,6 +506,7 @@ Soft keys on every SOUND tab: F3 `-`, **F4 STRIKE**, **F5 MUTE**, F6 `-`. **F1 /
 | TIMBRE | FOLD | SYM | WOOD | W.TONE | – |
 | MOD OSC | M.RANGE | M.RATE | M.SHAPE | FM or AM | FM / AM |
 | PITCH/MIX | TUNE (LEVEL) | FINE (PAN) | PORTA (SEND) | – | PITCH / MIX |
+| NOISE | NOISE | N.COLOR | F>NOISE | – | – |
 
 **Pads (VIBE FM):** 1–8 play the tracks, 9–16 mute them. **Without pads:** nothing is missing.
 
@@ -514,16 +522,24 @@ Soft keys on every SOUND tab: F3 `-`, **F4 STRIKE**, **F5 MUTE**, F6 `-`. **F1 /
 
 ![SOUND MOD OSC: a sine wave picture, RANGE HIGH with the words audio rate: ratio, and FM and AM meters. Values M.RANGE HIGH, M.RATE 1:1.59, M.SHAPE 0 %, FM 20 %. Keys FM (lit) and AM.](img/manual/sound-modosc.png)
 
-![SOUND PITCH/MIX: a PITCH panel reading 0 st, FINE 0 ct, PORTAMENTO OFF, and a MIX panel with bars for LEVEL, PAN and SEND. Values TUNE 0 st, FINE 0 ct, PORTA OFF; the fourth cell is empty. Keys PITCH (lit) and MIX.](img/manual/sound-pitch-mix.png)
+![SOUND PITCH/MIX: a PITCH panel reading 0 st, FINE 0 ct, PORTAMENTO OFF, and a MIX panel with bars for LEVEL, PAN and SEND. Values TUNE 0 st, FINE 0 ct, PORTA OFF; the fourth cell is empty. Keys PITCH (lit) and MIX. The tab row now has six tabs; the last is NOISE.](img/manual/sound-pitch-mix.png)
+
+**NOISE** is the last SOUND tab. Tap it on the VIBE Box (the touch tab row), or use FOCUS, or **◀ ▶** on the VIBE FM. Its three values are **encoder 1 NOISE** (the level; OFF means no noise), **encoder 2 N.COLOR** (LOW, FLAT or HIGH, one step per detent) and **encoder 3 F>NOISE** (how much the function generator opens the noise; 0 % = steady). Encoder 4 and the soft keys F1, F2, F3 and F6 are dim dashes. The panel draws the colour as a line on a chart from 20 Hz to 20 kHz (LOW falls to the right, FLAT is level, HIGH rises) and says the state in words: `NOISE IS ON` or `NOISE IS OFF`, the colour name, `more bass` / `even hiss` / `more top`, and the slope in dB per octave. The picture does not flash. Section 6.9 explains the module.
+
+![SOUND NOISE: a chart of the noise colour from 20 Hz to 20 kHz with an orange line rising to the right, and the word HIGH at the top right. The right panel INTO THE GATE reads LEVEL -8.9 dB, NOISE IS ON, HIGH more top, +3 dB per octave, with the oscillator. Values NOISE -8.9 dB, N.COLOR HIGH, F>NOISE 0 %; the fourth cell is empty. Keys STRIKE and MUTE.](img/manual/sound-noise.png)
+
+![HOME on SOUND, NOISE tab: the controls overview. Rows ENCODER 1-4, TABS (HARMONICS SCAN TIMBRE MOD OSC PITCH/MIX NOISE), F1 / F2, SERIES NOISE (SCAN F2: SERIES; NOISE tab: NOISE, N.COLOR, F>NOISE), F4 / F5, A / B / DATA, LOCK S5, SHIFT, FOCUS, RETURN, PADS / < >.](img/manual/home-sound-noise.png)
 
 ### 5.3 GATE (K2)
 
-**What it is for:** the low pass gate and the envelope. **Tabs:** LOW PASS GATE · ENVELOPE.
+**What it is for:** the low pass gate and the two envelopes. **Tabs:** LOW PASS GATE · ENVELOPE · FUNCTION.
 
 | Tab | Encoder 1 | Encoder 2 | Encoder 3 | Encoder 4 | F1 / F2 |
 |---|---|---|---|---|---|
 | LOW PASS GATE | MODE | GATE | DECAY | RESO or VEL | RESO / VEL |
 | ENVELOPE | ATTACK | SUSTAIN | E.DECAY | E.MODE or E.TRIG | MODE / TRIG |
+| FUNCTION, F1 TIMES | F.ATK | F.DEC | F.MODE | – | TIMES / DEPTHS |
+| FUNCTION, F2 DEPTHS | F>PITCH | F>GATE | F>NOISE | F.DEC | TIMES / DEPTHS |
 
 Soft keys: F3 `-`, **F4 STRIKE** (watch the lamp), **F5 MUTE**, F6 `-`.
 **Pads (VIBE FM):** 1–8 play the tracks, 9–16 mute them. **Without pads:** nothing is missing.
@@ -531,6 +547,14 @@ Soft keys: F3 `-`, **F4 STRIKE** (watch the lamp), **F5 MUTE**, F6 `-`.
 ![GATE LOW PASS GATE while F4 is held: a curve titled VACTROL RESPONSE labelled COMBO, and a LAMP panel. Values MODE COMBO, GATE 0 %, DECAY 62 %, RESO 40 %. RESO and STRIKE are lit.](img/manual/gate-lpg-strike.png)
 
 ![GATE ENVELOPE: an attack-decay shape labelled TRANSIENT, a NOW lamp and the word KEY. Values ATTACK 6.7 ms, SUSTAIN 0 ms, E.DECAY 72 ms, E.MODE TRANSIENT. Keys MODE (lit) and TRIG.](img/manual/gate-envelope.png)
+
+**FUNCTION** sits beside ENVELOPE, so the two envelopes are found together. Tap the third tab. **F1 TIMES** shows **encoder 1 F.ATK**, **encoder 2 F.DEC** and **encoder 3 F.MODE**. **F2 DEPTHS** shows **encoder 1 F>PITCH**, **encoder 2 F>GATE**, **encoder 3 F>NOISE** and, as a help while you set them, **encoder 4 F.DEC** again. The lit soft key says which set you are on. F3 and F6 are dim dashes. The left panel draws the shape (a straight rise, a curved fall; a repeat when F.MODE is CYCLE, a flat top when it is SUSTAINED) and writes the three depths in words with their signs: `TO PITCH +17.3 st`, `TO GATE 0`, `TO NOISE 53 %`. The picture's time scale is its own, as the ENVELOPE picture's is. The panel **NOW** has a round lamp and a bar. The bar is the true level of the function generator; the lamp follows it slowly and never flashes faster than twice a second. In MOTION CALM the lamp is steady, as the other lamps are. Section 6.10 explains the module.
+
+![GATE FUNCTION with F1 TIMES lit: a green attack-decay shape labelled Transient, the words TO PITCH 0.00 st, TO GATE 0, TO NOISE 0 %, and a NOW panel with a dark lamp, an empty bar and the label F.GEN. Values F.ATK 1.0 ms, F.DEC 100 ms, F.MODE TRANSIENT; the fourth cell is empty. Keys TIMES (lit), DEPTHS, STRIKE, MUTE.](img/manual/gate-function.png)
+
+![GATE FUNCTION with F2 DEPTHS lit: TO PITCH +17.3 st, TO GATE 0, TO NOISE 53 %. Values F>PITCH +17.3 st (a bar from the centre to the right), F>GATE 0 (centred), F>NOISE 53 %, F.DEC 100 ms. Keys TIMES and DEPTHS (lit).](img/manual/gate-function-depths.png)
+
+![HOME on GATE, FUNCTION tab: rows ENCODER 1-4, TABS (LOW PASS GATE / ENVELOPE / FUNCTION), F1 / F2 (RESO / VEL, E.MODE / E.TRIG, TIMES / DEPTHS), FUNCTION (F.ATK F.DEC F.MODE | F>PITCH F>GATE F>NOISE), F4 / F5, A / B / DATA, LOCK S5, SHIFT, FOCUS, RETURN, PADS / < >.](img/manual/home-gate-function.png)
 
 ### 5.4 MATRIX (K3)
 
@@ -782,7 +806,7 @@ below the list, turn **DATA** (or **encoder 4**): the list scrolls with the curs
 
 ### 5.8 Sound parameters
 
-Every track has these 49 parameters. "Abbr." is the name on the screen. Values in % run 0–100 %.
+Every track has these 57 parameters. "Abbr." is the name on the screen. Values in % run 0–100 %.
 
 **Oscillator and scan (SOUND)**
 
@@ -795,7 +819,15 @@ Every track has these 49 parameters. "Abbr." is the name on the screen. Values i
 | Scan Width | WIDTH | 0–100 % | 40 % | How many harmonics the window lets through: one at 0 %, all at 100 %. |
 | Scan Tilt | TILT | −100 to +100 | 0 | Leans the spectrum: dark below 0, bright above 0 (the fundamental drops most: thinner and quieter). Up to 6 dB per harmonic. Works at any S.MIX. PLAY encoder 1. |
 | Scan Mix | S.MIX | 0–100 % | 0 % | 0 % = the sliders alone; 50 % = sliders × window; 100 % = the window alone. |
-| Series | SERIES | 0–100 % | 0 % (off) | Continues the harmonic series above the 8 sliders (harmonics 9 up to 512), so a saw setting becomes a full sawtooth. 0 % = off: the sound is exactly as before. SOUND · SCAN, F2. Follows TILT. Stored with the sound; not a DAW automation parameter. |
+| Series | SERIES | 0–100 % | 0 % (off) | Continues the harmonic series above the 8 sliders (harmonics 9 up to 512), so a saw setting becomes a full sawtooth. 0 % = off: the sound is exactly as before. SOUND · SCAN, F2. Follows TILT. Stored with the sound; a DAW automation parameter (`T1 Series`). |
+
+**Noise (SOUND · NOISE)**
+
+| Name | Abbr. | Range | Default | What it does |
+|---|---|---|---|---|
+| Noise | NOISE | OFF to 0 dB (0–100 %, square law) | OFF | The level of the noise before the gate. OFF = the noise is not computed at all and the sound is exactly as before. 50 % = −12 dB. Automatable (`T1 Noise`). |
+| Noise Color | N.COLOR | LOW / FLAT / HIGH | FLAT | LOW falls 3 dB per octave (more low end). FLAT is white (level). HIGH rises 3 dB per octave (more top). The three have the same loudness. A stepped value. |
+| FG > Noise | F>NOISE | 0–100 % | 0 % | How much the function generator opens the noise (GATE · FUNCTION · DEPTHS). 0 % = the noise stays at NOISE. 100 % = the noise follows the function generator. |
 
 **Timbre (SOUND · TIMBRE)**
 
@@ -829,7 +861,19 @@ Every track has these 49 parameters. "Abbr." is the name on the screen. Values i
 | Env Sustain | SUSTAIN | 0 – 4 s | 0 ms | A time at full level, not a level. |
 | Env Decay | E.DECAY | 5 ms – 10 s | about 105 ms | Fall time. |
 | Env Mode | E.MODE | TRANSIENT / SUSTAINED / CYCLE | TRANSIENT | See chapter 6. |
-| Env Trigger | E.TRIG | KEY / PULSER / BOTH | KEY | What fires the envelope. |
+| Env Trigger | E.TRIG | KEY / PULSER / BOTH | KEY | What fires the envelope. The function generator follows the same setting. |
+
+**Function generator (GATE · FUNCTION)**
+
+| Name | Abbr. | Range | Default | What it does |
+|---|---|---|---|---|
+| FG Attack | F.ATK | 1 ms – 10 s (exponential scale) | 1 ms | Rise time. The rise is a straight line. |
+| FG Decay | F.DEC | 1 ms – 10 s (exponential scale) | 100 ms | Fall time. The fall looks exponential and ends exactly at this time. Automatable (`T1 FG Decay`). |
+| FG Mode | F.MODE | TRANSIENT / SUSTAINED / CYCLE | TRANSIENT | TRANSIENT: rise and fall, whatever the key does. SUSTAINED: holds at the top while the key is down. CYCLE: repeats while the key is down. A stepped value. |
+| FG > Pitch | F>PITCH | −48 to +48 st at the ends; 0 st at the centre | 0 st | How far the function generator moves the pitch. Positive: the note starts high and falls to its pitch. Negative: it starts low and rises. Fine near the centre (square law). Automatable (`T1 FG Pitch`). |
+| FG > Gate | F>GATE | −100 to +100 | 0 | How far the function generator opens (+) or closes (−) the gate, as the matrix's LPG destination does. Automatable (`T1 FG Gate`). |
+| FG > Noise | F>NOISE | 0–100 % | 0 % | As above: it is also on SOUND · NOISE. Automatable (`T1 FG Noise`). |
+
 
 **Sources (MATRIX · SOURCES and SVS)**
 
@@ -907,6 +951,7 @@ These are global, not per track. They sit on FX.
 > - FOLD adds bright harmonics. WOOD adds a resonant wooden body.
 > - The low pass gate is struck by each note and closes slowly, like a vactrol.
 > - The envelope reaches the gate only through the matrix route ENV → LPG.
+> - NOISE adds a noise (LOW, FLAT or HIGH) before the gate. The function generator is a second, faster envelope with its own depths for pitch, gate and noise (6.9, 6.10).
 > - The sources (envelope, pulser, random, SVS, pressure, key, presets) move everything else through the matrix.
 
 ### 6.1 The harmonic oscillator
@@ -1086,6 +1131,85 @@ The envelope has three stages: ATTACK (1 ms – 2 s), SUSTAIN (a time, 0 – 4 s
 - The slow sounds (DRONE, FOLD LEAD, BRASS 259) use ENV → LPG at +70 to +100.
 - Velocity scales the ENV → LPG route the same way it scales the strike.
 - With ENV → LPG plugged and an ATTACK above 5 ms, the strike is made smaller. A slow attack then swells instead of starting with a click.
+
+### 6.9 Noise (after the Buchla 266 Source of Uncertainty)
+
+> **In short**
+> - Each track has its own noise source, mixed in beside the oscillator just before the low pass gate.
+> - **NOISE** is the level. **N.COLOR** picks LOW (more bass), FLAT (even hiss) or HIGH (more top).
+> - **F>NOISE** lets the function generator open the noise on each strike: a snare's snap, a hat's hiss.
+> - Where: **SOUND**, the last tab, **NOISE**.
+
+**What it is.** The Buchla 266 Source of Uncertainty has three noise outputs: flat, one with more low end (−3 dB per octave) and one with more top end (+3 dB per octave). Each voice here has the same three as a colour switch. The noise is made by a small repeatable generator. Every track has its own, with its own start value, so two tracks never play the same noise, and a render sounds the same each time. It does not share anything with the RANDOM source, so adding noise does not change any existing random pattern.
+
+**Where the controls are.** Press **K1** (SOUND). Tap the last tab, **NOISE**. Encoder 1 is **NOISE**, encoder 2 is **N.COLOR**, encoder 3 is **F>NOISE** (5.2). The tab needs no pads and no keys.
+
+| Control | Range | What it sounds like |
+|---|---|---|
+| NOISE | OFF to 0 dB, shown in dB (square law: 50 % = −12 dB) | OFF: nothing, and no cost. Up: a hiss under the tone, then over it. At the top the noise is as loud as 0.25 of full scale before the gate. |
+| N.COLOR LOW | −3 dB per octave | A rumble, wind, a breath. A soft "shh" that is dark. |
+| N.COLOR FLAT | level (white) | A plain hiss. The snare's snap. |
+| N.COLOR HIGH | +3 dB per octave | A bright sizzle. A hat or a cymbal's air. |
+| F>NOISE | 0–100 % | 0 %: the noise sits at NOISE. Up: the noise is shaped by the function generator, so it bursts on the strike and dies away. |
+
+The three colours have the same loudness (measured: the same RMS to ±0.001), so changing the colour does not make the track louder or quieter. The slopes were measured in third-octave bands from 50 Hz to 15 kHz and stay within 0.5 dB of −3, 0 and +3 dB per octave.
+
+**How it joins the sound.** The noise is added after the oscillator and the wood body, at the input of the low pass gate. So the gate treats it like the tone: the strike opens it, the vactrol's tail shapes it, and in COMBO or LOWPASS mode the filter darkens it as the gate closes. The wood body does not ring on the noise (this was tried on the snare and it made a boxy shell). With **F>NOISE** the noise level is NOISE × (1 − F>NOISE × (1 − FG)), where FG is the function generator's level from 0 to 1. At 100 % the noise is only as loud as the function generator.
+
+**Per-step locks.** NOISE, N.COLOR and F>NOISE are ordinary parameters. Lock them on a step (7.2) for a noisy accent. NOISE and F>NOISE can be automated from a DAW; N.COLOR cannot.
+
+**What was left out.** The 266 also has random voltages: a smoothed one with a rate and a spread, quantised ones with 2ⁿ states, and a stored one that samples on a pulse. The existing RANDOM source already gives the stored voltage (R.RATE, stepped) and a smoothed one (SMOOTH). What it does not have is a spread control, a quantiser or a second correlated output. They are listed in `docs/FUTURE-MODULES.md`.
+
+### 6.10 Function generator (after the Buchla 281e)
+
+> **In short**
+> - A second envelope for each track, faster and more flexible than ENV. It is one channel of a 281e-style function generator.
+> - **F.ATK** and **F.DEC** run from 1 ms to 10 s. **F.MODE** is TRANSIENT, SUSTAINED or CYCLE.
+> - Three depths of their own: **F>PITCH** (±48 st), **F>GATE**, **F>NOISE**. They can be locked on a step.
+> - Where: **GATE**, the last tab, **FUNCTION**, next to ENVELOPE.
+
+**What it is.** The Buchla 281e Quad Function Generator makes a rise and a fall from a trigger. It can also repeat itself and so act as an LFO. Each voice has one channel. It is independent of the Easel-style ENV: a voice has two envelopes now. ENV still goes through the matrix. The function generator goes straight to three places, each with its own depth.
+
+**Where the controls are.** Press **K2** (GATE). Tap the third tab, **FUNCTION**. **F1 TIMES** shows F.ATK, F.DEC, F.MODE. **F2 DEPTHS** shows F>PITCH, F>GATE, F>NOISE and F.DEC (5.3). Without pads and keys: touch the tab and press F1 or F2.
+
+| Control | Range | What it sounds like |
+|---|---|---|
+| F.ATK | 1 ms – 10 s | 1 ms is a hit. Long makes a swell. The rise is a straight line from wherever the level is now, so a retrigger never clicks. |
+| F.DEC | 1 ms – 10 s | The time the effect takes to die. It falls fast and then slowly, like a capacitor discharging, and reaches zero exactly at this time. |
+| F.MODE TRANSIENT | – | Rise, then fall, whatever the key does. |
+| F.MODE SUSTAINED | – | Rises and holds at the top while the key is down. It falls when you let go. |
+| F.MODE CYCLE | – | Rises and falls again and again while the key is down: an LFO or a clock. At F.ATK 50 ms and F.DEC 50 ms it runs 10 times a second. It stops when the key is released. |
+| F>PITCH | −48 to +48 st, centre 0 | Positive: each note starts high and falls to its pitch (a kick's "boom", a tom, a laser). Negative: it rises into the pitch. Fine near the centre, wide at the ends. |
+| F>GATE | −100 to +100, centre 0 | Opens the low pass gate more (+) or less (−) while the function generator is up. The same as a matrix route to LPG, without using a route. |
+| F>NOISE | 0–100 % | Shapes the noise by the function generator (6.9). |
+
+**What fires it.** The function generator starts on the same triggers as ENV: the setting E.TRIG (KEY, PULSER or BOTH). So the two stay in step. ENV's own CYCLE does not fire it.
+
+**Measured.** The 1 ms and 10 s ends are within 10 % of the setting. The rise is straight (half the level at half the time). The fall passes half its level at 12–20 % of its time. With F>PITCH +27.5 st the pitch runs from 223.9 Hz down to 46.25 Hz, and each short step of the sweep (0.67 ms or less) is within 0.002 st of the curve.
+
+**Why its own depths, and not a matrix row?** The matrix stays 8 × 8. A ninth source would have added a ninth row of eight routes to the matrix, to its pad window and to the saved format. The three depths cost three parameters. They also give something the matrix cannot give: a matrix route amount cannot be locked on a step (13.2), but F>PITCH, F>GATE and F>NOISE are ordinary parameters. A kick can have a deeper sweep on one step, a snare a longer burst on the last step of a bar. The lamp on the NOW panel and `ST.fg` show the level.
+
+**What was left out.** The 281e's **quadrature mode**, where two channels pair so that one starts when the other ends, is not built: each voice has one channel. The 266's random voltages are covered by RANDOM (6.9). Both are in `docs/FUTURE-MODULES.md`.
+
+**Three recipes** (starting points; nobody has listened to them yet)
+
+**A kick with F>PITCH.**
+1. Load **606 KICK** (sound 31) on a track (turn **B**). Play it with **F4 STRIKE** at the note F#1 (note 30).
+2. Or build it: SOUND · HARMONICS H1 100 %, H2–H8 0 %. GATE · LOW PASS GATE MODE GATE, RESO 0 %, VEL 100 %. On the ROUTER plug ENV → LPG +50 and ENV → FM +25 (the click).
+3. GATE · FUNCTION · **F2 DEPTHS**: F>PITCH about +30 st, F.DEC about 200 ms (the factory kick: +30.4 st and 196 ms). **Result:** the note starts near 228 Hz and falls to 48 Hz.
+4. Less F>PITCH is a softer "dmm"; a shorter F.DEC is a tighter one.
+
+**A snare with a noise burst.**
+1. Load **606 SNARE** (sound 32). Or: SOUND · HARMONICS H1 about 55 %, H3 about 20 %, all others 0 %; GATE MODE COMBO.
+2. SOUND · **NOISE**: NOISE up to about −1 dB, N.COLOR FLAT.
+3. GATE · FUNCTION · **F2 DEPTHS**: F>NOISE about 53 %. **F1 TIMES**: F.ATK 1 ms, F.DEC about 150 ms.
+4. **Result:** the tone and a snap of hiss start together, and the hiss dies in about 150 ms. Raise F>NOISE for more snap and less steady hiss.
+
+**A slow CYCLE as an LFO on the gate.**
+1. Load any sustained sound, such as DRONE or FULL SAW. On KEYS press **F2 HOLD** and play a key, so the gate stays up.
+2. GATE · FUNCTION · **F1 TIMES**: F.MODE CYCLE, F.ATK about 250 ms, F.DEC about 250 ms (about 2 cycles a second).
+3. **F2 DEPTHS**: F>GATE about +60. **Result:** the gate breathes in and out in time. Add F>PITCH +1 st for a gentle vibrato.
+4. Slower times give a swell; faster, a tremolo. Press **F2 HOLD** again to stop.
 
 ## 7. The sequencer for Digitakt users
 
@@ -1367,7 +1491,7 @@ The FX · MIXER tab is described in 5.6. MASTER is a square law: 88 % = −2.2 d
 ## 10. Factory sounds, the demo and the song
 
 > **In short**
-> - 36 factory sounds. The first 8 are the default kit on tracks 1–8. Sounds 20–23 are the acid sounds (section 10.4). Sounds 24–30 are the voices of the demo song LANTERN (10.5). Sounds 31–36 are a 606-style drum kit made by additive synthesis (10.6).
+> - 36 factory sounds. The first 8 are the default kit on tracks 1–8. Sounds 20–23 are the acid sounds (section 10.4). Sounds 24–30 are the voices of the demo song LANTERN (10.5). Sounds 31–36 are a 606-style drum kit made from the additive oscillator, the noise source and the function generator (10.6).
 > - **B** browses all 36 on the selected track: each detent loads one, and `UNDO SOUND` brings back the sound you had (3, "B browses").
 > - Pattern A01 "POSSUM STRUT" is the demo. A02 "BACKBONE" is its breakdown. A03 "ACID" and A04 "MOTM" are two acid bass lines (section 10.4).
 > - The factory song has 26 rows. Rows 1–7 are LANTERN, a 3 minute 49 second piece (10.5). Rows 8–26 are MOTM FULL, the whole segment of a reference recording, 3 minutes 5 seconds (10.4).
@@ -1410,14 +1534,14 @@ Every sound patches ENV → LPG. "Register" is where the sound was levelled and 
 | 26 | BLOOM | A harmonic swell: the envelope walks a narrow window up the harmonic series as the note opens. | E–A–G, an octave lower in the first two sections | ENV→LPG +65, ENV→SCAN +55, MOD→WIDTH +12, KEY→SCAN −15, PRESS→WIDTH +50 |
 | 27 | GLASS | A soft bell: a touch of FM at the 2.76 bar ratio on the strike, over a long slow vactrol. LANTERN's little tune. | G4–A5 | ENV→LPG +50, ENV→FM +22, RANDOM→PAN +30, PRESS→FM +30 |
 | 28 | HOLLOW | A low wooden pluck with a slow gate. LANTERN's answer to GLASS. | E3–E4 | ENV→LPG +50, ENV→FM +30, RANDOM→PAN +25, PRESS→FOLD +40 |
-| 29 | AIR | Breath: a full series, folded and frequency-modulated. Stepped random shakes the mod rate about 35 times a second: a band of noise with a pitch in it. | high | ENV→LPG +50, RANDOM→M.RATE +45, RANDOM→FM +25, RANDOM→PAN +35 |
+| 29 | AIR | Breath: a full series, folded and frequency-modulated. (It was made before the NOISE source existed and does not use it.) Stepped random shakes the mod rate about 35 times a second: a band of noise with a pitch in it. | high | ENV→LPG +50, RANDOM→M.RATE +45, RANDOM→FM +25, RANDOM→PAN +35 |
 | 30 | FULL SAW | The additive saw with SERIES on, behind a slow resonant LOWPASS gate. It plays LANTERN's roots an octave up. GATE LEVEL opens it. | A2–D3 | ENV→LPG +50, MOD→PAN +25, PRESS→LPG +40 |
-| 31 | 606 KICK | A sine whose pitch falls two octaves. The gate is in GATE mode, so it works as an amplifier. | F#1 (note 30) | ENV→LPG +50, ENV→PITCH +100, ENV→FM +22 |
-| 32 | 606 SNARE | A dense spray of FM and AM sidebands, not noise, with a small wooden shell. | G3 (note 55) | ENV→LPG +50, ENV→FM +20 |
-| 33 | 606 HAT | The harmonic series tilted up, folded hard, then FM'd and AM'd: a metallic band. Very short. | F#4 (note 66) | ENV→LPG +100, PRESS→FM +30 |
+| 31 | 606 KICK | A sine whose pitch the function generator pulls down 30 semitones (F>PITCH). The gate is in GATE mode, so it works as an amplifier. | F#1 (note 30) | ENV→LPG +50, ENV→FM +25 |
+| 32 | 606 SNARE | A tone (H1 and H3, FM'd) under a FLAT noise burst that the function generator opens on the strike (F>NOISE 53 %). | G3 (note 55) | ENV→LPG +50, PRESS→FM +30 |
+| 33 | 606 HAT | The additive metal body (SERIES, folded, FM'd and AM'd) plus HIGH noise as the sizzle. Very short. | F#4 (note 66) | ENV→LPG +100, PRESS→FM +30 |
 | 34 | 606 OPENHAT | Heavy FM and AM: a peak near 5.8 kHz with skirts. Longer than the hat. Its name is spelt this way because names have at most 11 letters. | F#4 (note 66) | ENV→LPG +50, PRESS→FM +30 |
-| 35 | 606 CYMBAL | The series folded and FM'd at a non-integer ratio: clusters of metallic lines. | F#3 (note 54) | ENV→LPG +50, PRESS→FM +30 |
-| 36 | 606 TOM | The kick's recipe with a smaller fall and a little wood body. Not used in the factory song. | any | ENV→LPG +50, ENV→PITCH +60, ENV→FM +18 |
+| 35 | 606 CYMBAL | The series twelve semitones up, folded and FM'd at a non-integer ratio, over HIGH noise that the function generator lifts on the strike. | F#3 (note 54) | ENV→LPG +50, PRESS→FM +30 |
+| 36 | 606 TOM | The kick's recipe with a smaller fall (F>PITCH +14 st over about 100 ms) and a little wood body. Not used in the factory song. | any | ENV→LPG +50, ENV→FM +18 |
 
 Routes that are not patched still carry an amount (+40, PITCH +8). Plug one and you hear it at once. The PRESS routes of the 606 sounds do nothing in the sequencer, where pressure is 0. Played from the keys with pressure, they make the metal dirtier.
 
@@ -1653,14 +1777,17 @@ If you do not want to reset, build the rows by hand. On SEQ · SONG, press **F3 
 
 > **In short**
 > - Six drum sounds, 31–36: 606 KICK, 606 SNARE, 606 HAT, 606 OPENHAT, 606 CYMBAL and 606 TOM.
-> - They are made from the harmonic oscillator, the mod oscillator, the folder, WOOD and the gate. There is **no noise source** and there are **no samples**.
+> - They are made from the harmonic oscillator, the mod oscillator, the folder, WOOD and the gate, with the **noise source** (6.9) and the **function generator** (6.10). There are **no samples**.
+> - The kick, snare, hat and cymbal were rebuilt with the noise and the function generator. The open hat is unchanged. The tom was rebuilt with the function generator.
 > - The song MOTM FULL plays them. You can use them in any pattern.
-> - They are close to the reference, not equal to it. The table below says where each one misses.
+> - They are close to the reference, not equal to it. The tables below say what changed and where each one still misses. Nobody has listened to the kit yet.
 
-**How they are made.** The instrument has no noise generator. Its random source is too slow for audio (50 Hz at most). So the drums use other tools.
-- **Kick and tom:** a sine wave (harmonic 1 alone). The envelope pulls its pitch down.
-- **Snare:** eight harmonics, an octave down, with a lot of FM and AM. This makes a dense spray of close, high partials. It stands in for noise.
-- **Hats and cymbal:** the harmonic series tilted up, folded hard, then FM'd and AM'd at ratios that do not fit together. This makes clusters of metallic lines. A real 606 makes similar clusters from six detuned square waves.
+**How they are made.**
+- **Kick and tom:** a sine wave (harmonic 1 alone). The function generator pulls its pitch down quickly (F>PITCH), so the pitch sweep and the click no longer share one envelope. The kick: F>PITCH about +30.4 st, F.DEC about 196 ms at note 30. The click is ENV → FM 25 on a 36 ms envelope. The tom: F>PITCH +14 st, F.DEC about 100 ms, a little WOOD.
+- **Snare:** a tone (H1 and H3, FM'd at an inharmonic ratio) plus FLAT noise at about −1 dB that the function generator opens on the strike (F>NOISE 53 %, F.DEC about 150 ms), through the COMBO gate. COMBO filters the noise tail.
+- **Hat:** the additive metal body (SERIES, fold, FM and AM by a bent square), as before, plus HIGH noise as the sizzle. The additive identity stays.
+- **Cymbal:** the additive series at TUNE +12 st (21 semitones above the old cymbal), with less fold, plus HIGH noise lifted by the function generator on the strike, RESO 30 %.
+- **Open hat:** the old additive recipe, unchanged (see below).
 - **The gate:** the low pass gate in GATE mode, with its cutoff above 10 kHz, so it acts as an amplifier. LPG VEL is 100 %.
 
 **Use them in a pattern.**
@@ -1671,28 +1798,34 @@ If you do not want to reset, build the rows by hand. On SEQ · SONG, press **F3 
 5. Keep trigs short. The song uses half a step for the hat, one step for the kick, snare and open hat, and two steps for the cymbal (LEN on the STEP tab).
 6. Velocity matters. With LPG VEL at 100 %, velocity sets how far the gate opens. The song plays almost every drum at 127. The open hat is at 100. Two of the cymbal's four hits are at 90 (the soft ones).
 7. To make a kit that sounds like a drum machine, put the kick on T2, the snare on T3, the hat on T4, the open hat on T5 and the cymbal on T6, as the song does.
+8. The function generator's depths can be locked per step (7.2). Lock F>PITCH or F>NOISE on one step for a deeper kick or a longer snare burst.
 
-**Where each voice misses the reference.** These are measured against the owner's reference recording of a resonant low pass gate. The notes say how.
+**What changed: before and after.** Each voice was scored against the reference drums with the same measurements as before (the shape in third-octave bands, the centre of the sound, the decay times, the peak). The combined score (the "cost") is lower when closer; it adds the band shape, the centre, the decay and the line contrast.
 
-| Voice | What it does | Its biggest miss |
-|---|---|---|
-| 606 KICK | Pitch falls from 165 to 49 Hz. The reference falls from 226 to 47 Hz. | It starts lower than the reference (165 Hz, not 226). The click lasts longer: the high part is still 20 dB down at 26 ms, against 10 ms. There is only one envelope per voice, so the click cannot die faster than the pitch fall. |
-| 606 SNARE | Centre of the sound 3687 Hz (reference 3782 Hz). The decay matches. | Too much sound at 1.1–1.8 kHz (4 to 5 dB too strong). It is grainier, because it is made of sidebands and not noise. |
-| 606 HAT | Centre 5724 Hz (reference 5832 Hz). | The band is narrower than the reference: 5.7–7.2 kHz is 5 to 7 dB low, and 11.4 kHz is 5 dB low. The tail to −30 dB is 12 ms longer. |
-| 606 OPENHAT | Centre 5264 Hz (reference about 5.8 kHz). The decay matches. | The skirts around the 5.8 kHz peak are 4 to 5 dB too strong at 4.5 and 7.2 kHz, so the peak stands out less. |
-| 606 CYMBAL | Centre 5745 Hz (reference 5767 Hz). The decay matches: 88 ms to −20 dB against about 90 ms. | 2.8–4.5 kHz is 4 to 8 dB too strong (the reference has a hole there). The metallic lines fall where our partials fall, not where the reference's do. |
-| 606 TOM | Pitch falls from 196 to 93 Hz. | Not scored: the reference has no tom. |
+| Voice | The miss | Before | After | Reference |
+|---|---|---|---|---|
+| 606 KICK | Started too low; the click was too long | Pitch 165 161 150 135 104 73 57 49 Hz. The high part of the click was still 6, 10 and 20 dB down at 12, 16 and 26 ms. Decay 22, 32, 78 ms. | Pitch 228 223 198 171 119 76 56 48 Hz. Click −12.2 dB, the high part gone in 4, 6 and 8 ms. Decay 18, 30, 64 ms. | Pitch 226 217 202 150 100 85 56 47 Hz. Click −12 dB, 5, 6.5 and 10 ms. Decay 17, 20, 84 ms. |
+| 606 SNARE | Too much sound at 1–2 kHz | At 1131, 1425 and 1795 Hz: −3.0, −4.9, −4.2 dB. Shape 2.14. Cost 0.907. | −9.4, −9.7, −9.6 dB. Shape 1.61. Centre 3761 Hz. −20 dB at 128 ms. Cost 0.937. | −8.5, −9.5, −8.3 dB. Centre 3.8 kHz. About 125 ms. |
+| 606 HAT | The band was too narrow | From 2.85 to 11.4 kHz: −23.4 −15.8 −10.9 −9.9 −9.7 −2.8 −8.3 dB (one peak at 9 kHz). Cost 0.951. | −16.1 −9.0 −6.2 −4.3 −2.1 −2.1 −5.0 dB. Centre 5881 Hz. −20 dB at 38 ms. Cost 0.767. | −19 −11.2 −8.1 −4.4 −2.8 −0.2 −3.5 dB |
+| 606 OPENHAT | The skirts | Cost 0.972 | Unchanged | – |
+| 606 CYMBAL | Too strong at 3–4.5 kHz | At 2.85, 3.59 and 4.53 kHz: −5.2, −3.5, −2.6 dB. Shape 4.07. Cost 1.518. | −17.4, −15.7, −7.9 dB. Shape 1.36. Centre 5702 Hz. Cost 0.943. | −13.3, −12.5, −6.2 dB |
+| 606 TOM | (no reference) | 196 to 93 Hz. −20 dB at 72 ms. | 188 to 93 Hz (14 st by the function generator). −20 dB at 56 ms. | 606 toms: a short falling sine |
 
-**Two more things to know.**
+**What still misses.**
+- **606 OPENHAT is unchanged.** A search with noise found a better shape (cost 0.877), but only at a peak of −17 dBFS, 10 dB quieter, too quiet even at LEVEL 100 %. The old recipe was kept. It plays as a quiet tick in the chain.
+- **606 SNARE:** the main miss (the 1–2 kHz band) is fixed, but the overall score is level with the old snare (0.94 against 0.91), and the decay is a little longer at −6 dB.
+- **606 HAT:** the lowest three bands are 2–3 dB hot.
+- **606 CYMBAL:** now 1–4 dB under the reference at 2.8–4.5 kHz. The metallic lines still fall where our partials fall, not where the reference's do.
+- **606 KICK:** the decay times are 18, 30 and 64 ms against the reference's 17, 20 and 84 ms.
+- **MOTM FULL is still about 2 dB quiet.** Only the drum tracks changed. The drums now sit 1.9–2.3 dB under the bass in the drum sections (target 2 dB), and 370 of 370 drum bars match the reference, with onsets within 2.2 ms of the grid. The loudest section is still −19.2 dBFS RMS against a target of −17. The true peak before the clipper is −1.8 dBFS, set by kick and snare hits that land together. The kick is already at LEVEL 100 %, and the bass sets the balance, so the last 2 dB is the master level's job. MASTER +2 dB would put only about 0.2 dB of the coincident peaks into the clipper. Sounds 1–30 and the bass are bit for bit unchanged.
 - **No high-pass.** The gate is a low pass. Nothing removes the low end of a hat except the sound's own shape.
-- **They are more "pitched" than real noise.** Up close, the snare and hats have a little tone in them, because they are sidebands.
 
-**If you want to change one.** The owner's list from the notes: for a heavier kick, change ENV → PITCH on 606 KICK or its envelope decay. For a softer click, lower its ENV → FM (22). For a snare that rings like metal, raise AM and FM, or lower H2 and H4. For brighter hats, raise TILT. Nobody has listened to the kit yet.
+**If you want to change one.** For a heavier kick, raise F>PITCH or F.DEC on 606 KICK. For a softer click, lower its ENV → FM (25). For a snappier snare, raise F>NOISE or NOISE. For a hat with more sizzle, raise NOISE; for brighter hats, raise TILT. Nobody has listened to the kit yet.
 
 ## 11. Recipes
 
 > **In short**
-> - Eight short patches. Each starts from a factory sound.
+> - Eleven short patches. Each starts from a factory sound. 11.9 to 11.11 use the noise and the function generator.
 > - Numbers are starting points. Change them by ear.
 
 **11.1 Bongo kit**
@@ -1744,10 +1877,19 @@ If you do not want to reset, build the rows by hand. On SEQ · SONG, press **F3 
 3. LEVELER: MODE LIMIT, PEAK RD 80, GAIN +6 dB.
 4. Each bass note ducks the whole mix. The spring tail swells back between the notes. Watch the needle swing 6–10 dB.
 
+**11.9 A kick with F>PITCH**
+Load 606 KICK, set GATE · FUNCTION · DEPTHS F>PITCH about +30 st and F.DEC about 200 ms. The full steps are in 6.10.
+
+**11.10 A snare with a noise burst**
+Set SOUND · NOISE to about −1 dB FLAT, and F>NOISE about 53 % with F.DEC about 150 ms. The full steps are in 6.10.
+
+**11.11 A slow CYCLE as an LFO on the gate**
+GATE · FUNCTION: F.MODE CYCLE, F.ATK and F.DEC about 250 ms, F>GATE about +60, with a held note. The full steps are in 6.10.
+
 ## 12. In a DAW
 
 > **In short**
-> - 139 parameters can be automated: 12 per track, the mixer, the effects and the tempo.
+> - 187 parameters can be automated: 18 per track, the mixer, the effects and the tempo.
 > - The DAW's tempo, transport and loops lead.
 > - The project is saved inside the DAW project.
 
@@ -1755,15 +1897,15 @@ If you do not want to reset, build the rows by hand. On SEQ · SONG, press **F3 
 
 | Group | DAW names (track 1 shown) | Count |
 |---|---|---|
-| Per track (×8) | T1 Scan Center, T1 Scan Width, T1 Scan Tilt, T1 Fold, T1 Wood, T1 Mod Rate, T1 FM, T1 Gate Level, T1 Gate Decay, T1 Gate Reso, T1 Env Decay, T1 Spring Send | 96 |
+| Per track (×8) | T1 Scan Center, T1 Scan Width, T1 Scan Tilt, T1 Fold, T1 Wood, T1 Mod Rate, T1 FM, T1 Gate Level, T1 Gate Decay, T1 Gate Reso, T1 Env Decay, T1 Spring Send, T1 Series, T1 Noise, T1 FG Decay, T1 FG Pitch, T1 FG Gate, T1 FG Noise | 144 |
 | Mixer (×8) | T1 Level, T1 Pan, T1 Mute, T1 Solo | 32 |
 | Selected track | Track (1–8) | 1 |
 | Effects | Spring Mix, Spring Decay, Spring Tone, Spring Drip, Peak Reduction, Gain, Mode, Leveller, Master | 9 |
 | Tempo | Tempo (30–300 BPM) | 1 |
 
-- The parameter ids are permanent: `t1_scan_center` … `t8_send`, `mix_1_level` … `mix_8_solo`, `mix_select`, `fx_spring_mix` … `fx_master`, `tempo`.
+- The parameter ids are permanent: `t1_scan_center` … `t8_fg_noise`, `mix_1_level` … `mix_8_solo`, `mix_select`, `fx_spring_mix` … `fx_master`, `tempo`.
 - Turning a knob on the panel moves the DAW's parameter too.
-- The plugin's Editor view has tabs T1–T8 and MASTER (cards SPRING, LEVELLER, OUTPUT).
+- The plugin's Editor view has tabs T1–T8 and MASTER (cards SPRING, LEVELLER, OUTPUT). T1 Noise and T1 FG Noise are on the SOURCES card, and the FG parameters are on the ENV card. The step parameters (N.COLOR, F.MODE) and F.ATK are not automatable; they are stored with the sound.
 
 > **Known limit.** Track parameters act on the kit of the pattern that is open. When the pattern or song row changes, automation writes into the new pattern's sound, and that is saved. Automate effects and mixer freely. For track sounds, use parameter locks or one pattern.
 
@@ -1822,9 +1964,10 @@ The plugin reports a mixer with eight channels. A mixer controller or the DAW's 
 | END | The SONG tab can hold one END. The factory song has two. **F5 END** keeps one (5.7). |
 | Song start | A DAW transport starts the song at row 1 and stops at the first END. Rows after it need **GO** and **PLAY** on the device. |
 | Song rows | Every row starts all eight tracks again from step 1. A row change jumps all sound settings at once. |
-| Sweep | A matrix amount cannot be locked on a step. MOTM FULL sweeps by velocity instead (10.4). |
-| 606-style kit | No noise source: the noise is FM and AM sidebands. One envelope per voice, so the kick's click is too long. The gate is a low pass only, with no high-pass. Each voice's miss is in 10.6. |
-| SERIES | Not a DAW automation parameter. |
+| Sweep | A matrix amount cannot be locked on a step. MOTM FULL sweeps by velocity instead (10.4). The function generator's depths F>PITCH, F>GATE and F>NOISE can be locked. |
+| 606-style kit | The open hat is unchanged and plays quiet; MOTM FULL's loudest section is still about 2 dB under its target (the master level's job). The gate is a low pass only, with no high-pass. Each voice's miss is in 10.6. |
+| Noise | The 266's random voltages (spread, quantised, correlated outputs) are not built; RANDOM gives the stored and smoothed ones (6.9). |
+| Function generator | One channel per voice. The 281e's quadrature mode is not built (6.10). |
 | B (sound) | One copy per track: `UNDO SOUND` brings back the sound from before the browse until you change the browsed sound or the pattern. There is no user sound library. |
 | DAW | Track parameter automation writes into the open pattern's kit (see 12.1). |
 | Arp and pulser | Tempo-locked but not phase-locked to the sequencer's steps. |
@@ -1845,7 +1988,7 @@ The plugin reports a mixer with eight channels. A mixer controller or the DAW's 
 | Term | Meaning |
 |---|---|
 | Track | One of eight voices, each with its own sound and steps. |
-| Sound | The 49 parameters, the routes and the preset voltages of one track. |
+| Sound | The 57 parameters, the routes and the preset voltages of one track. |
 | Kit | The eight sounds of a pattern. |
 | Pattern | Up to 64 steps for 8 tracks, with its kit, length, scale, swing and tempo. |
 | Bank | A group of 16 patterns: A, B, C or D. |
@@ -1873,7 +2016,12 @@ The plugin reports a mixer with eight channels. A mixer controller or the DAW's 
 | FOCUS | The mode where **DATA** walks over every control. |
 | END (song) | A tag on a song row: the song stops after that row. **F5 END** keeps one at most (5.7). |
 | Additive synthesis | Making a sound by adding sine waves (harmonics). This instrument's oscillator works this way. |
-| Sideband | A new partial that FM or AM makes next to an existing one. A dense spray of them stands in for noise in the 606-style kit. |
+| Sideband | A new partial that FM or AM makes next to an existing one. |
+| Noise colour | The slope of the noise spectrum: LOW (−3 dB per octave), FLAT, HIGH (+3 dB per octave). N.COLOR (6.9). |
+| Function generator (FG) | A second envelope for each track, after one channel of the Buchla 281e: F.ATK, F.DEC, F.MODE and the depths F>PITCH, F>GATE, F>NOISE (6.10). |
+| Depth | How much the function generator moves one destination. Bipolar depths run from the centre (0) up and down. |
+| 266 | The Buchla 266 Source of Uncertainty: the model for the noise colours (6.9). |
+| 281e | The Buchla 281e Quad Function Generator: the model for the function generator (6.10). |
 | Ping | A short note on every step. MOTM FULL's bass plays this way for a while. |
 | Fresh project | A project with nothing saved: it loads the factory content, including the factory song (10.5). |
 

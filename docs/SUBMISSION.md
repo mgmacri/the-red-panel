@@ -19,7 +19,7 @@
 
 **Name:** THE RED PANEL
 
-**One line:** A West Coast voice for VIBE FM: harmonic oscillator, slow-vactrol low pass gate, an 8 × 8 pad-toggled matrix, a Digitakt-style sequencer with song mode, a spring reverb and an LA-2A-style leveller. 36 factory sounds and 30 factory patterns: a measured acid / MOTM patch with true additive sawtooth partials; LANTERN, a 3 minute 49 second demo song; MOTM FULL, a 3 minute 5 second song of a whole reference segment, its filter sweep written into the notes' velocities; and a 606-style drum kit made by additive synthesis from the instrument's own modules (no noise source, no samples).
+**One line:** A West Coast voice for VIBE FM: harmonic oscillator, slow-vactrol low pass gate, an 8 × 8 pad-toggled matrix, a Digitakt-style sequencer with song mode, a spring reverb and an LA-2A-style leveller. 36 factory sounds and 30 factory patterns: a measured acid / MOTM patch with true additive sawtooth partials; LANTERN, a 3 minute 49 second demo song; MOTM FULL, a 3 minute 5 second song of a whole reference segment, its filter sweep written into the notes' velocities; and a 606-style drum kit built from the instrument's own modules: the additive oscillator, a per-voice noise source modelled on the Buchla 266's noise outputs and a function generator modelled on one channel of the Buchla 281e (no samples). Each voice has 57 parameters.
 
 **VIBE features used:** 480 × 320 screen with touch and tappable tabs; 16 RGB pads (trigs, route toggles, patterns, mutes); four encoders, A, B and DATA; FOCUS (everything reachable with one knob and one button, no pads needed); the DAW's song position, loops and tempo; host parameters, mixer and the Editor; project storage; MIDI (bend, pressure, CC, pedal); two-flow audio.
 
