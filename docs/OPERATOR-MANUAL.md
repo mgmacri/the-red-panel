@@ -114,8 +114,9 @@ Two plugin instances keep two separate projects. A project travels with the DAW 
 ### What happens at start
 
 - The **PLAY** page opens. The keys play the selected track at once. **PLAY** starts the pattern.
-- The first time, you get the factory project: 8 sounds on the tracks (36 to browse), patterns A01 to A04, B01 to B07, C01 to C16 and D01 to D03, and a 26-row song. A01 is the demo, A02 its breakdown, A03 and A04 are acid patterns (section 10.4). Rows 1 to 7 of the song are the demo song LANTERN (section 10.5). Rows 8 to 26 are MOTM FULL (section 10.4).
-- The factory song and the new patterns are in a **fresh** project only. If you saved a project before, it keeps its own song (section 10.5 says how to get a fresh one).
+- The first time, you get the factory project: 8 sounds on the tracks (29 to browse), patterns A01 to A04, C01 to C16 and D01 to D03, and a 19-row song. A01 is the demo, A02 its breakdown, A03 and A04 are acid patterns (section 10.4). The song is MOTM FULL (section 10.5).
+- In the factory project, **F5 BPM/PAT** is on. Each pattern plays at the tempo stored in it (section 5.7).
+- The factory song and its patterns are in a **fresh** project only. If you saved a project before, it keeps its own song (section 10.5 says how to get a fresh one).
 
 ### Saving
 
@@ -442,13 +443,14 @@ There is one level of UNDO. These keys use SURE? and UNDO:
 
 ### 4.8 Play the song
 
-The factory song is LANTERN, rows 1 to 7. It runs 3 minutes 49 seconds. Section 10.5 tells the whole story.
+The factory song is MOTM FULL, rows 1 to 19. It runs 3 minutes 5 seconds. Section 10.5 tells the whole story.
 
-1. Press **K6**. Tap the **SONG** tab. **Result:** a list of rows: 01 B01, 02 B02, and so on. END shows on row 7.
-2. Press **STOP** twice. **Result:** the song is at row 1.
-3. Press **F1 SONG**. **Result:** F1 is lit. The panel says SONG PLAYS.
-4. Press **PLAY**. **Result:** LANTERN runs and stops by itself after row 7.
-5. Press **F1 SONG** again to go back to looping one pattern.
+1. Press **K6**. Tap the **SONG** tab. **Result:** a list of rows: 01 C01, 02 C02, and so on. Row 19 shows END.
+2. Press **F1 SONG**. **Result:** F1 is lit. The panel says SONG PLAYS.
+3. Press **PLAY**. **Result:** MOTM FULL plays from row 1 at its own tempo, 95.9 BPM. It stops by itself after row 19.
+4. Press **F1 SONG** again to go back to looping one pattern.
+
+If you stopped the song part way, **PLAY** starts that row again. Press **STOP** twice to go back to row 1.
 
 ## 5. Reference: pages and parameters
 
@@ -735,14 +737,14 @@ On MIXER, encoders 1–3 work on the selected strip. **A**, or a tap on a strip,
 
 #### PATTERN
 
-![SEQ PATTERN: cells A01 (playing, with an arrow), A02, A03 and A04 (used, a dot each) up to A16. Text: PADS: PATTERNS; A01 POSSUM STRUT STOPPED; CHANGE: AT THE PATTERN'S END; TEMPO: THE PROJECT'S; LENGTH + SCALE: ALL TRACKS; mute dots 1 to 8. Values LENGTH 32, SCALE 1x, SWING 54 %, TEMPO 108.0. Keys BANK A, AT END, MUTES, CLICK, BPM/PAT, TRK LEN.](img/manual/seq-pattern.png)
+![SEQ PATTERN: cells A01 (playing, with an arrow), A02, A03 and A04 (used, a dot each) up to A16. Text: PADS: PATTERNS; A01 POSSUM STRUT STOPPED; CHANGE: AT THE PATTERN'S END; TEMPO: THIS PATTERN'S OWN; LENGTH + SCALE: ALL TRACKS; mute dots 1 to 8. Values LENGTH 32, SCALE 1x, SWING 54 %, PAT BPM 108.0. Keys BANK A, AT END, MUTES, CLICK, BPM/PAT (lit), TRK LEN.](img/manual/seq-pattern.png)
 
 | Control | Job |
 |---|---|
 | Encoder 1 | LENGTH, 1–64 steps (SHIFT: by 16). With TRK LEN: `Tn LEN` of the selected track (SHIFT: M.LEN, the master). |
 | Encoder 2 | SCALE: 1/8x 1/4x 1/2x 3/4x 1x 3/2x 2x. With TRK LEN: `Tn SCL` (SHIFT: M.SCALE). |
 | Encoder 3 | SWING, 50–80 % |
-| Encoder 4 | TEMPO, 30–300 BPM (SHIFT: 0.1 steps) |
+| Encoder 4 | TEMPO, 30–300 BPM (SHIFT: 0.1 steps). While **BPM/PAT** is lit it reads PAT BPM and sets this pattern's own tempo. |
 | DATA | the pattern, AT END or AT ONCE as F2 says |
 | A / B | track / browse sounds. In MUTES mode the push mutes the track (SHIFT: solo). |
 
@@ -752,8 +754,10 @@ On MIXER, encoders 1–3 work on the selected strip. **A**, or a tap on a strip,
 | F2 | AT END / AT ONCE: when a new pattern takes over | – |
 | F3 | MUTES: the cells become mutes (1–8) and tracks (9–16) | – |
 | F4 | CLICK: the metronome | – |
-| F5 | BPM/PAT: each pattern keeps its own tempo | – |
+| F5 | BPM/PAT: each pattern keeps its own tempo. Lit in the factory project. | – |
 | F6 | TRK LEN: each track has its own length and scale | – |
+
+**BPM/PAT in the factory project.** **F5 BPM/PAT** is lit at first. So each pattern plays at the tempo stored in it: A01 and A02 at 108 BPM, A03 at 126 BPM, A04 and the song MOTM FULL at 95.9 BPM. Every empty pattern stores 108 BPM. Press **F5** to turn it off. Then every pattern plays at the project's tempo, 108 BPM at first.
 
 **Touch and pads (VIBE FM):** a cell selects that pattern. In MUTES mode: a cell 1–8 mutes (SHIFT: solo), 9–16 selects the track.
 **Without pads:** **DATA** selects the pattern; **A** + the **DATA** push in MUTES mode mute.
@@ -762,7 +766,7 @@ On MIXER, encoders 1–3 work on the selected strip. **A**, or a tap on a strip,
 
 #### SONG
 
-![SEQ SONG, stopped, row 1 framed: columns ROW, PAT, REP and 1 to 8. Rows 01 to 05 are B01 to B05, each x1, with eight solid dots (no track is muted). The SONG panel: PATTERN PLAYS, STOPS AT END, ROW 1 OF 26, MUTES OF T1, PADS 1-8: MUTES, PADS 9-13: ROWS. Legend A TRACK · B BROWSE · DATA ROW · PUSH GO. Values PATTERN B01, REPEATS x1, MUTES T1 PLAYS, ROW 1/26. Keys SONG, LOOP, INSERT, DELETE, END, GO.](img/manual/seq-song.png)
+![SEQ SONG, stopped, row 1 framed: columns ROW, PAT, REP and 1 to 8. Rows 01 to 05 are C01 to C05, each x1, with eight solid dots (no track is muted). The SONG panel: PATTERN PLAYS, STOPS AT END, ROW 1 OF 19, MUTES OF T1, PADS 1-8: MUTES, PADS 9-13: ROWS. Legend A TRACK · B BROWSE · DATA ROW · PUSH GO. Values PATTERN C01, REPEATS x1, MUTES T1 PLAYS, ROW 1/19. Keys SONG, LOOP, INSERT, DELETE, END, GO.](img/manual/seq-song.png)
 
 | Control | Job |
 |---|---|
@@ -787,22 +791,22 @@ top to bottom (the lit one is the cursor row, an orange one is playing). Pads 14
 below the list, turn **DATA** (or **encoder 4**): the list scrolls with the cursor, and the pads follow it.
 **Without pads:** **A** chooses the track, **encoder 3** mutes it.
 
-![SEQ SONG while playing: an orange arrow on row 01 B01 with 1/1, the SONG PLAYS lamp lit, NOW ROW 1 REP 1, the toast SONG GOES TO THIS ROW, and the SONG key lit.](img/manual/seq-song-playing.png)
+![SEQ SONG while playing: the header reads C01 and 96 BPM; an orange arrow on row 01 C01 with 1/1, the SONG PLAYS lamp lit, NOW ROW 1 REP 1, the toast SONG GOES TO THIS ROW, and the SONG key lit.](img/manual/seq-song-playing.png)
 
-**The factory song has 26 rows.** Only five show at once. Turn **DATA** to scroll. The picture below has the cursor on row 08. Rows 1–7 are LANTERN. Row 7 carries an END tag. Rows after an END are drawn dim. That is expected: they are the second piece, MOTM FULL (section 10.4).
+**The factory song has 19 rows.** Only five show at once. Turn **DATA** to scroll. The picture below has the cursor on the last row, 19. It carries the END tag.
 
-![SEQ SONG scrolled: rows 04 B04, 05 B05, 06 B06, 07 B07 with an END tag, and 08 C01 framed and dim. The panel says SONG PLAYS, ROW 8 OF 26, NOW ROW 1 REP 1. Values PATTERN C01, REPEATS x1, MUTES T1 PLAYS, ROW 8/26. The song was started on row 1 and stopped; song mode is still on.](img/manual/seq-song-row8.png)
+![SEQ SONG scrolled to the end: rows 15 C15, 16 C16, 17 D01, 18 D02, and 19 D03 framed, with an END tag. The panel says SONG PLAYS, ROW 19 OF 19, NOW ROW 1 REP 1. Values PATTERN D03, REPEATS x1, MUTES T1 PLAYS, ROW 19/19. The END key is lit. The song was played from row 1 and stopped twice; song mode is still on.](img/manual/seq-song-end.png)
 
-**What F5 END does.** I read this from the firmware (`rp_ui_seq.c`), not only from the notes.
+**What F5 END does.** I read this from the firmware (`rp_ui_seq.c`, `rp_seq.c`).
 1. **F5** works on the row under the cursor.
-2. If that row has no END, **F5** first removes every END in the song. Then it puts one END on this row.
-3. If that row has the END, **F5** removes it. Now the song has no END.
-4. So the song can never have two ENDs after you press **F5**. The factory song has two: row 7 and row 26.
-5. The END on row 26 does not matter. A song always stops after its last row, and row 26 is the last row (unless LOOP is lit).
-6. The END on row 7 does matter. Without it, LANTERN does not stop. It runs on into MOTM FULL.
-7. Nothing is deleted. The rows stay. Only the END tags move.
+2. If that row has no END, **F5** removes any other END. Then it puts the END on this row. A song has one END at most.
+3. If that row has the END, **F5** removes it.
+4. The song stops after the row with the END. Rows after an END are drawn dim. They do not play.
+5. With no END, the song stops after its last row.
+6. With **F2 LOOP** lit, the song starts over at row 1 instead of stopping.
+7. Nothing is deleted. The rows stay. Only the END tag moves.
 
-**To put it right.** Go to row 7. Press **F5** until row 7 shows END again. Once the second END is gone, **F5** cannot bring it back. A fresh project has both. On row 26 it makes no difference.
+The factory song has its END on row 19, its last row. So the END changes nothing there. If you add rows after it, move the END with **F5**, or the new rows will not play.
 
 ### 5.8 Sound parameters
 
@@ -1194,19 +1198,19 @@ The three colours have the same loudness (measured: the same RMS to ±0.001), so
 **Three recipes** (starting points; nobody has listened to them yet)
 
 **A kick with F>PITCH.**
-1. Load **606 KICK** (sound 31) on a track (turn **B**). Play it with **F4 STRIKE** at the note F#1 (note 30).
+1. Load **606 KICK** (sound 24) on a track (turn **B**). Play it with **F4 STRIKE** at the note F#1 (note 30).
 2. Or build it: SOUND · HARMONICS H1 100 %, H2–H8 0 %. GATE · LOW PASS GATE MODE GATE, RESO 0 %, VEL 100 %. On the ROUTER plug ENV → LPG +50 and ENV → FM +25 (the click).
 3. GATE · FUNCTION · **F2 DEPTHS**: F>PITCH about +30 st, F.DEC about 200 ms (the factory kick: +30.4 st and 196 ms). **Result:** the note starts near 228 Hz and falls to 48 Hz.
 4. Less F>PITCH is a softer "dmm"; a shorter F.DEC is a tighter one.
 
 **A snare with a noise burst.**
-1. Load **606 SNARE** (sound 32). Or: SOUND · HARMONICS H1 about 55 %, H3 about 20 %, all others 0 %; GATE MODE COMBO.
+1. Load **606 SNARE** (sound 25). Or: SOUND · HARMONICS H1 about 55 %, H3 about 20 %, all others 0 %; GATE MODE COMBO.
 2. SOUND · **NOISE**: NOISE up to about −1 dB, N.COLOR FLAT.
 3. GATE · FUNCTION · **F2 DEPTHS**: F>NOISE about 53 %. **F1 TIMES**: F.ATK 1 ms, F.DEC about 150 ms.
 4. **Result:** the tone and a snap of hiss start together, and the hiss dies in about 150 ms. Raise F>NOISE for more snap and less steady hiss.
 
 **A slow CYCLE as an LFO on the gate.**
-1. Load any sustained sound, such as DRONE or FULL SAW. On KEYS press **F2 HOLD** and play a key, so the gate stays up.
+1. Load any sustained sound, such as DRONE or FOLD LEAD. On KEYS press **F2 HOLD** and play a key, so the gate stays up.
 2. GATE · FUNCTION · **F1 TIMES**: F.MODE CYCLE, F.ATK about 250 ms, F.DEC about 250 ms (about 2 cycles a second).
 3. **F2 DEPTHS**: F>GATE about +60. **Result:** the gate breathes in and out in time. Add F>PITCH +1 st for a gentle vibrato.
 4. Slower times give a swell; faster, a tremolo. Press **F2 HOLD** again to stop.
@@ -1304,12 +1308,12 @@ Set COND on SEQ · STEP, row 2. A step with a condition shows a dot on the grid.
 
 ### 7.5 Patterns, banks, tempo
 
-- 64 patterns: banks A, B, C, D with 16 each. A01 is the demo, A02 the breakdown, A03 and A04 the acid patterns. B01–B07 are the song LANTERN. C01–C16 and D01–D03 are MOTM FULL (their names are MF 01 to MF 19). The factory project uses 30 patterns; the rest are empty.
+- 64 patterns: banks A, B, C, D with 16 each. A01 is the demo, A02 the breakdown, A03 and A04 the acid patterns. C01–C16 and D01–D03 are the song MOTM FULL (their names are MF 01 to MF 19). The factory project uses 23 patterns. The rest, bank B included, are empty.
 - An unused pattern takes the kit of the pattern you came from when you first select it.
 - **AT END** (default): a new pattern waits for the end of the playing one. The header shows it framed with an arrow.
 - **AT ONCE**: it changes at once and keeps the position, so you stay in time.
 - While stopped, a new pattern is selected at once.
-- Tempo order: a playing host's tempo wins; then the pattern's own tempo (if BPM/PAT is on); then the project tempo.
+- Tempo order: a playing host's tempo wins; then the pattern's own tempo (if BPM/PAT is on, as in the factory project); then the project tempo.
 - Swing delays every second step by (SWING − 50) % of two steps.
 - **STOP** pauses. **SHIFT + PLAY** continues. A second **STOP** rewinds.
 
@@ -1491,11 +1495,11 @@ The FX · MIXER tab is described in 5.6. MASTER is a square law: 88 % = −2.2 d
 ## 10. Factory sounds, the demo and the song
 
 > **In short**
-> - 36 factory sounds. The first 8 are the default kit on tracks 1–8. Sounds 20–23 are the acid sounds (section 10.4). Sounds 24–30 are the voices of the demo song LANTERN (10.5). Sounds 31–36 are a 606-style drum kit made from the additive oscillator, the noise source and the function generator (10.6).
-> - **B** browses all 36 on the selected track: each detent loads one, and `UNDO SOUND` brings back the sound you had (3, "B browses").
+> - 29 factory sounds. The first 8 are the default kit on tracks 1–8. Sounds 20–23 are the acid sounds (section 10.4). Sounds 24–29 are a 606-style drum kit made from the additive oscillator, the noise source and the function generator (10.6).
+> - **B** browses all 29 on the selected track: each detent loads one, and `UNDO SOUND` brings back the sound you had (3, "B browses").
 > - Pattern A01 "POSSUM STRUT" is the demo. A02 "BACKBONE" is its breakdown. A03 "ACID" and A04 "MOTM" are two acid bass lines (section 10.4).
-> - The factory song has 26 rows. Rows 1–7 are LANTERN, a 3 minute 49 second piece (10.5). Rows 8–26 are MOTM FULL, the whole segment of a reference recording, 3 minutes 5 seconds (10.4).
-> - The song and the new patterns are in a fresh project only. Song mode is off at first.
+> - The factory song is MOTM FULL: 19 rows, the whole segment of a reference recording, 3 minutes 5 seconds (10.5). It is the only factory song.
+> - The song and its patterns are in a fresh project only. Song mode is off at first. **F5 BPM/PAT** is on, so every pattern plays at its own tempo.
 > - The sounds and songs were voiced by measurement. Nobody has listened to them yet.
 
 **Numbering.** This manual counts the factory sounds from 1. The screen shows names only. The notes in the source tree count from 0, so their "sound 22" is sound 23 here.
@@ -1529,19 +1533,12 @@ Every sound patches ENV → LPG. "Register" is where the sound was levelled and 
 | 21 | ACID COMBO | The same saw through COMBO: the gate closes tone and level, so it is plucky. | F#1–C3 | ENV→LPG +50, PRESS→LPG +40, RANDOM→FOLD +3 |
 | 22 | ACID SLOW | A very slow vactrol: long vowel-like sweeps that overlap and stack. | F#1–C3 | ENV→LPG +60, PRESS→LPG +40, RANDOM→FOLD +3 |
 | 23 | MOTM ACID | A full sawtooth (SERIES on) into a LOWPASS gate with the resonance of the measured reference. One knob sweeps it: the ENV→LPG amount. | F#1–C3 | ENV→LPG +32, PRESS→LPG +40 |
-| 24 | ROOT | The bass of LANTERN: a near-sine log in a dark LOWPASS gate. It swells in and lets go over about 2 s. | A1–D2 | ENV→LPG +50, PRESS→FOLD +40 |
-| 25 | PEDAL | A held tone: all 8 harmonics behind a narrow scan window that drifts by itself. 2 s in, about 3 s out. Two of them, a few cents apart, beat slowly. | A2 | ENV→LPG +55, MOD→SCAN +12, RANDOM→WIDTH +18, PRESS→FOLD +40 |
-| 26 | BLOOM | A harmonic swell: the envelope walks a narrow window up the harmonic series as the note opens. | E–A–G, an octave lower in the first two sections | ENV→LPG +65, ENV→SCAN +55, MOD→WIDTH +12, KEY→SCAN −15, PRESS→WIDTH +50 |
-| 27 | GLASS | A soft bell: a touch of FM at the 2.76 bar ratio on the strike, over a long slow vactrol. LANTERN's little tune. | G4–A5 | ENV→LPG +50, ENV→FM +22, RANDOM→PAN +30, PRESS→FM +30 |
-| 28 | HOLLOW | A low wooden pluck with a slow gate. LANTERN's answer to GLASS. | E3–E4 | ENV→LPG +50, ENV→FM +30, RANDOM→PAN +25, PRESS→FOLD +40 |
-| 29 | AIR | Breath: a full series, folded and frequency-modulated. (It was made before the NOISE source existed and does not use it.) Stepped random shakes the mod rate about 35 times a second: a band of noise with a pitch in it. | high | ENV→LPG +50, RANDOM→M.RATE +45, RANDOM→FM +25, RANDOM→PAN +35 |
-| 30 | FULL SAW | The additive saw with SERIES on, behind a slow resonant LOWPASS gate. It plays LANTERN's roots an octave up. GATE LEVEL opens it. | A2–D3 | ENV→LPG +50, MOD→PAN +25, PRESS→LPG +40 |
-| 31 | 606 KICK | A sine whose pitch the function generator pulls down 30 semitones (F>PITCH). The gate is in GATE mode, so it works as an amplifier. | F#1 (note 30) | ENV→LPG +50, ENV→FM +25 |
-| 32 | 606 SNARE | A tone (H1 and H3, FM'd) under a FLAT noise burst that the function generator opens on the strike (F>NOISE 53 %). | G3 (note 55) | ENV→LPG +50, PRESS→FM +30 |
-| 33 | 606 HAT | The additive metal body (SERIES, folded, FM'd and AM'd) plus HIGH noise as the sizzle. Very short. | F#4 (note 66) | ENV→LPG +100, PRESS→FM +30 |
-| 34 | 606 OPENHAT | Heavy FM and AM: a peak near 5.8 kHz with skirts. Longer than the hat. Its name is spelt this way because names have at most 11 letters. | F#4 (note 66) | ENV→LPG +50, PRESS→FM +30 |
-| 35 | 606 CYMBAL | The series twelve semitones up, folded and FM'd at a non-integer ratio, over HIGH noise that the function generator lifts on the strike. | F#3 (note 54) | ENV→LPG +50, PRESS→FM +30 |
-| 36 | 606 TOM | The kick's recipe with a smaller fall (F>PITCH +14 st over about 100 ms) and a little wood body. Not used in the factory song. | any | ENV→LPG +50, ENV→FM +18 |
+| 24 | 606 KICK | A sine whose pitch the function generator pulls down 30 semitones (F>PITCH). The gate is in GATE mode, so it works as an amplifier. | F#1 (note 30) | ENV→LPG +50, ENV→FM +25 |
+| 25 | 606 SNARE | A tone (H1 and H3, FM'd) under a FLAT noise burst that the function generator opens on the strike (F>NOISE 53 %). | G3 (note 55) | ENV→LPG +50, PRESS→FM +30 |
+| 26 | 606 HAT | The additive metal body (SERIES, folded, FM'd and AM'd) plus HIGH noise as the sizzle. Very short. | F#4 (note 66) | ENV→LPG +100, PRESS→FM +30 |
+| 27 | 606 OPENHAT | Heavy FM and AM: a peak near 5.8 kHz with skirts. Longer than the hat. Its name is spelt this way because names have at most 11 letters. | F#4 (note 66) | ENV→LPG +50, PRESS→FM +30 |
+| 28 | 606 CYMBAL | The series twelve semitones up, folded and FM'd at a non-integer ratio, over HIGH noise that the function generator lifts on the strike. | F#3 (note 54) | ENV→LPG +50, PRESS→FM +30 |
+| 29 | 606 TOM | The kick's recipe with a smaller fall (F>PITCH +14 st over about 100 ms) and a little wood body. Not used in the factory song. | any | ENV→LPG +50, ENV→FM +18 |
 
 Routes that are not patched still carry an amount (+40, PITCH +8). Plug one and you hear it at once. The PRESS routes of the 606 sounds do nothing in the sequencer, where pressure is 0. Played from the keys with pressure, they make the metal dirtier.
 
@@ -1562,7 +1559,7 @@ Routes that are not patched still carry an amount (+40, PITCH +8). Plug one and 
 
 The demo has 85 trigs, one lock trig, 37 parameter locks, 27 conditional trigs and 26 micro-timed trigs. Explore it on SEQ · GRID and SEQ · STEP.
 
-### 10.3 A02 "BACKBONE" and the song
+### 10.3 A02 "BACKBONE"
 
 A02 is the breakdown: same tempo, key and kit, half the notes.
 
@@ -1577,42 +1574,14 @@ A02 is the breakdown: same tempo, key and kit, half the notes.
 | 7 FOLD LEAD | Silent. |
 | 8 DRONE | The same D. Its folder opens in bar 2 (a trigless FOLD lock). |
 
-**The factory song** (SEQ · SONG). It has 26 rows. Every row plays its pattern once, with no mutes. LOOP is off. Song mode is off, so **PLAY** loops A01 until you press **F1 SONG** (or **F6 GO**).
-
-| Row | Pattern | Name | What it is |
-|---|---|---|---|
-| 01 | B01 | EMBER | **LANTERN** starts. The opening: the two PEDALs fade in. |
-| 02 | B02 | KINDLE | The harmonic window opens. |
-| 03 | B03 | GLOW | HOLLOW and AIR enter. |
-| 04 | B04 | BLAZE | Everything plays. |
-| 05 | B05 | BLAZE II | The peak, held. |
-| 06 | B06 | SMOULDER | The windows close. AIR and FULL SAW fade out. |
-| 07 | B07 | ASH | The last A fades and rings out. **END**: the song stops. |
-| 08 | C01 | MF 01 | **MOTM FULL** starts here. The bass enters, bright and held. |
-| 09 | C02 | MF 02 | Held notes turn into gated notes. |
-| 10–12 | C03–C05 | MF 03–05 | Gated sweeps. Pings from bar 17. |
-| 13 | C06 | MF 06 | Pings. |
-| 14 | C07 | MF 07 | The drums enter. |
-| 15–17 | C08–C10 | MF 08–10 | Kick and hat. Gated again from bar 35. A snare pickup. |
-| 18 | C11 | MF 11 | The snare joins. |
-| 19 | C12 | MF 12 | An open-hat pickup, then the full kit. |
-| 20–21 | C13–C14 | MF 13–14 | The full kit. |
-| 22 | C15 | MF 15 | The full kit, then the kick alone. |
-| 23 | C16 | MF 16 | Four on the floor. The drums stop. |
-| 24 | D01 | MF 17 | The dark, quiet passage. |
-| 25 | D02 | MF 18 | It opens again. |
-| 26 | D03 | MF 19 | The tail. **END**: the song stops. |
-
-Rows 1–7 are in section 10.5. Rows 8–26 are in section 10.4. The two ENDs are the factory's. **F5 END** can keep only one: see 5.7.
-
 ### 10.4 Acid and the MOTM patch
 
 > **In short**
 > - Four acid sounds (20–23) and two patterns: A03 "ACID" and A04 "MOTM".
 > - MOTM ACID is matched to a measured recording of a resonant low pass gate with a slow vactrol: the owner's reference recording.
 > - One knob sweeps it: the **ENV → LPG** amount on the MATRIX page. **DECAY** on the GATE page is the second knob.
-> - Patterns keep their own tempo. Turn on **F5 BPM/PAT** to hear them at it.
-> - **MOTM FULL** (rows 8–26 of the song) plays the whole segment of the reference, 3 minutes 5 seconds, with the sweep written into the notes and a 606-style drum kit. Start it from row 08 (see below).
+> - Each pattern plays at its own stored tempo, because **F5 BPM/PAT** is on in the factory project.
+> - **MOTM FULL**, the factory song, plays the whole segment of the reference, 3 minutes 5 seconds, with the sweep written into the notes and a 606-style drum kit (section 10.5).
 
 **The four sounds.** All four put a saw through a resonant low pass gate. All four have PRESS → LPG +40: pressure (or the mod wheel) opens the gate further.
 
@@ -1633,11 +1602,10 @@ Rows 1–7 are in section 10.5. Rows 8–26 are in section 10.4. The two ENDs ar
 **Play them**
 1. Press **K6**, then tap the **PATTERN** tab.
 2. Turn **DATA** to **A03** or **A04**. **Result:** the header shows it framed with an arrow. It is cued. It takes over at the end of the playing pattern.
-3. Press **F5 BPM/PAT**. **Result:** the pattern plays at its own tempo (126 or 95.9 BPM). Without it the pattern plays at the project's tempo, 108 BPM at first.
-4. Press **PLAY**.
-5. On A04, press **RETURN** to go to PLAY and hold **F6 FILL**. **Result:** the drums join. Let go: the bass is alone again.
+3. Press **PLAY**. **Result:** the pattern plays at its own tempo: A03 at 126 BPM, A04 at 95.9 BPM.
+4. On A04, press **RETURN** to go to PLAY and hold **F6 FILL**. **Result:** the drums join. Let go: the bass is alone again.
 
-**The tempo caveat.** The patterns are stored with their own tempo, but the project's tempo wins until you press **F5 BPM/PAT**. That is the same rule as for every pattern. A playing host's tempo wins over both (section 7.5).
+**Tempo.** **F5 BPM/PAT** is lit in the factory project, so each pattern plays at its stored tempo. If you turn it off, every pattern plays at the project's tempo, 108 BPM at first. A playing host's tempo wins over both (section 7.5).
 
 **The one-knob sweep (MOTM ACID).**
 1. Press **K3** to open MATRIX, then tap the **ROUTER** tab.
@@ -1671,76 +1639,60 @@ These are measured on the sound at its factory settings (ENV→LPG 25 gives abou
 
 What still differs: the tail falls more slowly than the reference's. The reference's dark passages carry steady hiss that a clean render cannot match. Whether it sounds right to you is for your ears to say (SRS OI-01). Nobody has listened.
 
-### MOTM FULL: the whole segment
+### 10.5 The factory song: MOTM FULL
 
-A04 is one bar of the reference. **MOTM FULL** is all of it: 74 bars, 3 minutes 5 seconds at 95.9 BPM. It is the song's rows 8 to 26 (patterns C01 to D03). It has the bass in its three ways of playing (held, gated, pinging), the sweep, and a 606-style drum kit (section 10.6). It is a fresh-project feature: see 10.5 for how to get a fresh project.
+> **In short**
+> - MOTM FULL is the factory song: rows 1–19 (patterns C01 to D03), 3 minutes 5 seconds, 95.9 BPM. It is the only factory song.
+> - A04 is one bar of the reference recording. MOTM FULL is all of it: 74 bars of the synth segment, with the sweep written into the notes and a 606-style drum kit (section 10.6).
+> - **SONG** on, **PLAY**: it plays from row 1 and stops by itself. No tempo setting is needed.
+> - It is in a **fresh** project only.
+> - Nobody has listened to it yet. Everything below is measured.
 
-**Play it from row 08.**
-1. Press **K6**. Tap the **PATTERN** tab.
-2. Press **F5 BPM/PAT** so it is lit. **Result:** each pattern keeps its own tempo. MOTM FULL needs 95.9 BPM. Without this key it runs at the project's 108 BPM, which is too fast.
-3. Tap the **SONG** tab.
-4. Turn **DATA** (or **encoder 4**) until the cursor is on row **08**. **Result:** `08 C01` is framed. The rows after LANTERN's END are drawn dim. That is expected.
-5. Press **F6 GO** (or push **DATA**). **Result:** the toast says SONG GOES TO THIS ROW. Song mode switches on by itself.
-6. Press **PLAY**. **Result:** MOTM FULL runs for 3 minutes 5 seconds and stops by itself after row 26 (D03).
+**What it is.** The bass plays in three ways: held, gated and pinging (a short note on every step). The player's hand on the filter is in the notes. The drums enter in row 7 and stop in row 16. A dark, quiet passage comes in row 17. Row 19 is the tail.
 
-![SEQ SONG with row 08 C01 framed: the same picture as in 5.7. Row 07 has the END tag. The panel says ROW 8 OF 26.](img/manual/seq-song-row8.png)
+| Row | Pattern | Name | What happens |
+|---|---|---|---|
+| 01 | C01 | MF 01 | The bass enters, bright and held. |
+| 02 | C02 | MF 02 | Held notes turn into gated notes. |
+| 03–05 | C03–C05 | MF 03–05 | Gated sweeps. Pings from bar 17. |
+| 06 | C06 | MF 06 | Pings. |
+| 07 | C07 | MF 07 | The drums enter. |
+| 08–10 | C08–C10 | MF 08–10 | Kick and hat. Gated again from bar 35. A snare pickup. |
+| 11 | C11 | MF 11 | The snare joins. |
+| 12 | C12 | MF 12 | An open-hat pickup, then the full kit. |
+| 13–14 | C13–C14 | MF 13–14 | The full kit. |
+| 15 | C15 | MF 15 | The full kit, then the kick alone. |
+| 16 | C16 | MF 16 | Four on the floor. The drums stop. |
+| 17 | D01 | MF 17 | The dark, quiet passage. |
+| 18 | D02 | MF 18 | It opens again. |
+| 19 | D03 | MF 19 | The tail. **END**: the song stops. |
 
-**Do not press STOP twice before PLAY.** A first **STOP** pauses the song. A second **STOP** rewinds it to row 1, and row 1 is LANTERN. After MOTM FULL stops by itself, the song is back on row 1 as well. To play it again, do steps 4 to 6 again. **SHIFT + PLAY** continues a paused song.
+Every row plays its pattern once, with no mutes. LOOP is off. Song mode is off at first, so **PLAY** loops A01 until you press **F1 SONG** (or **F6 GO**).
+
+**Play it.**
+1. Press **K6**. **Result:** SEQ.
+2. Tap the **SONG** tab. (Or press **RIGHT** until SONG is open, on a device that has it: GRID → STEP → PATTERN → SONG.) **Result:** rows 01 C01, 02 C02 and on.
+3. Press **F1 SONG**. **Result:** F1 is lit. The panel says SONG PLAYS.
+4. Press **PLAY**. **Result:** MOTM FULL plays from row 1. The header shows 96 BPM (95.9, rounded). It runs for 3 minutes 5 seconds and stops by itself after row 19. The last notes ring out.
+5. To play it again, press **PLAY**. It starts from row 1.
+6. To go back to looping one pattern, press **F1 SONG** again.
+
+**Stop and go on.**
+- One **STOP** pauses. **SHIFT + PLAY** goes on from there. **PLAY** starts the paused row again.
+- A second **STOP** goes back to row 1, the start of MOTM FULL.
+- To start from another row: turn **DATA** to it and press **F6 GO**, then **PLAY**.
+
+**Tempo.** No tempo key is needed. MOTM FULL stores 95.9 BPM in each of its patterns, and **F5 BPM/PAT** is lit in the factory project. If you turned **F5 BPM/PAT** off, the song runs at the project's 108 BPM, which is too fast. Press **F5 BPM/PAT** on SEQ · PATTERN to light it again.
+
+**END.** Row 19 carries the END tag. The song stops after it. **F5 END** on the SONG tab moves the tag to another row (section 5.7). The song then stops after that row.
 
 **A04 is still there.** A04 "MOTM" stays the plain one-bar loop for sweeping by hand. Select it on the PATTERN tab, press **PLAY**, and turn the ENV → LPG amount of track 1 yourself (the one-knob sweep above). Hold **FILL** for its old kick and hat.
 
 **How the sweep plays itself.** In A04 you turn the ENV → LPG knob. A song row cannot lock that knob, because locks hold sound settings and not matrix amounts. So MOTM FULL does something else. Its bass is MOTM ACID with LPG VEL set to 100 % and ENV → LPG set to 72. With LPG VEL at 100 %, each note's velocity sets how much of that 72 reaches the gate. Velocity 127 gives all of it. About half the velocity gives about half. The velocities run from 11 to 123, and they were fitted step by step against the reference, so the cutoff follows the player's hand. The error is 0.036 octave on average (rms) over the 74 bars. The worst bar is bar 34, 0.25 octave off. No bar is more than 0.3 octave off. Because the gate is a bare gate, velocity changes nothing else. So in MOTM FULL, **velocity is the sweep knob**. If you change a velocity on the STEP tab, you change the sweep on that step.
 
-**Be careful with F5 END on the SONG tab.** It moves END tags, and the song can hold only one. If you press it on any row, one of the factory's two ENDs is lost. The END on row 7 is the one that matters: without it, LANTERN runs straight on into MOTM FULL. Nothing is deleted. Section 5.7, "What F5 END does", has the exact rules and how to put it right.
-
 **If it is too quiet.** The loudest part of MOTM FULL measures −19.1 dBFS RMS. The target was −17. The kit is already at full level. The notes say that raising **MASTER** by 2 dB gives the target, and that the soft clip then takes the tips of the kick. MASTER is a square law, so 2 dB up is about 99 % (the default is 88 %). This is a measurement. Nobody has listened.
 
-### 10.5 The demo song: LANTERN
-
-> **In short**
-> - LANTERN is the factory song: rows 1–7, 3 minutes 49 seconds, 108 BPM, in A.
-> - It is slow, with no beat. A bass changes every 4 to 7 seconds. Over it, tones swell and a little tune of bell notes drifts.
-> - It was made to follow the general feel of a style reference supplied by the owner. Nothing is sampled. The notes and sounds are the instrument's own.
-> - It is in a **fresh** project only.
-> - Nobody has listened to it yet. Everything below is measured.
-
-**What it is.** One long arch. It opens quietly and dark, rises to a peak at about 2 minutes, closes again, and stops by itself. All eight tracks play. The tracks have different lengths (64, 20, 23 and 29 steps) and different speeds, so the parts drift against each other. The bass walks a cycle: A, F, C, G, A, D, G. Every other part uses only the notes A, C, D, E and G. Those five sit well over every bass note, so the parts never clash.
-
-**How it is built.** One row per section. Each row plays once.
-
-| Row | Pattern | Name | Time | What happens |
-|---|---|---|---|---|
-| 1 | B01 | EMBER | 0:00–0:36 | The two PEDALs fade in over about 11 seconds. ROOT enters on A. Dark. |
-| 2 | B02 | KINDLE | 0:36–1:11 | BLOOM swells in every loop. The tune (GLASS) is half there. FULL SAW creeps in. |
-| 3 | B03 | GLOW | 1:11–1:47 | BLOOM goes up an octave. HOLLOW enters. AIR fades in. |
-| 4 | B04 | BLAZE | 1:47–2:22 | Everything plays. The windows are at their highest. |
-| 5 | B05 | BLAZE II | 2:22–2:58 | The peak, held. AIR is loudest. |
-| 6 | B06 | SMOULDER | 2:58–3:33 | The windows close. AIR and FULL SAW fade out. |
-| 7 | B07 | ASH | 3:33–3:49 | The last A fades and rings out. END. |
-
-**The voices (sounds 24–30).**
-
-| Track | Sound | Job |
-|---|---|---|
-| 1 | ROOT | The bass cycle. |
-| 2 and 3 | PEDAL ×2 | A2, held all through. A few cents apart, so they beat slowly. Panned left and right. |
-| 4 | BLOOM | Three slow swells. |
-| 5 | GLASS | The tune: eight bell notes, thinned out by chance. |
-| 6 | HOLLOW | A low wooden answer. |
-| 7 | AIR | Breath, high up. |
-| 8 | FULL SAW | The roots an octave up, behind a slow gate. |
-
-**Play it.**
-1. Press **K6**. **Result:** SEQ.
-2. Tap the **SONG** tab. (Or press **RIGHT** until SONG is open, on a device that has it: GRID → STEP → PATTERN → SONG.) **Result:** rows 01 B01, 02 B02 and on. Row 07 shows END.
-3. Press **STOP** twice. **Result:** the song cursor is on row 1.
-4. Press **F1 SONG**. **Result:** F1 is lit. The panel says SONG PLAYS.
-5. Press **PLAY**. **Result:** LANTERN runs for 3 minutes 49 seconds and stops by itself after ASH.
-6. To go back to looping one pattern, press **F1 SONG** again.
-
-No tempo setting is needed. LANTERN stores 108 BPM in every pattern, so it plays the same with **F5 BPM/PAT** on or off.
-
-**It appears only in a fresh project.** The factory project loads only when no saved project exists. A project you saved earlier keeps its own song. It may have the old three-row song. There is no "load the factory project" key on the device. Choose one of these:
+**It appears only in a fresh project.** The factory project loads only when no saved project exists. A project you saved earlier keeps its own song. That may be an older song: three rows, or two pieces with a song called LANTERN before MOTM FULL. LANTERN was removed from the firmware on 17 December 2026. There is no "load the factory project" key on the device. Choose one of these:
 
 | Where you play | How to get a fresh project |
 |---|---|
@@ -1749,37 +1701,26 @@ No tempo setting is needed. LANTERN stores 108 BPM in every pattern, so it plays
 | The browser (the emulator or the Playground) | Clear the site's saved data in your browser. This deletes your project. |
 | The VIBE Box | The project is a set of small files on the card, in a folder named `rp` (`head.bin` and one `pNN.bin` per used pattern). Deleting them gives a fresh project. The firmware has no key for this, and this was not tried on a Box. |
 
-If you do not want to reset, build the rows by hand. On SEQ · SONG, press **F3 INSERT** for a new row, turn **encoder 1** to choose its pattern, and press **F5 END** on the row where it should stop. Patterns that were never saved should still hold their factory content, but this was not checked on a saved project: look at SEQ · PATTERN, banks B, C and D.
+If you do not want to reset, build the rows by hand. On SEQ · SONG, press **F3 INSERT** for a new row, turn **encoder 1** to choose its pattern (C01, then C02 and on to D03), and press **F5 END** on row 19. Patterns that were never saved should still hold their factory content, but this was not checked on a saved project: look at SEQ · PATTERN, banks C and D.
 
 **What was measured.** Measured by rendering the real firmware, not by ear.
 
 | Quantity | Measured |
 |---|---|
-| Length | 228.9 s. It stops exactly at its END. |
-| Loudest rows (4 and 5) | RMS −17.4 and −17.2 dBFS |
-| Whole song | RMS −19.2 dBFS |
-| Highest peak before the soft clip | −4.0 dBFS |
-| Gaps | None longer than 250 ms under −40 dBFS before the last row. After the END it is silent. |
-| CPU, in the host test | 3.1–3.2 % on average, 7.0–7.7 % at the 99.9th percentile of an audio block |
-
-**What to listen for.** Nobody has done this yet. These are the owner's questions.
-1. Does the opening **emerge** rather than start?
-2. Is the beating of the two PEDALs a slow shimmer, not a wobble?
-3. Is the GLASS tune heard, but not a lead?
-4. Is AIR a breath, and not a crackle?
-5. At the peak, does FULL SAW glue the sound or buzz?
-6. Does the bass carry without booming on your speakers?
-7. Does the end ring out and stop cleanly?
-
-**What the engine could not do.** Every song row starts all eight tracks again from step 1, so the drift between the parts restarts each row. A row change jumps every sound setting at once, so the slow arc is drawn with trigless lock steps every second beat. There is no fade control: fades are LEVEL locks, a little at a time.
+| Length | 185.2 s. It stops at its END. |
+| Start | Row 1, at 95.9 BPM, with no key but **F1 SONG** and **PLAY**. |
+| Whole song | RMS −19.7 dBFS |
+| Highest peak before the soft clip | −1.8 dBFS |
+| Gaps | None longer than 1 s under −40 dBFS. |
+| After the END | The tails ring out (−23 dBFS in the first half second). 3 s later it is silent (−89 dBFS). |
 
 ### 10.6 The 606-style kit
 
 > **In short**
-> - Six drum sounds, 31–36: 606 KICK, 606 SNARE, 606 HAT, 606 OPENHAT, 606 CYMBAL and 606 TOM.
+> - Six drum sounds, 24–29: 606 KICK, 606 SNARE, 606 HAT, 606 OPENHAT, 606 CYMBAL and 606 TOM.
 > - They are made from the harmonic oscillator, the mod oscillator, the folder, WOOD and the gate, with the **noise source** (6.9) and the **function generator** (6.10). There are **no samples**.
 > - The kick, snare, hat and cymbal were rebuilt with the noise and the function generator. The open hat is unchanged. The tom was rebuilt with the function generator.
-> - The song MOTM FULL plays them. You can use them in any pattern.
+> - The factory song MOTM FULL plays them. You can use them in any pattern.
 > - They are close to the reference, not equal to it. The tables below say what changed and where each one still misses. Nobody has listened to the kit yet.
 
 **How they are made.**
@@ -1923,7 +1864,7 @@ The plugin reports a mixer with eight channels. A mixer controller or the DAW's 
 ### 12.4 Transport and loops
 
 - DAW play starts the sequencer at the DAW's position. DAW stop stops it.
-- The DAW's tempo wins while it plays. The `Tempo` parameter sets the project tempo when it does not.
+- The DAW's tempo wins while it plays. The `Tempo` parameter sets the project tempo when it does not. The project tempo is used only while **BPM/PAT** is off. In the factory project it is on (section 5.7).
 - DAW loops are followed exactly, also inside a song.
 - **PLAY** on the panel while the DAW plays joins the DAW's position.
 
@@ -1947,10 +1888,10 @@ The plugin reports a mixer with eight channels. A mixer controller or the DAW's 
 | A lock is not written. | All 8 lock lanes of the track are used (`LOCKS FULL`). | Clear locks you do not need (**NO LOCK**). |
 | The pattern does not change. | AT END: it waits for the pattern's end. | Wait, or set **F2 AT ONCE** on SEQ · PATTERN. |
 | PLAY loops one pattern, not the song. | Song mode is off. | Press **F1 SONG** on SEQ · SONG. |
-| PLAY starts LANTERN when I wanted MOTM FULL. | The song is on row 1. A second **STOP**, or a song that ended, rewinds it. | On SEQ · SONG turn **DATA** to row 08, press **F6 GO**, then **PLAY**. |
-| MOTM FULL sounds too fast. | **BPM/PAT** is off, so the project's 108 BPM is used. | Press **F5 BPM/PAT** on SEQ · PATTERN before PLAY. |
-| LANTERN does not stop. It goes on into MOTM FULL. | The END tag on row 7 was moved or removed by **F5 END**. | Go to row 7. Press **F5** until it shows END. |
-| The song list is the old three rows, or the new patterns are empty. | A project you saved earlier has its own song. | Get a fresh project (10.5), or build the rows by hand. |
+| The song starts in the middle, not at row 1. | One **STOP** pauses: **PLAY** starts the paused row again. | Press **STOP** twice. Then press **PLAY**. |
+| MOTM FULL sounds too fast. | **BPM/PAT** is off, so the project's 108 BPM is used. | Press **F5 BPM/PAT** on SEQ · PATTERN so it is lit, then **PLAY**. |
+| The song stops early. | The END tag is on an earlier row. | On SEQ · SONG go to that row and press **F5** to remove it. |
+| The song list is an older song (three rows, or LANTERN first), or banks C and D are empty. | A project you saved earlier has its own song. | Get a fresh project (10.5), or build the rows by hand. |
 | The tempo knob does nothing. | The DAW plays and leads the tempo; or BPM/PAT is on. | Change it in the DAW, or on SEQ · PATTERN. |
 | A MIDI channel plays the wrong track. | MULTI is on: channels 1–8 = tracks 1–8. | Choose OMNI on KEYS · KEYBOARD **F6**. |
 | The mix pumps hard. | PEAK RD is high or MODE is LIMIT. | Lower PEAK RD; use COMPRESS. |
@@ -1959,12 +1900,12 @@ The plugin reports a mixer with eight channels. A mixer controller or the DAW's 
 
 | Area | Limit |
 |---|---|
-| Listening | Sounds, effects, the demo, LANTERN, MOTM FULL and the 606-style kit were tuned by measurement. Nobody has tuned them by ear yet. |
+| Listening | Sounds, effects, the demo, MOTM FULL and the 606-style kit were tuned by measurement. Nobody has tuned them by ear yet. |
 | Factory song | It loads only into a fresh project. There is no key on the device to load it again (10.5). |
-| END | The SONG tab can hold one END. The factory song has two. **F5 END** keeps one (5.7). |
-| Song start | A DAW transport starts the song at row 1 and stops at the first END. Rows after it need **GO** and **PLAY** on the device. |
+| END | A song holds one END at most. Rows after it do not play (5.7). |
+| Song start | A DAW transport starts the song at row 1 and stops at the END. |
 | Song rows | Every row starts all eight tracks again from step 1. A row change jumps all sound settings at once. |
-| Sweep | A matrix amount cannot be locked on a step. MOTM FULL sweeps by velocity instead (10.4). The function generator's depths F>PITCH, F>GATE and F>NOISE can be locked. |
+| Sweep | A matrix amount cannot be locked on a step. MOTM FULL sweeps by velocity instead (10.5). The function generator's depths F>PITCH, F>GATE and F>NOISE can be locked. |
 | 606-style kit | The open hat is unchanged and plays quiet; MOTM FULL's loudest section is still about 2 dB under its target (the master level's job). The gate is a low pass only, with no high-pass. Each voice's miss is in 10.6. |
 | Noise | The 266's random voltages (spread, quantised, correlated outputs) are not built; RANDOM gives the stored and smoothed ones (6.9). |
 | Function generator | One channel per voice. The 281e's quadrature mode is not built (6.10). |

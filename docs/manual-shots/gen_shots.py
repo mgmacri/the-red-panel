@@ -68,11 +68,13 @@ btn(F5); shot("seq-step-row2"); btn(F5)
 # ---- PATTERN and its mutes mode
 tab(2, 4); shot("seq-pattern")
 btn(F3); shot("seq-pattern-mutes"); btn(F3)
-# ---- SONG: the factory song as it is (LANTERN rows 1-7, MOTM FULL rows 8-26); GO (song mode on, row 1), PLAY,
-# STOP twice, DATA down seven detents to row 08, then song mode off again
+# ---- SONG: the factory song as it is (MOTM FULL, rows 1-19); GO (song mode on, row 1), PLAY, STOP twice (back to
+# row 1), DATA down 18 detents to row 19 and its END, then song mode off again and back to pattern A01 on GRID (DATA
+# down to the first pattern; the toast fades), so the pictures after this one show the demo pattern
 tab(3, 4); shot("seq-song")
 btn(F6); btn(PLAY); w(1.2); shot("seq-song-playing"); btn(STOP); btn(STOP)
-enc(ED, 7); shot("seq-song-row8"); btn(F1)
+enc(ED, 18); shot("seq-song-end"); btn(F1)
+tab(0, 4); enc(ED, -60); w(2.4)
 # ---- SURE? / UNDO on GRID CLEAR (track 1 of A01), then UNDO
 tab(0, 4); btn(F5); shot("seq-grid-clear-sure"); btn(F5); shot("seq-grid-cleared-undo"); btn(F5); shot("seq-grid-undone")
 # ---- SHIFT latch, FOCUS

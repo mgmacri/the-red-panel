@@ -121,3 +121,5 @@ Two agents had to change `firmware/red-panel/rp_factory.c`: first the agent that
 2. **Check hand-off advice against the code.** The second note says that pressing F5 END again on row 7 and on row 26 restores the two ENDs. The code (`rp_ui_seq.c`) keeps one END at most, so it cannot. Now an open issue (SRS OI-34). A hand-off note should say "read from the code" or "read from the notes" for each claim.
 3. **Name the owner of the stale documents.** The first note said the manual was stale, but nobody was asked to fix it, so it stayed wrong until this pass. A hand-off note should end with a line for each file it leaves behind: who updates it, and by when.
 4. **Count what was added.** Totals in the SRS and the counts in the manual and the README drifted again. One script that greps the counts (36 sounds, 26 rows, 49 parameters) would have caught it. This pass used one.
+
+**Later, 17 Dec 2026.** LANTERN was removed at the owner's request (ADR 0024). It was quick because no saved file stores a sound's place in the pool, and because the old renders could be compared with the new ones bit for bit.

@@ -1,3 +1,6 @@
+> **Removed from the firmware on 2026-12-17** at the owner's request; MOTM FULL is the single demo song (ADR 0024).
+> This file is kept as a record only; git history has the sounds, patterns and song rows.
+
 # DEMO SONG – "LANTERN", the factory song (bank B)
 
 Owner files: `firmware/red-panel/rp_factory.c` (sounds 23–29, patterns B01–B07, `song()`), `tests/native/test_factory.c`

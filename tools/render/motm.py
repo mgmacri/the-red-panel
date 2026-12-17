@@ -43,19 +43,20 @@ GOLD_VELS = (0.5, 1.0)
 
 def golden_renders(d):
     os.makedirs(d, exist_ok=True)
-    n = int(subprocess.run([REN, "list"], capture_output=True, text=True, check=True).stdout.strip().count("\n")) + 1
+    # keyed by the sound's NAME, not its place in the pool: places can move (ADR 0024 removed seven sounds)
+    rows = [l.split("\t") for l in subprocess.run([REN, "list"], capture_output=True, text=True, check=True).stdout.strip().split("\n")]
     files = []
     env = {k: v for k, v in os.environ.items() if k not in ("OVR", "ROUTES", "AUTO", "SND", "PRESS")}
-    for i in range(n):
+    for r in rows:
+        i, key = int(r[0]), r[1].replace(" ", "_")
         for note in GOLD_NOTES:
             for v in GOLD_VELS:
-                p = os.path.join(d, f"s{i}_{note}_{v}.f32")
+                p = os.path.join(d, f"s_{key}_{note}_{v}.f32")
                 subprocess.run([REN, "sound", str(i), str(note), str(v), "0.3", "2.0", p], check=True, env=env)
                 files.append(p)
     for pat, tpp in ((0, 0), (1, 0), (2, 1)):
         px = os.path.join(d, f"pat{pat}")
-        e = dict(env, NOSOLO="1");
-        if tpp: e["TEMPO_PP"] = "1"
+        e = dict(env, NOSOLO="1", TEMPO_PP=str(tpp))
         subprocess.run([REN, "demo", "8", px, str(pat)], check=True, env=e)
         files += [px + ".mix.f32", px + ".dry.f32"]
     return files

@@ -4,11 +4,11 @@
 >
 > - **What this is.** The requirements for THE RED PANEL, a West Coast synthesiser firmware for the VIBE FM SDK.
 > - **How it is organised.** Milestones > Epics > Features > Stories > Tasks, classified by [`TAXONOMY.md`](TAXONOMY.md).
-> - **Size.** 7 milestones, 26 epics, 85 features, 124 stories, 376 tasks. 180 functional requirements,
+> - **Size.** 7 milestones, 26 epics, 85 features, 124 stories, 378 tasks. 180 functional requirements,
 >   28 non-functional requirements, 15 constraints.
 > - **How to use it.** Find your work by ID in section 7. Check the brief in section 10. Open questions for the owner are
 >   in section 11.
-> - **Status.** Version 0.2, 16 Dec 2026, checked against the repository and the gate. 108 of 124 stories and 348 of 376 tasks are `done` (recounted by script 17 Dec 2026 after the acid / MOTM work, F1.6.4, LANTERN, the dark-range pass, MOTM FULL and the 606-style kit, F1.6.5 to F1.6.8, and the noise source, the function generator, their controls and the rebuilt kit, F1.6.9 to F1.6.12); the rest
+> - **Status.** Version 0.2, 16 Dec 2026, checked against the repository and the gate. 106 of 124 stories and 342 of 378 tasks are `done`, and 4 stories and 16 tasks are `deferred` (recounted by script 17 Dec 2026 after the removal of LANTERN, ADR 0024; before that after the acid / MOTM work, F1.6.4, LANTERN, the dark-range pass, MOTM FULL and the 606-style kit, F1.6.5 to F1.6.8, and the noise source, the function generator, their controls and the rebuilt kit, F1.6.9 to F1.6.12); the rest
 >   waits for the owner or is listed in section 11. Nobody has listened to the new content (OI-30). Gate: 27 of 27 checks on 17 Dec (see 7.2 and `notes/docs.md`).
 
 | | |
@@ -186,20 +186,20 @@ A dagger (†) marks a number that this SRS set as a target. All other numbers c
 
 ### 7.2 Status roll-up
 
-Counted by script from the tables in this document, first on 16 Dec 2026 and again on 17 Dec 2026 after features F1.6.4 to F1.6.12 and story S5.3.1.2 (the task and story status cells; the 16 Dec table had one M5 task counted as ready that the cell says is done, corrected now). Added on 17 Dec: four features, 12 stories, 36 tasks (F1.6.5 to F1.6.8 and S5.3.1.2), 14 requirements; then four features, 10 stories, 29 tasks and 15 requirements (F1.6.9 to F1.6.12, the noise source, the function generator, their controls and the rebuilt kit). Epic E1.6 stays `in progress`. Epics, features and milestones have no status cell of their own: their status is derived from their stories (rule below).
+Counted by script from the tables in this document, first on 16 Dec 2026 and again on 17 Dec 2026 after features F1.6.4 to F1.6.12 and story S5.3.1.2 (the task and story status cells; the 16 Dec table had one M5 task counted as ready that the cell says is done, corrected now). Added on 17 Dec: four features, 12 stories, 36 tasks (F1.6.5 to F1.6.8 and S5.3.1.2), 14 requirements; then four features, 10 stories, 29 tasks and 15 requirements (F1.6.9 to F1.6.12, the noise source, the function generator, their controls and the rebuilt kit). Changed on 17 Dec, recounted: LANTERN removed at the owner's request (ADR 0024), so feature F1.6.5, its 3 stories and its 9 tasks are `deferred`; two tasks added (T1.6.7.3.e, T5.3.1.2.e). Epic E1.6 stays `in progress`. Epics, features and milestones have no status cell of their own: their status is derived from their stories (rule below).
 
 **Tasks by milestone.**
 
 | Milestone | proposed | ready | in progress | done | deferred | Total |
 |---|---|---|---|---|---|---|
 | M0 | 0 | 3 | 0 | 32 | 0 | 35 |
-| M1 | 0 | 8 | 0 | 141 | 0 | 149 |
+| M1 | 0 | 7 | 0 | 134 | 9 | 150 |
 | M2 | 0 | 1 | 1 | 56 | 0 | 58 |
 | M3 | 0 | 0 | 0 | 58 | 1 | 59 |
 | M4 | 0 | 0 | 0 | 18 | 0 | 18 |
-| M5 | 0 | 8 | 0 | 42 | 3 | 53 |
+| M5 | 0 | 8 | 0 | 43 | 3 | 54 |
 | M6 | 0 | 0 | 0 | 1 | 3 | 4 |
-| **All** | 0 | 20 | 1 | 348 | 7 | 376 |
+| **All** | 0 | 19 | 1 | 342 | 16 | 378 |
 
 **All levels.**
 
@@ -207,9 +207,9 @@ Counted by script from the tables in this document, first on 16 Dec 2026 and aga
 |---|---|---|---|---|---|---|
 | Milestones | 0 | 0 | 4 | 3 | 0 | 7 |
 | Epics | 0 | 0 | 9 | 17 | 0 | 26 |
-| Features | 0 | 2 | 13 | 69 | 1 | 85 |
-| Stories | 0 | 2 | 13 | 108 | 1 | 124 |
-| Tasks | 0 | 20 | 1 | 348 | 7 | 376 |
+| Features | 0 | 2 | 12 | 69 | 2 | 85 |
+| Stories | 0 | 2 | 12 | 106 | 4 | 124 |
+| Tasks | 0 | 19 | 1 | 342 | 16 | 378 |
 
 **How the statuses are decided.**
 
@@ -664,7 +664,7 @@ Then the request is brief, states one decision, gives options and a default, and
 |---|---|
 | **Goal** | One monophonic West Coast voice per track: harmonic oscillator, modulation oscillator, wavefolder, wood body, low pass gate, modulation sources. |
 | **Exit criteria** | Each DSP module passes its native unit tests and `wasmcheck`; a struck note rings and decays like a plucked low pass gate. |
-| **Status (16 Dec 2026)** | in progress. 22 of 26 stories done, 4 in progress, 0 ready, 0 deferred. 83 of 88 tasks done (updated 17 Dec 2026). |
+| **Status (16 Dec 2026)** | in progress. 38 of 47 stories done, 6 in progress, 0 ready, 3 deferred. 134 of 150 tasks done, 9 deferred (recounted 17 Dec 2026, ADR 0024). |
 
 #### E1.1 · Harmonic oscillator
 
@@ -1581,19 +1581,23 @@ Then the owner accepts the match, or names what differs (brighter, darker, slowe
 
 ##### F1.6.5 · LANTERN, the factory demo song
 
+**Removed 17 Dec 2026 (status `deferred`).** LANTERN was removed at the owner's request on 2026-12-17; MOTM FULL is the single demo song (ADR 0024, T1.6.7.3.e). Its sounds, patterns B01 - B07 and song rows are gone from the firmware; git history has them. The stories, tasks and requirements below are kept as the record.
+
 A long factory song for the instrument, written to follow the general feel of a style reference supplied by the owner: slow, no beat, one low root that changes every few seconds, tones that swell and open over minutes. It is original: no sample, no transcription. Added 17 Dec 2026. Source: `notes/demo-song.md`. Sounds are numbered from 1 here, as in the manual; the notes count from 0.
 
 ###### S1.6.5.1 · Play a long demo song from the factory project
 
 | Domain | Type | Priority | Risk | Verification | Status |
 |---|---|---|---|---|---|
-| DSP-OSC | functional | Should | M | unit test | done |
+| DSP-OSC | functional | Should | M | unit test | deferred |
+
+**Removed 17 Dec 2026.** Status `deferred`: removed at the owner's request on 2026-12-17; MOTM FULL is the single demo song.
 
 **Story.** As a player, I want a long demo song in the factory project, so that I hear what the instrument does over minutes and not over two bars.
 
 **Requirements.**
 
-- **REQ-OSC-018** (functional, Should, unit test): The factory pool shall be appended (never reordered) with sounds 24 ROOT, 25 PEDAL, 26 BLOOM, 27 GLASS, 28 HOLLOW, 29 AIR and 30 FULL SAW, and patterns B01 to B07 (EMBER, KINDLE, GLOW, BLAZE, BLAZE II, SMOULDER, ASH); song rows 1 to 7 shall play B01 to B07 once each with no mutes and an END on row 7; LOOP and song mode shall be off; sounds 1 to 23 and patterns A01 to A04 shall be bit-identical to before.
+- **REQ-OSC-018** (removed 17 Dec 2026; functional, Should, unit test): The factory pool shall be appended (never reordered) with sounds 24 ROOT, 25 PEDAL, 26 BLOOM, 27 GLASS, 28 HOLLOW, 29 AIR and 30 FULL SAW, and patterns B01 to B07 (EMBER, KINDLE, GLOW, BLAZE, BLAZE II, SMOULDER, ASH); song rows 1 to 7 shall play B01 to B07 once each with no mutes and an END on row 7; LOOP and song mode shall be off; sounds 1 to 23 and patterns A01 to A04 shall be bit-identical to before.
 
 **Acceptance criteria.**
 
@@ -1615,22 +1619,24 @@ Then the steps, conditions and lanes are valid, locks sit only on trig and lock 
 
 | Task | What | Domain | Owner | Verification | Status |
 |---|---|---|---|---|---|
-| T1.6.5.1.a | Append sounds 24 - 30 to the pool; each patches ENV -> LPG at 50 or more | DSP-OSC | VOICE | unit test | done |
-| T1.6.5.1.b | Write the eight tracks and seven patterns (`lantern()`, `rp_factory.c`) | DSP-OSC | VOICE | unit test | done |
-| T1.6.5.1.c | Write the song rows 1 - 7 and the END on row 7 (`song()`) | DSP-OSC | VOICE | unit test | done |
-| T1.6.5.1.d | Hash the old content and check bit-identity (`test_factory` 5a) | DSP-OSC | VOICE | unit test | done |
+| T1.6.5.1.a | Append sounds 24 - 30 to the pool; each patches ENV -> LPG at 50 or more | DSP-OSC | VOICE | unit test | deferred |
+| T1.6.5.1.b | Write the eight tracks and seven patterns (`lantern()`, `rp_factory.c`) | DSP-OSC | VOICE | unit test | deferred |
+| T1.6.5.1.c | Write the song rows 1 - 7 and the END on row 7 (`song()`) | DSP-OSC | VOICE | unit test | deferred |
+| T1.6.5.1.d | Hash the old content and check bit-identity (`test_factory` 5a) | DSP-OSC | VOICE | unit test | deferred |
 
 ###### S1.6.5.2 · LANTERN keeps its length, level and silence
 
 | Domain | Type | Priority | Risk | Verification | Status |
 |---|---|---|---|---|---|
-| DSP-OSC | performance | Should | M | scripted wasmtest | done |
+| DSP-OSC | performance | Should | M | scripted wasmtest | deferred |
+
+**Removed 17 Dec 2026.** Status `deferred`: removed at the owner's request on 2026-12-17; MOTM FULL is the single demo song.
 
 **Story.** As a player, I want the song to run to its end, stay inside the output range and leave no stuck notes, so that I can play it for others without watching it.
 
 **Requirements.**
 
-- **REQ-OSC-019** (performance, Should, scripted wasmtest): LANTERN, played from row 1, shall stop exactly at its END after 2.5 to 4 minutes (test tolerance 0.5 s), peak below -1 dBFS before the soft clip, with its loudest rows at -18 to -16 dBFS RMS, no gap longer than 250 ms under -40 dBFS before the last row, and silence below -70 dBFS 3 s after the END.
+- **REQ-OSC-019** (removed 17 Dec 2026; performance, Should, scripted wasmtest): LANTERN, played from row 1, shall stop exactly at its END after 2.5 to 4 minutes (test tolerance 0.5 s), peak below -1 dBFS before the soft clip, with its loudest rows at -18 to -16 dBFS RMS, no gap longer than 250 ms under -40 dBFS before the last row, and silence below -70 dBFS 3 s after the END.
 
 **Acceptance criteria.** Rendered with the native renderer (the real modules) and with the real wasm; the two agree to 0.1 - 0.2 dB per section.
 
@@ -1651,21 +1657,23 @@ Then it lasts 228.9 s (3:48.9) and stops at its END
 
 | Task | What | Domain | Owner | Verification | Status |
 |---|---|---|---|---|---|
-| T1.6.5.2.a | Render the song with the native renderer and the real wasm; compare per row | QA | VOICE | scripted wasmtest | done |
-| T1.6.5.2.b | `test_factory` 5b: length, gaps, peak, RMS, arc, silence after the END | QA | VOICE | unit test | done |
-| T1.6.5.2.c | Style metrics against the supplied reference (`songstyle.py`), kept in `notes/demo-song.md` 4 | QA | VOICE | inspection | done |
+| T1.6.5.2.a | Render the song with the native renderer and the real wasm; compare per row | QA | VOICE | scripted wasmtest | deferred |
+| T1.6.5.2.b | `test_factory` 5b: length, gaps, peak, RMS, arc, silence after the END | QA | VOICE | unit test | deferred |
+| T1.6.5.2.c | Style metrics against the supplied reference (`songstyle.py`), kept in `notes/demo-song.md` 4 | QA | VOICE | inspection | deferred |
 
 ###### S1.6.5.3 · Listen to LANTERN
 
 | Domain | Type | Priority | Risk | Verification | Status |
 |---|---|---|---|---|---|
-| QA | usability | Should | M | listening test | in progress |
+| QA | usability | Should | M | listening test | deferred |
+
+**Removed 17 Dec 2026.** Status `deferred`: removed at the owner's request on 2026-12-17; MOTM FULL is the single demo song.
 
 **Story.** As the owner, I want to hear LANTERN and answer a short checklist, so that the song is judged by ears and not only by numbers.
 
 **Requirements.**
 
-- **REQ-QA-011** (usability, Should, listening test): The build shall provide listening files of LANTERN as the instrument plays it and as the voices alone, and a 12-point checklist for the owner; the owner shall judge them.
+- **REQ-QA-011** (removed 17 Dec 2026; usability, Should, listening test): The build shall provide listening files of LANTERN as the instrument plays it and as the voices alone, and a 12-point checklist for the owner; the owner shall judge them.
 
 **Acceptance criteria.**
 
@@ -1680,8 +1688,8 @@ Then the owner answers the 12 points of notes/demo-song.md 5 (does the opening e
 
 | Task | What | Domain | Owner | Verification | Status |
 |---|---|---|---|---|---|
-| T1.6.5.3.a | Render the listening files and write the 12-point checklist | QA | VOICE | demo | done |
-| T1.6.5.3.b | Listen and answer the 12 points (SRS OI-30) | QA | OWNER | listening test | ready |
+| T1.6.5.3.a | Render the listening files and write the 12-point checklist | QA | VOICE | demo | deferred |
+| T1.6.5.3.b | Listen and answer the 12 points (SRS OI-30) | QA | OWNER | listening test | deferred |
 
 ##### F1.6.6 · Dark-range gate pass
 
@@ -1735,7 +1743,7 @@ Then sounds 1 - 19, ACID COMBO, A01 and A02 are bit-identical
 
 ##### F1.6.7 · MOTM FULL and the velocity-automated sweep
 
-The whole synth segment of the owner's reference recording (63.4 - 247.6 s), as 19 patterns on song rows 8 to 26, after LANTERN. The hand sweep is written into the velocities of the bass. Added 17 Dec 2026. Source: `notes/motm-full.md`. A04 is unchanged: it stays the plain one-bar loop for sweeping by hand.
+The whole synth segment of the owner's reference recording (63.4 - 247.6 s), as 19 patterns on song rows 1 to 19 (rows 8 to 26, after LANTERN, until LANTERN was removed on 17 Dec 2026; ADR 0024). The hand sweep is written into the velocities of the bass. Added 17 Dec 2026. Source: `notes/motm-full.md`. A04 is unchanged: it stays the plain one-bar loop for sweeping by hand.
 
 ###### S1.6.7.1 · Measure the whole segment
 
@@ -1802,18 +1810,18 @@ Then gated bars have trigs only on the ON steps (lengths 1, 2 or 3 steps) with a
 | T1.6.7.2.b | Write the three bass regimes and the per-step velocities (`MF-DATA`, `motm_full()`) | DSP-LPG | VOICE | unit test | done |
 | T1.6.7.2.c | Check the dark bars and every chain pattern in `test_factory` section 8 | DSP-LPG | VOICE | unit test | done |
 
-###### S1.6.7.3 · Chain the segment into song rows 8 to 26
+###### S1.6.7.3 · Chain the segment into the factory song
 
 | Domain | Type | Priority | Risk | Verification | Status |
 |---|---|---|---|---|---|
 | DSP-OSC | functional | Should | M | unit test | done |
 
-**Story.** As a player, I want the whole segment as the rest of the factory song, started from row 08, so that I can play the reference's piece without building it.
+**Story.** As a player, I want the whole segment as the factory song, so that I can play the reference's piece without building it.
 
 **Requirements.**
 
-- **REQ-OSC-020** (functional, Should, unit test): The factory project shall hold patterns C01 to C16 and D01 to D03 (named MF 01 to MF 19; 74 bars at 95.9 bpm stored), song rows 8 to 26 playing them once each with no mutes, an END on row 26 (and the END on row 7 kept), and the drums on their own tracks, unmuted and unconditional (T2 606 KICK, T3 606 SNARE, T4 606 HAT, T5 606 OPENHAT, T6 606 CYMBAL).
-- **REQ-OSC-021** (performance, Should, scripted wasmtest): MOTM FULL, started from row 8 with song mode and BPM/PAT on, shall stop exactly at its END after 185.2 s (test tolerance 0.5 s), peak below -1 dBFS before the soft clip, RMS -23 to -16 dBFS, no NaN, no gap over 2 s under -40 dBFS, and silence 3 s after the END.
+- **REQ-OSC-020** (functional, Should, unit test; changed 17 Dec 2026, ADR 0024): The factory project shall hold patterns C01 to C16 and D01 to D03 (named MF 01 to MF 19; 74 bars at 95.9 bpm stored), song rows 1 to 19 playing them once each with no mutes, one END, on row 19, and the drums on their own tracks, unmuted and unconditional (T2 606 KICK, T3 606 SNARE, T4 606 HAT, T5 606 OPENHAT, T6 606 CYMBAL).
+- **REQ-OSC-021** (performance, Should, scripted wasmtest; changed 17 Dec 2026, ADR 0024): MOTM FULL, started from a fresh project with song mode on and PLAY (row 1; BPM/PAT is on in the factory project), shall stop exactly at its END after 185.2 s (test tolerance 0.5 s), peak below -1 dBFS before the soft clip, RMS -23 to -16 dBFS, no NaN, no gap over 2 s under -40 dBFS, and silence 3 s after the END.
 
 **Acceptance criteria.**
 
@@ -1836,7 +1844,9 @@ Then it PASSES with the CPU of its own random-play scenario at a mean 4.8 %, a 9
 
 **Changed 17 Dec 2026.** With the rebuilt kit (F1.6.12) the drums sit 1.9 - 2.3 dB under the bass in the drum sections, the loudest section is -19.2 dBFS RMS, the true peak before the clipper is -1.8 dBFS and the drum onsets are within 2.2 ms of the grid (S1.6.12.2). The section RMS and peak figures in the criteria above are the first kit's.
 
-**Known limits** (see OI-31, OI-34, OI-36). The loudest section, the full kit, was -19.1 dBFS RMS (now -19.2): 2 dB under the -17 dBFS target, because raising it would put the coincident kick, snare and cymbal peaks into the soft clipper. A host transport cannot reach row 8 (`locate()` stops at the first END). The voice-overs of the reference (74.5 - 79 s, 100 - 104 s) are not reproduced.
+**Changed 17 Dec 2026 (ADR 0024).** LANTERN was removed at the owner's request on 2026-12-17; MOTM FULL is the single demo song. MOTM FULL moved to rows 1 - 19 with its END on row 19, and the factory project turns BPM/PAT on. So SONG and PLAY on a fresh project play it from row 1 at 95.9 bpm and stop at its END; a second STOP rewinds to its start. The criteria above that say "row 08", "BPM/PAT on" or "none of LANTERN" now read "row 1", "the factory's BPM/PAT" and "no other pattern". The render is bit-identical to the old render from row 8 with BPM/PAT on (one FNV hash of all 185.2 s; `notes/motm-full.md` 7). `test_factory` sections 5 and 8 check it: the 19-row table, one END, bank B empty, C01 - D03 and the kit hash-identical to before, the render from a fresh SONG + PLAY (185.2 s, tails ring out, -89 dBFS 3 s later), and STOP twice back on row 1.
+
+**Known limits** (see OI-31, OI-36). The loudest section, the full kit, was -19.1 dBFS RMS (now -19.2): 2 dB under the -17 dBFS target, because raising it would put the coincident kick, snare and cymbal peaks into the soft clipper. The voice-overs of the reference (74.5 - 79 s, 100 - 104 s) are not reproduced.
 
 | Task | What | Domain | Owner | Verification | Status |
 |---|---|---|---|---|---|
@@ -1844,6 +1854,7 @@ Then it PASSES with the CPU of its own random-play scenario at a mean 4.8 %, a 9
 | T1.6.7.3.b | `tools/render/m606.c` `chain` and `info`, `m606_build.sh`, `m606.py` | QA | VOICE | demo | done |
 | T1.6.7.3.c | `test_factory` section 8 and the section 5 song table | QA | VOICE | unit test | done |
 | T1.6.7.3.d | Run the gate: `sh tools/test.sh`, `sh tools/build.sh check`, flash check | QA | VOICE | vibe-check | done |
+| T1.6.7.3.e | Remove LANTERN (song rows 1 - 7, B01 - B07, sounds 24 - 30) at the owner's request; MOTM FULL on rows 1 - 19 with the END on row 19; BPM/PAT on in the factory project; prove A01 - A04, sounds 1 - 23, the kit and C01 - D03 unchanged (ADR 0024) | DSP-OSC | VOICE | unit test | done |
 
 ###### S1.6.7.4 · Listen to MOTM FULL
 
@@ -2116,7 +2127,7 @@ Given vibe-check
 Then the Editor (10 cards) passes and the DAW map has 18 parameters per track (187 in all)
 ```
 
-**Evidence (17 Dec 2026).** `test_store` (the 49-parameter layout and the earlier ones, plus a round trip), `test_factory` section 8 (hashes of sounds 24 - 30, B01 - B07 and song rows 1 - 7), the 105-render comparison in `notes/noise-fg.md` 2, `tools/build.sh check`. SERIES became a DAW automation parameter at the same time, which closes OI-35. `rp_store.c` needed no change.
+**Evidence (17 Dec 2026).** `test_store` (the 49-parameter layout and the earlier ones, plus a round trip), `test_factory` section 8 (hashes of sounds 24 - 30, B01 - B07 and song rows 1 - 7; those hashes went with LANTERN on 17 Dec 2026, ADR 0024), the 105-render comparison in `notes/noise-fg.md` 2, `tools/build.sh check`. SERIES became a DAW automation parameter at the same time, which closes OI-35. `rp_store.c` needed no change.
 
 | Task | What | Domain | Owner | Verification | Status |
 |---|---|---|---|---|---|
@@ -4007,7 +4018,7 @@ Then every output sample is within -1..+1
 |---|---|
 | **Goal** | Link everything, pass compliance, save and recall, work in a DAW, document it and submit it. |
 | **Exit criteria** | `vibe-check` ends with PASSED; the project survives a restart; the manual, icon, package and video exist; the owner submits to the hub. |
-| **Status (16 Dec 2026)** | in progress. 10 of 14 stories done, 2 in progress, 2 ready, 0 deferred. 37 of 49 tasks done. |
+| **Status (16 Dec 2026)** | in progress. 11 of 15 stories done, 2 in progress, 2 ready, 0 deferred. 43 of 54 tasks done (recounted 17 Dec 2026). |
 
 #### E5.1 · Platform integration
 
@@ -4338,7 +4349,7 @@ Then it has a summary box, a quick start ('sound in 60 seconds'), one chapter pe
 | T5.3.1.1.e | Add screenshots from wasmtest with alt text | DOCS | MANUAL | inspection | done |
 | T5.3.1.1.f | Readability pass against NFR-DOC-001 to NFR-DOC-003 | DOCS | MANUAL | inspection | ready |
 
-###### S5.3.1.2 · Play LANTERN, MOTM FULL and the 606-style kit from the manual
+###### S5.3.1.2 · Play MOTM FULL and the 606-style kit from the manual
 
 | Domain | Type | Priority | Risk | Verification | Status |
 |---|---|---|---|---|---|
@@ -4348,8 +4359,8 @@ Then it has a summary box, a quick start ('sound in 60 seconds'), one chapter pe
 
 **Requirements.**
 
-- **REQ-DOCS-012** (usability, Should, inspection): The manual shall give numbered steps, with every key name verified against `rp_ui_seq.c`, to play LANTERN and to play MOTM FULL from row 08 (and why STOP twice first is wrong); say that the factory song loads only into a fresh project and how to get one; describe exactly what F5 END does; keep A04 as the one-bar loop; explain the velocity sweep in one plain paragraph; and give each kit voice's known miss in an honest table.
-- **REQ-DOCS-013** (compliance, Should, inspection): The counts of factory content (36 sounds, banks A to D with 30 patterns in use, a 26-row song, 57 parameters per sound) shall be the same in every document, and a script shall check that the relative links and image paths in `docs/` resolve.
+- **REQ-DOCS-012** (usability, Should, inspection; changed 17 Dec 2026, ADR 0024): The manual shall give numbered steps, with every key name verified against `rp_ui_seq.c`, to play MOTM FULL (SONG on, PLAY); say that the factory song loads only into a fresh project and how to get one; describe exactly what F5 END does; keep A04 as the one-bar loop; explain the velocity sweep in one plain paragraph; and give each kit voice's known miss in an honest table.
+- **REQ-DOCS-013** (compliance, Should, inspection; changed 17 Dec 2026, ADR 0024): The counts of factory content (29 sounds, banks A, C and D with 23 patterns in use, a 19-row song, 57 parameters per sound) shall be the same in every document, and a script shall check that the relative links and image paths in `docs/` resolve.
 
 **Also verifies.** NFR-DOC-001, NFR-DOC-002, NFR-DOC-003
 
@@ -4366,6 +4377,8 @@ When the counts are grepped
 Then they agree: 36 sounds, 26 song rows, 57 parameters, banks A to D
 ```
 
+**Changed 17 Dec 2026 (ADR 0024).** LANTERN was removed at the owner's request on 2026-12-17; MOTM FULL is the single demo song. The manual now has one song (10.5, "Play it": K6, SONG tab, F1 SONG, PLAY), the END rules for one END, BPM/PAT on by default (5.7, 10.4) and the counts 29 sounds, 23 patterns, 19 rows, 57 parameters. The criteria above read accordingly; the STOP-twice warning is gone, because a second STOP now rewinds to MOTM FULL's start. Screenshots `seq-song`, `seq-song-playing` and the new `seq-song-end` regenerated and looked at; `seq-song-row8` deleted. The pictures after the SONG section show A01 again (they showed B01).
+
 **Evidence (17 Dec 2026).** `docs/OPERATOR-MANUAL.md` sections 4.8, 5.7, 7.5, 7.6, 10.1, 10.3 to 10.6 and 13; `docs/QUICKSTART.md` (two recipes); the three screenshots `seq-song`, `seq-song-playing` (now the real rows) and the new `seq-song-row8`, regenerated with `docs/manual-shots/gen_shots.py` and looked at. A link and image-path check ran over `docs/` and `README.md`: all resolve. Not tried on a device or in the plugin.
 
 | Task | What | Domain | Owner | Verification | Status |
@@ -4374,6 +4387,7 @@ Then they agree: 36 sounds, 26 song rows, 57 parameters, banks A to D
 | T5.3.1.2.b | Quickstart recipes and README / SUBMISSION counts | DOCS | MANUAL | inspection | done |
 | T5.3.1.2.c | Regenerate the three song screenshots and add `seq-song-row8` to `gen_shots.py` and `copy.sh` | DOCS | MANUAL | scripted wasmtest | done |
 | T5.3.1.2.d | Check counts by grep and links by script | DOCS | MANUAL | inspection | done |
+| T5.3.1.2.e | Take LANTERN out of the manual, quick start, README and submission; the new MOTM FULL steps; BPM/PAT on by default; the counts; regenerate the song screenshots (`seq-song-end` replaces `seq-song-row8`) and look at them | DOCS | MANUAL | inspection | done |
 
 ##### F5.3.2 · Engineering record
 
@@ -4760,20 +4774,20 @@ Each line of the owner's brief, the requirements that answer it, the stories tha
 | **B14** | A list of other modules, for consideration only if time allows | REQ-DOCS-011, REQ-MOD-009 | S6.1.1.1, S6.1.2.1 | inspection, unit test | `docs/FUTURE-MODULES.md` checked against the final contract on 16 Dec; the stretch module itself is deferred (S6.1.2.1). | done |
 | **B15** | Use agent swarms; push forward without the owner; brief actionable approvals only when stuck | REQ-QA-001, REQ-PLATFORM-002, REQ-PLATFORM-003, REQ-PLATFORM-004, REQ-PLATFORM-005, REQ-DOCS-003, REQ-DOCS-004, REQ-DOCS-005, REQ-DOCS-006, REQ-DOCS-009, REQ-PLATFORM-018, REQ-MOD-009, NFR-RT-002, REQ-PLATFORM-020, REQ-QA-007 | S0.1.2.1, S0.2.1.1, S0.2.3.1, S0.2.3.2, S0.4.2.1, S0.4.3.1, S5.2.3.1, S5.3.2.1, S5.4.3.1, S6.1.2.1 | demo, inspection, unit test | Swarm method in `docs/playbook/agent-swarm-protocol.md`; file ownership held; every role left `notes/*.md`; open approvals are only in section 11. Sprint log: `docs/playbook/sprint-plan.md`. | done |
 | **B16** | Accessibility of the instrument's UI and of the documents is a first-class non-functional requirement | REQ-UI-001, REQ-PLATFORM-007, REQ-UI-005, REQ-UI-007, REQ-UI-008, REQ-UI-009, REQ-UI-011, REQ-UI-012, REQ-UI-013, REQ-UI-014, REQ-UI-015, REQ-UI-016, REQ-ART-001, REQ-ART-002, REQ-UI-021, REQ-UI-022, REQ-SEQ-021, REQ-UI-023, REQ-DOCS-007, REQ-DOCS-008, NFR-A11Y-001, NFR-A11Y-002, NFR-A11Y-003, NFR-A11Y-004, NFR-A11Y-005, NFR-A11Y-006, NFR-A11Y-008, NFR-A11Y-009, NFR-A11Y-010, NFR-A11Y-011, NFR-A11Y-012, NFR-DOC-001, NFR-DOC-002, NFR-DOC-003, NFR-A11Y-007, NFR-A11Y-013, REQ-PLATFORM-019, REQ-PLATFORM-022, REQ-QA-008, REQ-QA-009, REQ-UI-025, REQ-UI-026, REQ-UI-027, REQ-UI-028, REQ-UI-029, REQ-UI-030 | S0.2.2.1, S0.3.4.1, S1.6.2.1, S1.6.4.5, S2.1.3.1, S2.3.1.1, S2.3.3.1, S2.3.3.2, S2.3.3.3, S2.3.3.4, S2.3.4.1, S2.3.4.2, S2.3.4.3, S2.3.4.4, S2.4.1.1, S3.4.3.1, S3.4.4.1, S3.4.4.2, S5.1.1.2, S5.1.2.1, S5.2.3.2, S5.3.1.1 | demo, inspection, scripted wasmtest, unit test, vibe-check | Flash check PASSED; `nopads.json`; contrast table 8.2; MOTION CALM; SHIFT latch; SURE? / UNDO; review R01 - R24 fixed. Open: mascot on every page (OI-13); manual not yet checked (B11). | in progress, owner |
-| **B17** | A long factory demo song, in the general style of a reference the owner supplied (added 17 Dec 2026) | REQ-OSC-018, REQ-OSC-019, REQ-QA-011, REQ-DOCS-012 | S1.6.5.1, S1.6.5.2, S1.6.5.3, S5.3.1.2 | unit test, scripted wasmtest, listening test | `test_factory` 5a / 5b; `song-play.json`; `notes/demo-song.md`. Duration 228.9 s, peak -4.0 dBFS before the clipper. Nobody has listened (OI-30). | in progress, owner |
+| **B17** | A long factory demo song, in the general style of a reference the owner supplied (added 17 Dec 2026; withdrawn 17 Dec 2026: removed at the owner's request on 2026-12-17; MOTM FULL is the single demo song) | REQ-OSC-018, REQ-OSC-019, REQ-QA-011, REQ-DOCS-012 | S1.6.5.1, S1.6.5.2, S1.6.5.3, S5.3.1.2 | unit test, scripted wasmtest, listening test | `test_factory` 5a / 5b; `song-play.json`; `notes/demo-song.md`. Duration 228.9 s, peak -4.0 dBFS before the clipper. Removed with ADR 0024. | deferred |
 | **B18** | Extend the MOTM demo to the whole segment, adding a 606 by additive synthesis with existing modules (added 17 Dec 2026) | REQ-LPG-014, REQ-LPG-015, REQ-OSC-020, REQ-OSC-021, REQ-OSC-022, REQ-OSC-023, REQ-QA-012, REQ-QA-013, REQ-DOCS-012, REQ-DOCS-013 | S1.6.7.1, S1.6.7.2, S1.6.7.3, S1.6.7.4, S1.6.8.1, S1.6.8.2, S1.6.8.3, S5.3.1.2 | unit test, scripted wasmtest, listening test, inspection | `test_factory` section 8; `notes/motm-full.md`. Sweep 0.036 oct rms per bar; drums 370 / 370 track-bars; the kit's misses listed (OI-32); 2 dB under the level target (OI-36). Nobody has listened (OI-30). | in progress, owner |
 | **B19** | Integrate the Buchla source of uncertainty for noise and the model 281e for the fast envelope (added 17 Dec 2026; the owner's words) | REQ-MOD-010, REQ-MOD-011, REQ-MOD-012, REQ-MOD-013, REQ-PLATFORM-023, REQ-QA-014, REQ-UI-031, REQ-UI-032, REQ-UI-033, REQ-OSC-024, REQ-OSC-025, REQ-QA-015, REQ-QA-016, REQ-DOCS-014, REQ-DOCS-015 | S1.6.9.1, S1.6.10.1, S1.6.10.2, S1.6.10.3, S1.6.11.1, S1.6.11.2, S1.6.11.3, S1.6.12.1, S1.6.12.2, S1.6.12.3 | unit test, scripted wasmtest, inspection, listening test | `test_mod`, `test_voice`, `test_store`, `test_factory`; the 105 old renders bit-identical; `tools/test.sh` ALL PASSED, `build.sh check` and `flash-check.sh` PASSED; screenshots in `docs/img/manual/`; ADR 0023. Nobody has listened (OI-30). | in progress, owner |
 
 ## 11. Open issues and validation
 
-Things the swarm cannot close alone. The first table is open (16 Dec 2026, 23 issues; OI-01 and OI-02 updated, and OI-30 to OI-37 added, 17 Dec: 31 open; OI-35 closed and OI-38 added later that day: 31 open); the second is closed with its evidence. Each open issue says what, why it matters, what is needed and who.
+Things the swarm cannot close alone. The first table is open (16 Dec 2026, 23 issues; OI-01 and OI-02 updated, and OI-30 to OI-37 added, 17 Dec: 31 open; OI-35 closed and OI-38 added later that day: 31 open; OI-34 closed when LANTERN was removed: 30 open); the second is closed with its evidence. Each open issue says what, why it matters, what is needed and who.
 
 ### 11.1 Open
 
 | ID | What | Why it matters | Decision or action needed | Who | Linked to |
 |---|---|---|---|---|---|
 | OI-01 | **Low pass gate reference.** Updated 17 Dec 2026: the owner supplied the reference as audio, so it has been measured (`notes/reference-analysis.md`) and the gate and the MOTM ACID patch were tuned to it (F1.6.4). A measured match was reached on the open and tail excerpts: Q 4.76 (ref 4.76 and 5.66), roll-off -16.7 dB/oct (ref -16.6), H1 flat to 0.02 dB/oct, harmonic profile 1.2 dB rms, long-term spectrum 1.6 and 3.0 dB rms against a target of 4. The dark (closed) section was closed by the dark-range pass (F1.6.6, 17 Dec): rests 23.2 dB deep (ref 21.9), swell 10.9 dB (ref 9.5), -20 dB after 68.5 ms (ref 54); the tail still releases more slowly (-18.9 against -23.0 oct/s). Nobody has listened. | Brief line B03 asks for the closest replication of that recording. The numbers are not ears. | Listen to the A/B files `build/listen/motm-ab-open.wav`, `motm-ab-tail.wav`, `motm-ab-dark.wav` (check that it was rendered after the dark-range pass) and say slower, faster, darker or brighter. The constants are in `rp_lpg.c` (`T_REL0`, `T_REL_OCT`, `REL_C`, `COMBO_A`, `COMBO_F1`, `LP_RES_R0`). | Owner (listening); integrator renders | S1.4.3.1, S1.6.4.1, S1.6.4.3, S1.6.4.6, S1.6.6.1, R-02 |
-| OI-02 | **"Rich woody harmonics" and the factory kit.** The 19 original sounds and the demo were voiced by reasoning and by level, DC, decay and spread measurement. Nobody has listened, and the four acid sounds (20 - 23) and the 13 sounds of LANTERN and the 606-style kit (24 - 36) are not heard either (OI-30). `notes/sound-qa.md` has a 13-point checklist. | Brief line B13 is a matter of taste; only ears can close it. | Audition the kit with the checklist, using the listening files in `build/listen/` (`demo-a01.wav`, `song.wav`, `sounds-tour.wav`); about an hour of tuning afterwards. | Owner | S1.3.2.1, S1.6.3.2, R-14 |
+| OI-02 | **"Rich woody harmonics" and the factory kit.** The 19 original sounds and the demo were voiced by reasoning and by level, DC, decay and spread measurement. Nobody has listened, and the four acid sounds (20 - 23) and the 606-style kit (24 - 29) are not heard either (OI-30). `notes/sound-qa.md` has a 13-point checklist. | Brief line B13 is a matter of taste; only ears can close it. | Audition the kit with the checklist, using the listening files in `build/listen/` (`demo-a01.wav`, `song.wav`, `sounds-tour.wav`); about an hour of tuning afterwards. | Owner | S1.3.2.1, S1.6.3.2, R-14 |
 | OI-03 | **Look and mascot likeness.** Is the screen "Buchla enough"? Is the opossum right? Screenshots: `build/out/fix1`, `build/out/fix2`, the `ui-tour.json` set. | Brief lines B05 and B06 ask for a look; only the owner approves it. | Approve one screenshot per page and the mascot, or name changes. | Owner | S2.3.2.1, S2.4.1.1 |
 | OI-04 | **Hub submission** needs the owner's account. `fmhub.json` is not written (T5.4.3.1.a). | No submission, no entry to the challenge. | The owner submits, using the checklist (T5.4.3.1.c). | Owner | S5.4.3.1 |
 | OI-05 | **60-second video** needs screen and sound capture and publishing. | The challenge asks for it. | Record and cut it. The shot list and a scripted performance can be prepared (T5.4.4.1.a). | Owner; integrator prepares | S5.4.4.1 |
@@ -4795,13 +4809,12 @@ Things the swarm cannot close alone. The first table is open (16 Dec 2026, 23 is
 | OI-27 | **Changing the sound with encoder B has no SURE? and no UNDO** (`rp_ui.c` `set_sound`, also in FOCUS). One detent on any page replaces the track's sound and loses every edit of it (`notes/manual.md` item 1). | NFR-A11Y-012 (confirm before destroy) is not met for this action. A player with a tremor can lose a sound. | Decide: add SURE? / UNDO to a sound change when the sound has unsaved edits, or accept and keep the warning in the manual. | Owner decides; UI-CORE | S3.4.4.2, NFR-A11Y-012 |
 | OI-28 | **PLAY encoder 1 is CENTER, which is silent on 5 of the 8 kit sounds** (SCAN MIX is 0 on BONGO LO, WOODBLOCK, LOG BASS, KALIMBA and FOLD LEAD, so the scan window is not used). The first knob of the start page does nothing on track 1 (`notes/manual.md` item 2). | A first-time player turns the first knob and hears nothing change. | Give the kit SCAN MIX above 0, or put another value on PLAY encoder 1. | Owner decides; VOICE or UI-CORE | S2.3.1.1, S1.6.3.2 |
 | OI-29 | **Encoder pushes on the VIBE Box may play pads.** The firmware does not call `vibe_extras_own`, so on the Box the host may turn the pushes of encoders 1 - 4 into pads 1 - 4 (play track 1, or toggle step 1 on GRID). Unverified (`notes/manual.md` item 15). | It could toggle steps by accident on hardware. | Test on a device, or read the host code; then call `vibe_extras_own` or document it. | Owner (device); PLATFORM | S5.1.1.1, R-01 |
-| OI-30 | **Nobody has listened to LANTERN, the noise, the function generator, the rebuilt 606-style kit, MOTM FULL or the dark-range pass.** Everything about them is measured (renders of the real modules and the real wasm), not heard. | Brief lines B03, B13, B17, B18 and B19 end with the owner's ears. The numbers cannot say whether the song is good, the snare is a snare, the sweep follows the hand, or LOW noise rumbles without hum. | Listen to `build/listen/demo-song.wav`, `demo-song-dry.wav`, `noise-fg-demo.wav`, `606-kit.wav`, `606-kit-before-after.wav`, `motm-full.wav`, `motm-full-fx.wav`, `motm-ab-drums.wav`, `motm-ab-dark.wav`; answer the 12-point checklist (`notes/demo-song.md` 5), the 11 questions (`notes/motm-full.md` 9) and the table in `notes/noise-fg.md` 7. Plugin and Playground are untested too (OI-04). | Owner | S1.6.5.3, S1.6.7.4, S1.6.8.3, S1.6.12.3, S1.6.6.1, R-14 |
+| OI-30 | **Nobody has listened to the noise, the function generator, the rebuilt 606-style kit, MOTM FULL or the dark-range pass.** Everything about them is measured (renders of the real modules and the real wasm), not heard. | Brief lines B03, B13, B17, B18 and B19 end with the owner's ears. The numbers cannot say whether the song is good, the snare is a snare, the sweep follows the hand, or LOW noise rumbles without hum. | Listen to `build/listen/noise-fg-demo.wav`, `606-kit.wav`, `606-kit-before-after.wav`, `motm-full.wav`, `motm-full-fx.wav`, `motm-ab-drums.wav`, `motm-ab-dark.wav`; answer the 11 questions (`notes/motm-full.md` 9) and the table in `notes/noise-fg.md` 7. Plugin and Playground are untested too (OI-04). | Owner | S1.6.7.4, S1.6.8.3, S1.6.12.3, S1.6.6.1, R-14 |
 | OI-31 | **Engine limit: matrix route amounts cannot be locked.** Lock lanes hold sound parameters, not route amounts, so A04's hand sweep (the ENV -> LPG amount) cannot be written on steps. MOTM FULL works around it with velocity x LPG VEL, which makes velocity the sweep knob and takes it away from accents. The function generator's depths (F>PITCH, F>GATE, F>NOISE) are ordinary parameters and can be locked (S1.6.10.2), but the matrix routes still cannot. | A lockable amount would let A04 itself carry the sweep and leave velocity free. | Decide whether to add a lockable "route amount" lane (FUTURE-MODULES FM-19). Needs an append-only contract change. | Owner decides; integrator | S1.6.7.2, S1.6.10.2, `notes/motm-full.md` 7 |
 | OI-32 | **Engine limit behind the kit's remaining misses: the gate is a low pass only.** There is no high-pass or band-pass to carve the hats' low end; the hat's three lowest bands are 2 - 3 dB hot. (a) The missing audio-rate noise and (b) the single envelope per voice were removed on 17 Dec 2026 by the noise source and the function generator (S1.6.9.1, S1.6.10.1; the kick now starts at 228 Hz and its click dies in 4 - 8 ms). | The rest of the hat's miss comes from this. | Listen first (OI-30). If it matters: FUTURE-MODULES FM-21 (a band-pass or high-pass gate mode). | Owner decides | S1.6.8.2, S1.6.12.1, `notes/noise-fg.md` 5 |
-| OI-33 | **Engine limit: every song row restarts all tracks, and a row change jumps every sound setting at once.** Polymeter drift lasts one pass only; there is no slow glide between rows. LANTERN works around it with different probabilities per row and trigless lock trigs every second beat; a lock trig replaces all of a track's locks. | The slow arcs of a long piece cost many locks, and the polymeter cannot run on across rows. | Decide whether a row may continue the tracks without restarting, and whether sound settings may glide between rows. | Owner decides; SEQ | S1.6.5.1, `notes/demo-song.md` 7 |
-| OI-34 | **One END control, two songs; the host cannot reach row 8.** The SONG tab's F5 END keeps one END at most: pressing it removes every END and sets one on the cursor row unless that row had it. The factory song has two (rows 7 and 26), and F5 cannot bring both back, so the advice in the notes (press F5 on row 7 and on row 26) does not work. Losing row 7's END makes LANTERN run on into MOTM FULL; losing row 26's changes nothing, because the last row ends the song. A host transport stops at the first END (`locate()`), so it cannot reach row 8. | A player can lose the end of LANTERN by accident; DAW users cannot start MOTM FULL. | Decide: allow many ENDs, add a "start row" field, or make the second piece a second song. Until then the manual (5.7, 10.4) tells players what F5 does. | Owner decides; UI-SEQ and SEQ | S3.4.4.2, S1.6.7.3, `notes/motm-full.md` 7 |
+| OI-33 | **Engine limit: every song row restarts all tracks, and a row change jumps every sound setting at once.** Polymeter drift lasts one pass only; there is no slow glide between rows. LANTERN (removed 17 Dec 2026) worked around it with different probabilities per row and trigless lock trigs every second beat; a lock trig replaces all of a track's locks. | The slow arcs of a long piece cost many locks, and the polymeter cannot run on across rows. | Decide whether a row may continue the tracks without restarting, and whether sound settings may glide between rows. | Owner decides; SEQ | S1.6.5.1, `notes/demo-song.md` 7 |
 | OI-36 | **MOTM FULL's loudest section is 2 dB under target.** With the rebuilt kit the loudest section is -19.2 dBFS RMS against about -17 (it was -19.1). The kick is at its maximum level and the bass sets the balance (the drums sit 1.9 - 2.3 dB under it, target 2 dB); the coincident kick and snare hits set the true peak before the clipper at -1.8 dBFS. MASTER +2 dB would put only about 0.2 dB of those peaks into the clipper. | It may sound quiet next to LANTERN (-17.4 dBFS in its loudest row) and A04. | Listen (OI-30). If wanted, raise MASTER by 2 dB (about 99 %); or decide that is not acceptable. | Owner | S1.6.7.3, S1.6.12.2, `notes/noise-fg.md` 5 |
-| OI-37 | **The factory song reaches only fresh projects.** The factory content loads only when no saved project exists, and there is no "load factory project" command in the UI. A project saved before LANTERN keeps its old three-row song. On the phone player RESET PROJECT... starts fresh; on a device the project is the files under `rp/`. | Players with a saved project will not find LANTERN or MOTM FULL in the song tab. | Decide whether to add a "restore the factory song" command (needs a UI place and a SURE? / UNDO). The manual (10.5) says how to get a fresh project. | Owner decides; PLATFORM and UI-SEQ | S1.6.5.1, S5.3.1.2, `notes/demo-song.md` 7 |
+| OI-37 | **The factory song reaches only fresh projects.** The factory content loads only when no saved project exists, and there is no "load factory project" command in the UI. A project saved earlier keeps its own song (the old three-row song, or LANTERN and MOTM FULL). On the phone player RESET PROJECT... starts fresh; on a device the project is the files under `rp/`. | Players with a saved project will not find MOTM FULL as the factory song. | Decide whether to add a "restore the factory song" command (needs a UI place and a SURE? / UNDO). The manual (10.5) says how to get a fresh project. | Owner decides; PLATFORM and UI-SEQ | S1.6.7.3, S5.3.1.2 |
 | OI-38 | **606 OPENHAT is unchanged and plays as a quiet tick.** A search with noise found a better shape (cost 0.877) but only at a peak of -17 dBFS, 10 dB quieter and too quiet even at LEVEL 1, so the old additive recipe (cost 0.972) was kept; it sits at track level 0.5 in MOTM FULL. | The open hat is the one kit voice the noise and the function generator did not improve. | Listen (OI-30); if it is wanted, a louder noise recipe needs a way to restore the level (a higher LEVEL range, or a second gate flavour: FUTURE-MODULES FM-02). | Owner decides; VOICE | S1.6.12.1, `notes/noise-fg.md` 5 |
 
 ### 11.2 Closed
@@ -4814,6 +4827,7 @@ Things the swarm cannot close alone. The first table is open (16 Dec 2026, 23 is
 | OI-11 | **Contract comment on the number of A:B conditions.** | Closed: `rp.h` corrected to 35 (`notes/integration.md`). |
 | OI-14 | **MIDI channels.** | Closed in the build: OMNI is the default, MULTI is a mode (ADR 0020, supersedes ADR 0015). The owner may still veto. |
 | OI-35 | **SERIES was not a DAW automation parameter.** | Closed 17 Dec 2026: `daw` flag 1 on SERIES, NOISE, F.DEC, F>PITCH, F>GATE and F>NOISE; the DAW map has 18 parameters per track (187 in all) and still fits VIBE_MAX_PARAMS (S1.6.10.3). |
+| OI-34 | **One END control, two songs; the host cannot reach row 8.** | Closed 17 Dec 2026: LANTERN was removed at the owner's request on 2026-12-17; MOTM FULL is the single demo song (ADR 0024). The factory song has one END, on its last row 19; F5 END's one-END rule fits it, and a host transport starts MOTM FULL at row 1. |
 | OI-19 | **Parameter locks on the VIBE Box.** | Closed: the F1 LOCK latch on SEQ GRID and STEP; `box-locks.json` and `test_uiseq` `test_box_locks` pass. |
 
 ## 12. Risk register
@@ -4835,7 +4849,7 @@ Scale: likelihood (L) and impact (I) are H / M / L, as of 16 Dec 2026. Risks are
 | R-11 | **Likeness or trademark trouble.** | L | H | Original drawing; product names only in comments (scan of 16 Dec); no `LICENSE` file yet (R-16). | open: low | INTEGRATOR |
 | R-12 | **Two agents edit one file** or build while others write. | H | M | It occurred repeatedly: `rp_factory.c`, `test_voice.c`, `test_factory.c`, `rp_fx_params.c` were edited by two agents at the same time, so the gate was red for minutes. File ownership held, but shared tests are shared files. See `retrospective.md`. | occurred, mitigated | INTEGRATOR |
 | R-13 | **Tests written against a moving module** go red when the module changes. | H | M | It occurred with `test_osc` (folder) and `test_factory` / `test_voice` (kit). Tests state their targets as bands; change the module and its test in one wave. | occurred, open | INTEGRATOR |
-| R-14 | **Sound design by measurement only**: the kit, the effects and the gate are correct on paper and unheard. | H | H | The 13-point checklist; the owner listens (OI-01, OI-02, OI-18, OI-22, OI-30: LANTERN, the 606-style kit and MOTM FULL). | open: owner | OWNER |
+| R-14 | **Sound design by measurement only**: the kit, the effects and the gate are correct on paper and unheard. | H | H | The 13-point checklist; the owner listens (OI-01, OI-02, OI-18, OI-22, OI-30: the 606-style kit and MOTM FULL). | open: owner | OWNER |
 | R-15 | **An agent is cut off by a rate limit**, mid-task. | M | M | It occurred: two agents were interrupted; the work resumed with other models from the notes files and the repository. The hand-over notes made that possible (`playbook/sprint-plan.md`). | occurred, mitigated | INTEGRATOR |
 | R-16 | **Release hygiene slips**: no `LICENSE`, no tag, SPDX gaps, CI never run, flash check outside the gate. | H | M | T5.4.2.1.b, .d, .e; T0.3.3.1.f (OI-16, OI-26). | open | INTEGRATOR |
 
@@ -4866,7 +4880,7 @@ All functional requirements by domain. The Status column is the status of the re
 | REQ-DOCS-009 | Each agent shall leave `notes/<module>.md`; SDK feedback shall be collected in `docs/playbook/engineering-feedback.md`. | compliance | Should | inspection | S5.3.2.1 | B08, B15 | done |
 | REQ-DOCS-010 | A 60-second video shall show start, first sound, sequencer, one performance trick and play without pads. | usability | Should | demo | S5.4.4.1 | B01 | ready |
 | REQ-DOCS-011 | A ranked list of candidate modules shall be kept in `docs/FUTURE-MODULES.md`; none is in scope unless the owner says so. | functional | Should | inspection | S6.1.1.1 | B14 | done |
-| REQ-DOCS-012 | The manual shall give verified steps to play LANTERN and MOTM FULL, how to get a fresh project, what F5 END does, and each kit voice's known miss. | usability | Should | inspection | S5.3.1.2 | B11, B16, B17, B18 | done |
+| REQ-DOCS-012 | The manual shall give verified steps to play MOTM FULL (changed 17 Dec 2026, ADR 0024: LANTERN removed), how to get a fresh project, what F5 END does, and each kit voice's known miss. | usability | Should | inspection | S5.3.1.2 | B11, B16, B17, B18 | done |
 | REQ-DOCS-013 | Factory content counts shall agree in every document, and the links and image paths in `docs/` shall resolve (checked by script). | compliance | Should | inspection | S5.3.1.2 | B11 | done |
 | REQ-DOCS-014 | The manual shall have sections 6.9 and 6.10 for the noise and the function generator (controls, ranges, three recipes, what was left out, why own depths), with the reference, signal flow, glossary, DAW list and counts in step; QUICKSTART shall have a kick recipe; ADR 0023 shall record the decision. | usability | Should | inspection | S1.6.11.3 | B19 | done |
 | REQ-DOCS-015 | FUTURE-MODULES, SUBMISSION and the README shall mark the noise source and the second envelope as done, keep the remaining candidates and claim nothing unverified. | compliance | Should | inspection | S1.6.11.3 | B19 | done |
@@ -4953,10 +4967,10 @@ All functional requirements by domain. The Status column is the status of the re
 | REQ-OSC-015 | The factory kit and the demo A01 shall be voiced against measured targets and then judged by the owner's ears. | functional | Should | listening test | S1.6.3.2 | B02, B13 | done |
 | REQ-OSC-016 | `RP_SERIES` shall add sine partials 9 to 512 continuing the 1/k series, band-limited and following TILT; at 0 the output is bit-identical. | functional | Must | unit test | S1.6.4.2 | B02, B03 | done |
 | REQ-OSC-017 | The factory pool shall be appended with sounds 20 - 23 (ACID 292, ACID COMBO, ACID SLOW, MOTM ACID) and patterns A03 and A04. | functional | Should | unit test | S1.6.4.4 | B01, B03 | done |
-| REQ-OSC-018 | The factory pool shall be appended with sounds 24 - 30 (ROOT, PEDAL, BLOOM, GLASS, HOLLOW, AIR, FULL SAW) and patterns B01 - B07, with song rows 1 - 7 (END on row 7); sounds 1 - 23 and A01 - A04 shall stay bit-identical. | functional | Should | unit test | S1.6.5.1 | B17 | done |
-| REQ-OSC-019 | LANTERN shall stop at its END after 228.9 s, peak -4.0 dBFS before the clipper, loudest rows -17.4 / -17.2 dBFS RMS, no gap, silence after the END. | performance | Should | scripted wasmtest | S1.6.5.2 | B17 | done |
-| REQ-OSC-020 | The factory project shall hold C01 - C16 and D01 - D03 (MOTM FULL, 74 bars at 95.9 bpm) on song rows 8 - 26 with an END on row 26 and the drums on their own tracks. | functional | Should | unit test | S1.6.7.3 | B18 | done |
-| REQ-OSC-021 | MOTM FULL from row 8 shall stop at its END after 185.2 s, peak -1.44 dBFS before the clipper, RMS -19.7 dBFS, drums 370 / 370 track-bars right, silence after the END. | performance | Should | scripted wasmtest | S1.6.7.3 | B18 | done |
+| REQ-OSC-018 | Deferred: removed at the owner's request on 2026-12-17; MOTM FULL is the single demo song. The factory pool shall be appended with sounds 24 - 30 (ROOT, PEDAL, BLOOM, GLASS, HOLLOW, AIR, FULL SAW) and patterns B01 - B07, with song rows 1 - 7 (END on row 7); sounds 1 - 23 and A01 - A04 shall stay bit-identical. | functional | Should | unit test | S1.6.5.1 | B17 | deferred |
+| REQ-OSC-019 | Deferred: removed at the owner's request on 2026-12-17; MOTM FULL is the single demo song. LANTERN shall stop at its END after 228.9 s, peak -4.0 dBFS before the clipper, loudest rows -17.4 / -17.2 dBFS RMS, no gap, silence after the END. | performance | Should | scripted wasmtest | S1.6.5.2 | B17 | deferred |
+| REQ-OSC-020 | The factory project shall hold C01 - C16 and D01 - D03 (MOTM FULL, 74 bars at 95.9 bpm) on song rows 1 - 19 with one END, on row 19, and the drums on their own tracks (changed 17 Dec 2026, ADR 0024; was rows 8 - 26). | functional | Should | unit test | S1.6.7.3 | B18 | done |
+| REQ-OSC-021 | MOTM FULL, from a fresh project's SONG + PLAY (row 1; changed 17 Dec 2026, ADR 0024: was row 8 with BPM/PAT pressed), shall stop at its END after 185.2 s, peak -1.44 dBFS before the clipper, RMS -19.7 dBFS, drums 370 / 370 track-bars right, silence after the END. | performance | Should | scripted wasmtest | S1.6.7.3 | B18 | done |
 | REQ-OSC-022 | The factory pool shall be appended with sounds 31 - 36 (606 KICK, SNARE, HAT, OPENHAT, CYMBAL, TOM), made only from existing modules, in GATE mode, with no sample (the first kit also had no noise source; rebuilt with NOISE and the function generator: REQ-OSC-024). | functional | Should | unit test | S1.6.8.1 | B18 | done |
 | REQ-OSC-023 | Each kit voice shall be scored against the reference and its biggest miss written down in the notes and the manual. | usability | Should | inspection | S1.6.8.2 | B18 | done |
 | REQ-OSC-024 | The kit's kick, snare, hat, cymbal and tom shall be rebuilt with NOISE and the function generator; the open hat shall be unchanged; no samples. | functional | Should | unit test | S1.6.12.1 | B19 | done |
@@ -5004,7 +5018,7 @@ All functional requirements by domain. The Status column is the status of the re
 | REQ-QA-008 | The user interface shall be reviewed by a separate agent against the UI guide and NFR-A11Y; every finding is fixed or listed. | compliance | Should | inspection | S5.2.3.2 | B08, B16 | done |
 | REQ-QA-009 | A script shall measure the flash rate of the animated parts: at most 2 cycles in any second in MOTION FULL and 1 in the run in CALM. | accessibility | Must | scripted wasmtest | S0.3.4.1 | B06, B16 | done |
 | REQ-QA-010 | The build shall render A/B listening files of the reference against ours (open, tail, dark), a sweep and A04, for the owner to judge. | usability | Should | listening test | S1.6.4.6 | B03 | in progress |
-| REQ-QA-011 | The build shall render listening files of LANTERN and a 12-point checklist; the owner shall judge them. | usability | Should | listening test | S1.6.5.3 | B17 | in progress |
+| REQ-QA-011 | Deferred: removed at the owner's request on 2026-12-17; MOTM FULL is the single demo song. The build shall render listening files of LANTERN and a 12-point checklist; the owner shall judge them. | usability | Should | listening test | S1.6.5.3 | B17 | deferred |
 | REQ-QA-012 | The build shall render `motm-full.wav`, `motm-full-fx.wav` and `motm-ab-drums.wav` and an 11-question checklist; the owner shall judge them. | usability | Should | listening test | S1.6.7.4 | B18 | in progress |
 | REQ-QA-013 | The build shall render `606-kit.wav`; the owner shall judge the kit. | usability | Should | listening test | S1.6.8.3 | B18 | in progress |
 | REQ-QA-014 | Sounds 1 - 30, A01 - A04 and B01 - B07 shall render bit-identically before and after the noise and the function generator (105 renders). | compliance | Must | unit test | S1.6.10.3 | B19 | done |

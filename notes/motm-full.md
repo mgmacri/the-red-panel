@@ -259,24 +259,25 @@ condensed.
 
 ### How to play it on the instrument
 
+Changed 17 Dec 2026 (ADR 0024): LANTERN was removed, so MOTM FULL is now the only song, on rows **1 – 19**, with its
+END on row 19. BPM/PAT is on in the factory project, so it plays at 95.9 bpm with no extra key.
+
 The factory content loads only into a **fresh project**. A saved project keeps its own song.
 
-1. Press **K6 (SEQ)** and open the **PATTERN** tab. Press **F5 BPM/PAT** so it is lit; each pattern now keeps its own
-   tempo. The chain stores 95.9 bpm. LANTERN stores 108, so it sounds the same either way.
-2. Open the **SONG** tab. Turn **DATA** (or encoder 4) down to row **08 C01**. Rows after LANTERN's END are drawn dim;
-   that is expected.
-3. Press **F6 GO** (or push DATA). This switches SONG on and puts the song cursor on row 8 (toast: SONG GOES TO THIS ROW).
-4. Press **PLAY**. MOTM FULL runs for 3:05 and stops by itself after D03.
-5. Do **not** press STOP twice before PLAY: that rewinds the song to row 1, which is LANTERN.
+1. Press **K6 (SEQ)**.
+2. Open the **SONG** tab.
+3. Press **F1 SONG** so it is lit.
+4. Press **PLAY**. MOTM FULL runs for 3:05 from row 1 and stops by itself after D03 (row 19).
+5. To hear it again, press **PLAY** again. STOP once pauses; STOP twice goes back to row 1.
 
-The same command path (SONG_ROW while stopped, then PLAY) is what `test_factory.c` §8 and `m606 chain` use. A host
-transport cannot reach row 8: `locate()` stops at the first END.
+A host transport now reaches the whole song: it starts on row 1. `test_factory.c` (`test_mf_mix`) plays it this way.
+The row numbers 8 – 26 elsewhere in this note are from before the change; subtract 7 to get today's rows.
 
 To sweep by hand instead, load **A04 "MOTM"** (PATTERN tab, pad 4) and turn the ENV → LPG amount of T1. That is the
 reference's one bar, unchanged. Hold FILL for its old kick and hat.
 
-**Caution:** the SONG page's **F5 END** allows one END. Pressing it on any row clears both ENDs. LANTERN would then run
-straight on into MOTM FULL. Press F5 again on row 7 and on row 26 to restore them.
+**F5 END** on the SONG page sets or clears the one END. An END on an earlier row makes the song stop there.
+With no END, the song still stops after its last row, row 19. Press F5 on row 19 to put the END back.
 
 ## 4. The kit (B): recipes and scores
 

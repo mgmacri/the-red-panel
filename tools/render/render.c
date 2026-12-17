@@ -132,7 +132,9 @@ static void demo_pass(float seconds, int pattern, int solo, float fill_from, FIL
     f = *e == ',' ? e + 1 : e; if (!*e) break;
   }
   if (getenv("SONG")) RP.song_mode = 1;              /* SONG=1: PLAY runs the factory song from row 1 */
-  if (getenv("TEMPO_PP")) RP.tempo_per_pattern = 1;  /* TEMPO_PP=1: the pattern's own bpm (A03 ACID: 126) */
+  /* the factory has BPM/PAT on (each pattern at its own bpm: A03 126, A04 / MOTM FULL 95.9); TEMPO_PP=0 plays at the
+     project's 108 instead, TEMPO_PP=1 forces it on */
+  if (getenv("TEMPO_PP")) RP.tempo_per_pattern = atoi(getenv("TEMPO_PP")) != 0;
   /* SND=<idx>: factory sound idx on track 1 of the pattern; OVR / ROUTES then apply to that track's sound */
   rp_sound *t1 = &RP.pat[pattern].sound[0];
   if (getenv("SND")) rp_factory_sound(atoi(getenv("SND")), t1);

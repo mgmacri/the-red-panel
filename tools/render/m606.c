@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * THE RED PANEL – tools/render/m606.c: the offline renderer (render.c) + the MOTM FULL / 606 kit work (notes/motm-full.md).
  *
- * The factory is rp_factory.c as it is (the 606 kit = sounds 30 .. 35, MOTM FULL = C01 .. D03, song rows 8 .. 26).
+ * The factory is rp_factory.c as it is (the 606 kit = sounds 23 .. 28, MOTM FULL = C01 .. D03, song rows 1 .. 19).
  * (Before the integration this file laid the kit and the chain over the factory from a header of its own; the recipes
  * and the per-bar data now live only in rp_factory.c – tools/render/m606.py gen rewrites its MF-DATA block.)
  *
@@ -34,7 +34,7 @@ static void chain_pass(float seconds, float skip, int row, int solo, FILE *mix, 
     float v = strtof(e + 1, &e); if (i >= 0 && i < RP_FX_COUNT) RP.fx[i] = v;
     f = *e == ',' ? e + 1 : e; if (!*e) break;
   }
-  RP.song_mode = 1; RP.tempo_per_pattern = 1;         /* SEQ > SONG > F1 SONG, PATTERN > F5 BPM/PAT */
+  RP.song_mode = 1; RP.tempo_per_pattern = 1;         /* SEQ > SONG > F1 SONG; BPM/PAT is on in the factory already */
   if (row < 0) row = start_row();
   rp_send(RP_CMD_SONG_ROW, 0, row, 0, 0.0f);          /* select the row while stopped, then PLAY */
   rp_send(RP_CMD_PLAY, 0, 0, 0, 0.0f);
