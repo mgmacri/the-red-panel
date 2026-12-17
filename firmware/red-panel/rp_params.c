@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * THE RED PANEL – rp_params.c: the table of the 48 track parameters, their names, and their natural units.
+ * THE RED PANEL – rp_params.c: the table of the 49 track parameters, their names, and their natural units.
  *
  * Every sound parameter is stored normalised (0..1). This file is the one place that knows what a normalised value
  * MEANS: the mapping functions (rp_map.h) turn it into semitones, Hz, seconds or a ratio for the voice and the
@@ -79,6 +79,7 @@ const rp_param_desc RP_PARAM[RP_P_COUNT] = {
   { "level",        "Level",         "LEVEL",   0.8f,    0, 0, X, 1, 0 },
   { "pan",          "Pan",           "PAN",     0.5f,    0, 1, X, 1, 0 },
   { "send",         "Spring Send",   "SEND",    0.2f,    0, 0, X, 1, 0 },
+  { "series",       "Series",        "SERIES",  0.0f,    0, 0, O, 0, 0 },      /* appended: harmonics 9..N */
 };
 #undef O
 #undef T

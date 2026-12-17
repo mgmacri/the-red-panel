@@ -133,6 +133,30 @@ static void demo_pass(float seconds, int pattern, int solo, float fill_from, FIL
   }
   if (getenv("SONG")) RP.song_mode = 1;              /* SONG=1: PLAY runs the factory song from row 1 */
   if (getenv("TEMPO_PP")) RP.tempo_per_pattern = 1;  /* TEMPO_PP=1: the pattern's own bpm (A03 ACID: 126) */
+  /* SND=<idx>: factory sound idx on track 1 of the pattern; OVR / ROUTES then apply to that track's sound */
+  rp_sound *t1 = &RP.pat[pattern].sound[0];
+  if (getenv("SND")) rp_factory_sound(atoi(getenv("SND")), t1);
+  if (getenv("OVR") || getenv("ROUTES")) overrides(t1);
+  if (getenv("PRESS")) rp_voice_pressure(0, (float)atof(getenv("PRESS")));
+  /* AUTO="lpg_level:0:0.3,4:0.1,8:0.5" – a hand on a knob of track 1: piecewise linear in seconds, held at the ends.
+     Several parameters: separate them with ';'. The key "env_lpg" is the ENV -> LPG matrix amount (-100..100). */
+  int au_p[4], au_n[4] = { 0 }, n_au = 0; float au_t[4][256], au_v[4][256];
+  for (const char *a = getenv("AUTO"); a && *a && n_au < 4;) {
+    char key[32]; int k = 0; while (*a && *a != ':' && k < 31) key[k++] = *a++; key[k] = 0;
+    au_p[n_au] = -1;
+    for (int i = 0; i < RP_P_COUNT; i++) if (!strcmp(RP_PARAM[i].id, key)) au_p[n_au] = i;
+    if (!strcmp(key, "env_lpg")) au_p[n_au] = RP_P_COUNT;
+    if (au_p[n_au] < 0) { fprintf(stderr, "AUTO: unknown param %s\n", key); exit(2); }
+    while (*a == ':' || *a == ',') {
+      char *e; float tt = strtof(a + 1, &e); if (*e != ':') break;
+      float vv = strtof(e + 1, &e);
+      if (au_n[n_au] < 256) { au_t[n_au][au_n[n_au]] = tt; au_v[n_au][au_n[n_au]] = vv; au_n[n_au]++; }
+      a = e;
+    }
+    n_au++;
+    if (*a == ';') a++; else break;
+  }
+  FILE *glow = (solo < 0 && getenv("GLOW")) ? fopen(getenv("GLOW"), "wb") : 0;   /* GLOW=path: track 1's lamp per chunk */
   const char *fills = getenv("FILLS");               /* FILLS="a:b,c:d": FILL held from a to b seconds, … */
   int fill_on = 0;
   if (pattern) rp_send(RP_CMD_PATTERN, 0, pattern, 1, 0.0f);
@@ -152,6 +176,15 @@ static void demo_pass(float seconds, int pattern, int solo, float fill_from, FIL
       }
       if (want != fill_on) { rp_send(RP_CMD_FILL, 0, want, 0, 0.0f); fill_on = want; }
     }
+    for (int j = 0; j < n_au; j++) {
+      float ts = (float)pos / SR, v = au_v[j][0];
+      for (int i = 1; i < au_n[j]; i++) {
+        if (ts >= au_t[j][i]) v = au_v[j][i];
+        else { float a0 = au_t[j][i - 1], a1 = au_t[j][i]; if (ts > a0) v = au_v[j][i - 1] + (au_v[j][i] - au_v[j][i - 1]) * (ts - a0) / (a1 - a0); break; }
+      }
+      if (au_p[j] == RP_P_COUNT) RP.pat[pattern].sound[0].mtx_amt[RP_SRC_ENV][RP_DST_LPG] = (int8_t)lrintf(v);
+      else RP.pat[pattern].sound[0].p[au_p[j]] = v;
+    }
     rp_cmd c;
     while (rp_cmd_pop(&c)) {
       if (c.type == RP_CMD_STOP) { rp_seq_cmd(&c); rp_voice_all_off(-1); }
@@ -170,6 +203,7 @@ static void demo_pass(float seconds, int pattern, int solo, float fill_from, FIL
         memset(cl, 0, sizeof cl); memset(cr, 0, sizeof cr); memset(cs, 0, sizeof cs);
         rp_voice_render(cl, cr, cs, n, bpm);
         if (dry) for (int k = 0; k < n; k++) { float lr[2] = { cl[k], cr[k] }; fwrite(lr, 4, 2, dry); }
+        if (glow) { float g[2] = { (float)n, ST.glow[0] }; fwrite(g, 4, 2, glow); }
         if (snd) fwrite(cs, 4, (size_t)n, snd);
         if (solo < 0) {
           rp_spring_process(cs, cl, cr, n);
@@ -189,6 +223,7 @@ static void demo_pass(float seconds, int pattern, int solo, float fill_from, FIL
     }
     pos += frames;
   }
+  if (glow) fclose(glow);
 }
 
 static int do_demo(int argc, char **argv)
@@ -201,7 +236,7 @@ static int do_demo(int argc, char **argv)
   FILE *mix = fo(px, ".mix.f32"), *pre = fo(px, ".pre.f32"), *gr = fo(px, ".gr.f32"), *dry = fo(px, ".dry.f32"), *snd = fo(px, ".send.f32");
   demo_pass(secs, pat, -1, fill, mix, pre, gr, dry, snd);
   fclose(mix); fclose(pre); fclose(gr); fclose(dry); fclose(snd);
-  for (int t = 0; t < RP_TRACKS; t++) {
+  for (int t = 0; t < RP_TRACKS && !getenv("NOSOLO"); t++) {
     char s[16]; snprintf(s, sizeof s, ".trk%d.f32", t);
     FILE *f = fo(px, s);
     demo_pass(secs, pat, t, fill, 0, 0, 0, f, 0);

@@ -12,6 +12,7 @@
 #include <string.h>
 #include <math.h>
 #include "rp.h"
+#include "rp_map.h"
 
 static int fails, checks;
 #define CHECK(c, ...) \
@@ -486,6 +487,64 @@ static void test_lpg_acid_law(void)
   printf("  LOWPASS strike 0.25 -> 0.6: RESO 0.5 %+.1f dB, RESO 0.9 %+.1f dB\n", b - a, d - c);
   CHECK(fabs(b - a) < 1.5, "LOWPASS at RESO 0.5 stays a pure filter: strike 0.25 -> 0.6 moves the peak %.1f dB", b - a);
   CHECK(d - c >= 6.0, "LOWPASS at RESO 0.9 follows the light: strike 0.25 -> 0.6 moves the peak %.1f dB", d - c);
+  double e = lpg_peak(0, 0.70f, 0.25f, 92.5f), f = lpg_peak(0, 0.70f, 0.6f, 92.5f);
+  CHECK(fabs(f - e) < 1.5, "LOWPASS at RESO 0.70 (MOTM ACID, the reference: loudness does not follow the gate): %.1f dB", f - e);
+}
+
+/* ---- 7. MOTM ACID and A04 "MOTM" (notes/acid-tuning.md) --------------------------------------------------------- */
+static void test_motm(void)
+{
+  boot();
+  CHECK(!strcmp(rp_factory_sound_name(22), "MOTM ACID"), "sound 22 is MOTM ACID (ids are permanent)");
+  rp_sound m; rp_factory_sound(22, &m);
+  CHECK(rp_param_choice(RP_LPG_MODE, m.p[RP_LPG_MODE]) == 0 && fabsf(m.p[RP_LPG_RESO] - 0.70f) < 1e-6f && m.p[RP_SERIES] == 1.0f &&
+        m.p[RP_FOLD] == 0.0f && m.p[RP_LPG_LEVEL] == 0.0f, "MOTM ACID: LOWPASS, RESO 0.70, SERIES on, no folder, GATE LEVEL 0");
+  CHECK(fabsf(rp_map_fine_st(m.p[RP_FINE]) + 0.25f) < 0.02f, "MOTM ACID: 25 cents flat (FINE %.3f st)", rp_map_fine_st(m.p[RP_FINE]));
+  int amt = m.mtx_amt[RP_SRC_ENV][RP_DST_LPG];
+  CHECK(((m.mtx_on[RP_SRC_ENV] >> RP_DST_LPG) & 1) && amt >= 20 && amt <= 45, "MOTM ACID: the sweep knob ENV -> LPG sits mid-way (%d)", amt);
+  /* the fundamental 4..5 dB above a 1/k saw: slider 1 against slider 2 through the audio taper L (0.2 + 0.8 L) */
+  double t1 = 1.0 * (0.2 + 0.8 * 1.0), t2 = m.p[RP_H2] * (0.2 + 0.8 * m.p[RP_H2]);
+  CHECK(20 * log10(t1 / t2) - 20 * log10(2.0) >= 3.5 && 20 * log10(t1 / t2) - 20 * log10(2.0) <= 5.5,
+        "MOTM ACID: H1 %.1f dB over H2, a saw's 6.0 + 4..5", 20 * log10(t1 / t2));
+  for (int i = 0; i < 22; i++) { rp_sound o; rp_factory_sound(i, &o); CHECK(o.p[RP_SERIES] == 0.0f, "sound %d: SERIES off (unchanged)", i); }
+
+  const rp_pattern *p = &RP.pat[3];
+  CHECK(p->used && !strcmp(p->name, "MOTM") && p->length == 16 && fabsf(p->bpm - 95.9f) < 0.01f, "A04 MOTM: used, 16 steps, 95.9 bpm");
+  CHECK(!strcmp(p->sound[0].name, "MOTM ACID"), "A04: T1 MOTM ACID");
+  for (int r = 0; r < RP.song_len; r++) CHECK(RP.song[r].pattern != 3, "the song does not play A04 (row %d)", r + 1);
+  static const int GATE[16] = { 1, 0, 1, 0, 1, 1, 0, 1, 1, 1, 0, 1, 0, 1, 1, 0 };            /* the reference's gate */
+  static const int PITCH[8] = { 30, 48, 30, 42, 36, 42, 42, 27 };                              /* and its pitch loop */
+  const rp_track_seq *s = &p->seq[0];
+  int lane = -1; for (int k = 0; k < RP_LOCK_LANES; k++) if (s->lock_param[k] == RP_TUNE) lane = k;
+  CHECK(lane >= 0, "A04 T1: a TUNE lane");
+  int gate_ok = 1, pitch_ok = 1, note = -1; float held = 0;
+  for (int pass = 0; pass < 2; pass++) for (int i = 0; i < 16; i++) {
+    const rp_step *x = &s->step[i];
+    int on = (x->flags & RP_ST_TRIG) != 0;
+    if (on) { note = x->note; held = (float)x->len / 4.0f; }
+    int gate = on || held > 0.0f; held -= 1.0f;
+    if (pass && gate != GATE[i]) gate_ok = 0;
+    if (!on && !(x->flags & RP_ST_LOCK)) pitch_ok = 0;                      /* every step moves the pitch */
+    if (lane >= 0 && pass) {
+      int lv = s->lock_val[lane][i];
+      float st = lv ? rp_map_tune_st((float)(lv - 1) / 254.0f) : 0.0f;
+      if (!lv || note < 0 || (int)lrintf((float)note + st) != PITCH[i & 7]) pitch_ok = 0;
+    }
+  }
+  CHECK(gate_ok, "A04 T1: trigs and lengths give the gate 1010110111010110");
+  CHECK(pitch_ok, "A04 T1: note + TUNE lock on every step = F#1 C3 F#1 F#2 C2 F#2 F#2 D#1");
+  for (int t = 1; t < RP_TRACKS; t++) for (int i = 0; i < 16; i++)
+    if (p->seq[t].step[i].flags & RP_ST_TRIG) CHECK(p->seq[t].step[i].cond == RP_C_FILL, "A04 t%d s%d: drums only on FILL", t + 1, i + 1);
+
+  /* it plays at its own tempo: no NaN, a level, and the drone never gaps for long */
+  mixres mr; tempo_pp = 1;
+  play(3, -1, 1.0f + 4.0f * 4.0f * 60.0f / 95.9f, &mr);
+  double rms = dB(sqrt(mr.e));
+  printf("  A04 mix: RMS %.1f dBFS, peak before the clipper %.1f dBFS, quietest 250 ms %.1f dBFS\n", rms, dB(mr.pre_peak), win_min);
+  CHECK(!mr.bad && seen_pat[3], "A04: plays, no NaN");
+  CHECK(rms >= -24.0 && rms <= -14.0 && dB(mr.pre_peak) < -1.0, "A04: RMS %.1f dBFS (-24 .. -14), peak %.1f (< -1)", rms, dB(mr.pre_peak));
+  CHECK(win_min > -40.0, "A04: a gap (%.1f dBFS over 250 ms)", win_min);
+  tempo_pp = 0;
 }
 
 static void test_acid_pattern(void)
@@ -575,6 +634,7 @@ int main(void)
   test_lpg_acid_law();
   test_acid_sounds();
   test_acid_pattern();
+  test_motm();
   if (fails) { printf("FAIL: %d of %d checks\n", fails, checks); return 1; }
   printf("PASS (%d checks)\n", checks);
   return 0;

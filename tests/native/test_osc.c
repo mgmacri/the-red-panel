@@ -582,6 +582,66 @@ static void test_bench(void)
          how, plain, typical, full);
 }
 
+/* RP_SERIES (notes/acid-tuning.md): harmonics 9.. continue the sliders' series as 1/k, band-limited, and 0 is off */
+static void test_series(void)
+{
+  static const float MOTM[8] = { 1.0f, 0.509f, 0.3925f, 0.2823f, 0.25f, 0.2074f, 0.1993f, 0.1824f };
+  setup(48000);
+  /* off: not one partial beyond the eighth */
+  rp_osc_in in = base(110); for (int k = 0; k < 8; k++) in.slider[k] = MOTM[k];
+  rp_osc_reset(0); render(0, &in, buf, 48000 * 2, 0);
+  double a1 = bin(buf + 24000, 48000, 110, 0), worst_off = -200;
+  for (int k = 9; k <= 40; k++) { double d = db(bin(buf + 24000, 48000, 110.0 * k, 0) / a1); if (d > worst_off) worst_off = d; }
+  CHECK(worst_off < -80, "SERIES 0: partials 9..40 at most %.1f dB re H1  (< -80: off is the eight sliders only)", worst_off);
+  /* on, at F#1: odd partials continue H7 as 7 / k, even ones H8 as 8 / k */
+  const double f0 = 46.25;
+  in = base(f0); for (int k = 0; k < 8; k++) in.slider[k] = MOTM[k]; in.series = 1.0f;
+  rp_osc_reset(0); render(0, &in, buf, 48000 * 3, 0);
+  /* short windows (0.2 s): the analogue pitch drift would smear partial 200 in a long one */
+  double a7 = bin(buf + 48000, 9600, f0 * 7, 0), a8 = bin(buf + 48000, 9600, f0 * 8, 0), werr = 0; int wk = 0;
+  for (int k = 9; k <= 200; k++) {
+    double want = (k & 1) ? a7 * 7.0 / k : a8 * 8.0 / k, d = db(bin(buf + 48000, 9600, f0 * k, 0) / want);
+    if (fabs(d) > fabs(werr)) { werr = d; wk = k; }
+  }
+  CHECK(fabs(werr) < 1.0, "SERIES 1 at F#1: partials 9..200 follow 1/k from H7 / H8 within %.2f dB (worst at %d; < 1)", werr, wk);
+  /* TILT darker takes the extension down with it */
+  in.tilt = 0.25f; rp_osc_reset(0); render(0, &in, buf, 48000 * 2, 0);
+  double b7 = bin(buf + 24000, 48000, f0 * 7, 0), b21 = bin(buf + 24000, 48000, f0 * 21, 0);
+  CHECK(db(b21 / b7) < db(7.0 / 21.0) - 3.0, "TILT 0.25 darkens the extension too: H21 re H7 %.1f dB  (< %.1f)", db(b21 / b7), db(7.0 / 21.0) - 3.0);
+  /* band-limited: nothing between the partials (aliases) and nothing above 0.47 fs, low to high notes, glide included */
+  double worst_al = -200, worst_top = -200, wf = 0;
+  static const double FS[] = { 233, 520, 1100, 1700, 2400, 3300, 4700, 7000 };   /* the notes whose series can reach fs / 2 */
+  for (int i = 0; i < 8; i++) {
+    in = base(FS[i]); for (int k = 0; k < 8; k++) in.slider[k] = MOTM[k]; in.series = 1.0f;
+    rp_osc_reset(0); render(0, &in, buf, NFFT + 24000, 0);
+    double al = alias_db(buf + 24000, FS[i], 24000);
+    double et = 0, eh = 0; for (int b = 6; b < NFFT / 2; b++) { et += fre[b]; if (b * SR / NFFT > 0.47 * SR) eh += fre[b]; }
+    double top = 10 * log10(eh / et + 1e-14);
+    if (al > worst_al) { worst_al = al; wf = FS[i]; }
+    if (top > worst_top) worst_top = top;
+  }
+  CHECK(worst_al < -80, "SERIES 1, 233 Hz .. 7 kHz: energy off the harmonic lines %.1f dB (worst at %.0f Hz; < -80)", worst_al, wf);
+  CHECK(worst_top < -80, "SERIES 1: energy above 0.47 fs %.1f dB  (< -80)", worst_top);
+  /* loudness: random sliders and tilt with the series on stay inside the eight sliders' own peak bound */
+  double pk = 0;
+  for (int r = 0; r < 40; r++) {
+    in = base(30.0 + 400.0 * rnd()); for (int k = 0; k < 8; k++) in.slider[k] = (float)rnd(); in.tilt = (float)rnd(); in.series = 1.0f;
+    if (r < 4) for (int k = 0; k < 8; k++) in.slider[k] = 1.0f;
+    rp_osc_reset(0); render(0, &in, buf, 24000, 0);
+    double q = peak(buf + 12000, 12000); if (q > pk) pk = q;
+  }
+  CHECK(pk <= 1.1, "SERIES 1, 40 random sounds (4 with every slider up): steady-state peak %.3f  (<= 1.1)", pk);
+  /* a glide through the table levels: no step in the output bigger than the waveform's own */
+  in = base(40); for (int k = 0; k < 8; k++) in.slider[k] = MOTM[k]; in.series = 1.0f;
+  rp_osc_reset(0); double ms = 0, ref_ms = 0;
+  for (int i = 0; i < 96000; i += 32) {
+    in.freq = (float)(40.0 * pow(2.0, 6.0 * i / 96000.0)); rp_osc_render(0, &in, buf + i, 32);
+  }
+  ms = maxstep(buf + 1000, 95000);
+  in.freq = 2560; rp_osc_reset(0); render(0, &in, buf2, 9600, 32); ref_ms = maxstep(buf2 + 4800, 4800);
+  CHECK(peak(buf, 96000) < 1.0 && ms < 1.5 * ref_ms + 0.05, "SERIES 1, a 6-octave glide: peak %.2f, largest step %.3f (static at the top %.3f)", peak(buf, 96000), ms, ref_ms);
+}
+
 int main(int argc, char **argv)
 {
   if (argc > 1 && !strcmp(argv[1], "bench")) { test_bench(); return 0; }
@@ -595,6 +655,7 @@ int main(int argc, char **argv)
   test_jumps();
   test_torture();
   test_silence();
+  test_series();
   test_bench();
   printf(fails ? "\nFAIL (%d)\n" : "\nPASS (all)\n", fails);
   return fails ? 1 : 0;

@@ -187,11 +187,21 @@ static const fsound SOUNDS[] = {
     { SAW, { RP_FOLD, 0.42f }, { RP_WOOD, 0.0f }, { RP_LPG_MODE, 0.0f }, { RP_LPG_DECAY, 0.85f }, { RP_LPG_RESO, 0.9f },
       { RP_LPG_VEL, 1.0f }, { RP_ENV_ATK, 0.3f }, { RP_ENV_DEC, 0.5f }, { RP_ENV_MODE, 0.5f }, { RP_PORTA, 0.4f }, { RP_SEND, 0.25f }, { RP_LEVEL, 0.85f }, END },
     { { ENV, RP_DST_LPG, 60 }, { PRS, RP_DST_LPG, 40 }, { RND, RP_DST_FOLD, 3 } } },
+
+  /* ---- matched to the measured reference recording (notes/acid-tuning.md) ---- */
+  { "MOTM ACID",                /* the reference: an additive 1/k saw (SERIES on, H1 +4.5 dB) into LOWPASS at Q ~4.8; the sweep
+                                   knob is the ENV -> LPG amount (8 dark/gated .. 32 mid .. 70 wide open), DECAY the release */
+    { HARM(1.0f, 0.509f, 0.3925f, 0.2823f, 0.25f, 0.2074f, 0.1993f, 0.1824f), { RP_SERIES, 1.0f }, { RP_FINE, 0.375f },
+      { RP_FOLD, 0.0f }, { RP_WOOD, 0.0f }, { RP_LPG_MODE, 0.0f }, { RP_LPG_LEVEL, 0.0f },
+      { RP_LPG_DECAY, 0.56f }, { RP_LPG_RESO, 0.70f }, { RP_LPG_VEL, 0.0f }, { RP_ENV_ATK, 0.375f }, { RP_ENV_DEC, 0.0f },
+      { RP_ENV_MODE, 0.5f }, { RP_SEND, 0.08f }, { RP_LEVEL, 0.85f }, END },
+    { { ENV, RP_DST_LPG, 32 }, { PRS, RP_DST_LPG, 40 } } },
 };
 #define NSOUNDS ((int)(sizeof SOUNDS / sizeof SOUNDS[0]))
 #define SND_ACID292   19      /* the pool's order is permanent: append only */
 #define SND_ACIDCOMBO 20
 #define SND_ACIDSLOW  21
+#define SND_MOTM      22
 
 int rp_factory_sound_count(void) { return NSOUNDS; }
 
@@ -456,6 +466,48 @@ static void acid(rp_pattern *p)
   lock(s, 2, RP_FOLD, 14, 0.4f);
 }
 
+/* A04 "MOTM": the reference recording's line (notes/reference-analysis.md, notes/acid-tuning.md). One sawtooth drones
+ * the whole time; an 8-step pitch loop F#1 C3 F#1 F#2 C2 F#2 F#2 D#1 runs under a separate 16-step GATE pattern that
+ * only lights the vactrol (ON on 0 2 4-5 7-9 11 13-14, a gate is a whole step). The rests are the filter closing; the
+ * oscillator never stops (MOTM ACID: LOWPASS, the gate's floor GATE LEVEL keeps it sounding).
+ * How the instrument plays it with no special trig type: the trigs sit only on the gate's ON steps (their length = the
+ * gate, 1 / 2 / 3 steps), and EVERY step carries a TUNE lock – on a trig it is the note itself (0 st), on the other steps
+ * it is a trigless lock trig that moves the pitch without striking or retriggering anything (locks hold until the next
+ * trig or lock trig; TUNE is added after portamento, so the jump is instant, as in the reference: no glide).
+ * 95.9 bpm stored in the pattern (PATTERN page, F5 BPM/PAT to hear it at its own tempo, as A03). No drums by default:
+ * T2 / T3 carry a kick and an 8th hat on the FILL condition – hold FILL for the reference's drum section. */
+#define MOTM_PAT 3
+static void motm(rp_pattern *p)
+{
+  /* the 16 steps: gate (0 = low, n = a gate of n steps begins here, -1 = held), the pitch (MIDI, A440 – the sound's
+     FINE -25 c makes it the reference's), so the note of an ON step and the TUNE lock of every other step follow */
+  static const int8_t GATE16[16] = { 1, 0, 1, 0, 2, -1, 0, 3, -1, -1, 0, 1, 0, 2, -1, 0 };
+  static const uint8_t PITCH8[8] = { 30, 48, 30, 42, 36, 42, 42, 27 };     /* F#1 C3 F#1 F#2 C2 F#2 F#2 D#1 */
+  rp_track_seq *s;
+  p->used = 1; p->length = 16; p->swing = 50; p->scale = 4; p->per_track = 0; p->bpm = 95.9f;
+  strcpy(p->name, "MOTM");
+  tracks_clear(p, 16);
+  rp_factory_sound(SND_MOTM, &p->sound[0]);
+  rp_factory_sound(0, &p->sound[1]);                                      /* BONGO LO as the kick */
+  p->sound[1].p[RP_LEVEL] = 0.85f; p->sound[1].p[RP_SEND] = 0.05f; p->sound[1].p[RP_PAN] = 0.5f;
+  p->sound[2].p[RP_LEVEL] = 0.6f;
+
+  s = &p->seq[0];
+  int base = PITCH8[0];
+  for (int st = 0; st < 16; st++) {
+    int pitch = PITCH8[st & 7];
+    if (GATE16[st] > 0) { trig(s, st, pitch, 100, GATE16[st] * 4, 0, RP_C_NONE, 0); base = pitch; }
+    else s->step[st].flags = RP_ST_LOCK;
+    lock(s, 0, RP_TUNE, st, 0.5f + (float)(pitch - base) / 48.0f);
+  }
+  /* 2 BONGO LO – a kick on the quarters, only while FILL is held; 3 WOODBLOCK – a quiet 8th hat, FILL only */
+  s = &p->seq[1];
+  for (int st = 0; st < 16; st += 4) { trig(s, st, 43, 112, 2, 0, RP_C_FILL, 0); lock(s, 0, RP_LPG_DECAY, st, 0.5f); }
+  s = &p->seq[2];
+  for (int st = 2; st < 16; st += 4) trig(s, st, 91, 58, 1, 0, RP_C_FILL, 0);
+  for (int st = 0; st < 16; st += 4) trig(s, st, 91, 34, 1, 0, RP_C_FILL, 0);
+}
+
 /* The factory song (RP.song_mode stays OFF: PLAY loops A01; the SONG page's switch runs this):
  *   1  A01 x2  everything (the lead speaks in the second pass)
  *   2  A02 x1  the breakdown, WOODBLOCK and KALIMBA muted on top: bongos, bass, marimba and drone only
@@ -492,6 +544,8 @@ void rp_factory_load(void)
   breakdown(&RP.pat[1]);
   memcpy(RP.pat[ACID_PAT].sound, kit, sizeof kit);
   acid(&RP.pat[ACID_PAT]);
+  memcpy(RP.pat[MOTM_PAT].sound, kit, sizeof kit);
+  motm(&RP.pat[MOTM_PAT]);
 
   RP.bpm = 108.0f;
   song();

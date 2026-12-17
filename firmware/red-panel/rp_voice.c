@@ -205,11 +205,18 @@ void rp_voice_render(float *l, float *r, float *send, int frames, float bpm)
       }
     }
 
-    int env_gate = (snd->mtx_on[RP_SRC_ENV] >> RP_DST_LPG) & 1 && snd->mtx_amt[RP_SRC_ENV][RP_DST_LPG] > 0;
+    int env_on = (snd->mtx_on[RP_SRC_ENV] >> RP_DST_LPG) & 1, env_amt = snd->mtx_amt[RP_SRC_ENV][RP_DST_LPG];
+    int env_gate = env_on && env_amt > 0;
     float strike = 0.0f;
     if (v->strike || mo.env_fired) {            /* a note, or the pulser / the cycling envelope firing by itself */
       strike = vscale;
-      if (env_gate) { float a = rp_map_atk_s(p[RP_ENV_ATK]); if (a > 0.005f) strike *= 0.005f / a; }
+      if (env_gate) {
+        float a = rp_map_atk_s(p[RP_ENV_ATK]); if (a > 0.005f) strike *= 0.005f / a;
+        /* A shallow patch strikes shallowly: below the factory's +50 the ENV -> LPG amount scales the strike too, so
+           that the route is the gate's one depth control (a gate pattern into the CV input: MOTM ACID, notes/acid-tuning.md).
+           At +50 and above nothing changes. */
+        if (env_amt < 50) strike *= (float)env_amt * 0.02f;
+      } else if (env_on && env_amt == 0) strike = 0.0f;   /* ... and the knob's bottom end is no strike at all */
       v->strike = 0;
     }
     float cv = vd_clamp(p[RP_LPG_LEVEL] + dst[RP_DST_LPG], 0.0f, 1.5f);
@@ -244,6 +251,7 @@ void rp_voice_render(float *l, float *r, float *send, int frames, float bpm)
     oi.mod_shape = p[RP_MOD_SHAPE];
     oi.fm = c01(p[RP_FM] + dst[RP_DST_FM]);
     oi.am = p[RP_AM];
+    oi.series = p[RP_SERIES];
     float buf[RP_MAX_CHUNK];
     rp_osc_render(t, &oi, buf, frames);
 

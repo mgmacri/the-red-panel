@@ -130,7 +130,11 @@ static void test_attack(void)
     double ref = env[ip];
     if (k) { ref = 0; for (int i = 80; i < 400; i++) ref += env[i] * env[i] / 320; ref = sqrt(ref); }   /* held: the level it settles at (20..100 ms) */
     double t90 = -1; for (int i = 0; i < ne; i++) if (env[i] >= 0.9 * ref) { t90 = (i + 2) * w / sr * 1000; break; }
-    CHECK(t90 >= 0 && t90 <= 5.0, "%s, %s: 90 %% of the peak after %.2f ms  (<= 5)", src ? "noise" : "2 kHz saw", k ? "cv step" : "strike", t90);
+    double t70 = -1; for (int i = 0; i < ne; i++) if (env[i] >= 0.7 * ref) { t70 = (i + 2) * w / sr * 1000; break; }
+    if (!k) CHECK(t90 >= 0 && t90 <= 5.0, "%s, strike: 90 %% of the peak after %.2f ms  (<= 5)", src ? "noise" : "2 kHz saw", t90);
+    /* a cv step: the fast part of the cell at once, the slow cell's creep (DECAY 0.7) after it (notes/acid-tuning.md) */
+    else CHECK(t70 >= 0 && t70 <= 5.0 && t90 <= 12.0, "%s, cv step: 70 %% of the level after %.2f ms (<= 5), 90 %% after %.2f ms (<= 12)",
+               src ? "noise" : "2 kHz saw", t70, t90);
   }
 }
 
@@ -341,10 +345,84 @@ static void bench(void)
   printf("        %.1f ns per sample per voice = %.2f %% of one core for 8 voices at 48 kHz  (checksum %.3f)\n", ns, ns * 8 * 48000 / 1e9 * 100, acc);
 }
 
+/* ---------- MOTM ACID's setting (LOWPASS, RESO 0.70: the measured reference, notes/acid-tuning.md) ---------- */
+static float g_cvf;
+static void ctl_cvfix(int n, double sr, rp_lpg_in *in)    /* a fixed cv, no strike */
+{ in->mode = 0; in->decay = 0.56f; in->reso = 0.70f; in->cv = g_cvf; in->strike = 0; (void)n; (void)sr; }
+static double bin1(int at, int n, double f, double sr)   /* Hann single-bin amplitude */
+{
+  double re = 0, im = 0, ws = 0;
+  for (int i = 0; i < n; i++) { double w = 0.5 - 0.5 * cos(2 * M_PI * (i + 0.5) / n), a = 2 * M_PI * f * i / sr; re += w * sig[at + i] * cos(a); im -= w * sig[at + i] * sin(a); ws += w; }
+  return 2 * sqrt(re * re + im * im) / ws;
+}
+static void test_motm(void)
+{
+  printf("MOTM ACID: LOWPASS at RESO 0.70\n");
+  const double sr = 48000;
+  /* the resonance: quiet white noise (the feedback saturation stays out of it), the peak over the passband */
+  double worst_lo = 1e9, worst_hi = -1e9;
+  static const float CV[] = { 0.25f, 0.33f, 0.42f };
+  for (int c = 0; c < 3; c++) {
+    fresh(sr); g_cvf = CV[c];
+    int n = 48000 * 3; render(sr, n, 0, 0.05f, ctl_cvfix, 32);
+    for (int f = 0; f < 120; f++) spectrum(24000 + f * 900, f > 0);
+    int ip = 2; for (int i = 2; i < FN / 2; i++) if (mag[i] > mag[ip]) ip = i;
+    double pass = 0; int np = 0; for (int i = 2; i < ip / 4 && i < FN / 2; i++) { pass += mag[i]; np++; }
+    double boost = 10 * log10(mag[ip] / (pass / (np ? np : 1)));
+    printf("        cv %.2f: peak at %5.0f Hz, +%.1f dB over the passband\n", CV[c], ip * sr / FN, boost);
+    if (boost < worst_lo) worst_lo = boost;
+    if (boost > worst_hi) worst_hi = boost;
+  }
+  CHECK(worst_lo >= 11.0 && worst_hi <= 18.0, "resonant peak +%.1f .. +%.1f dB  (the reference: Q 4.8, +13.5 dB; 11 .. 18)", worst_lo, worst_hi);
+  /* never sings by itself: excite, then silence */
+  fresh(sr); g_cvf = 0.42f; render(sr, 48000, 0, 0.5f, ctl_cvfix, 32);
+  { rp_lpg_in in; ctl_cvfix(0, sr, &in); for (int p = 0; p < 96000; p += 32) { for (int i = 0; i < 32; i++) sig[p + i] = 0; rp_lpg_render(0, &in, sig + p, 32); } }
+  double tail = 0; for (int i = 48000; i < 96000; i++) tail = fmax(tail, fabs(sig[i]));
+  CHECK(tail < 1e-4, "no self-oscillation: 1 s after the input stops the output peaks at %.1e", tail);
+  /* the skirt: the roll-off from 2 to 8 x the cutoff, on a 1/k series (the scorer's measure) */
+  fresh(sr); g_cvf = 0.25f; { int n = 48000 * 2; render(sr, n, 50, 0.3f, ctl_cvfix, 32); }
+  {
+    double fpk = 0, apk = 0; for (int k = 2; k < 200; k++) { double a = bin1(48000, 48000, 50.0 * k, sr) * k; if (a > apk) { apk = a; fpk = 50.0 * k; } }
+    double lo = bin1(48000, 48000, 2 * fpk, sr) * (2 * fpk / 50), hi = bin1(48000, 48000, 8 * fpk, sr) * (8 * fpk / 50);
+    double slope = 20 * log10(hi / lo) / 2.0;
+    CHECK(slope <= -14.5 && slope >= -19.5, "roll-off 2..8 x the cutoff (%.0f Hz): %.1f dB/oct (the reference -16.6; a bare 2-pole -13)", fpk, slope);
+  }
+  /* loudness does not follow the gate: a 46 Hz saw's fundamental while the cutoff sits 3 .. 7 octaves above it */
+  double h1lo = 1e9, h1hi = -1e9;
+  for (int c = 0; c < 6; c++) {
+    fresh(sr); g_cvf = 0.12f + 0.1f * c;
+    render(sr, 48000, 46.25, 0.3f, ctl_cvfix, 32);
+    double h = 20 * log10(bin1(24000, 19200, 46.25, sr));
+    if (h < h1lo) h1lo = h;
+    if (h > h1hi) h1hi = h;
+  }
+  CHECK(h1hi - h1lo <= 2.0, "the fundamental at cv 0.12 .. 0.62 (cutoff ~0.25 .. 15 kHz) stays within %.2f dB  (the reference +-0.75; <= 2)", h1hi - h1lo);
+  /* the release from a gate: the cutoff (through the lamp) falls fast, then ~ -24 oct/s */
+  fresh(sr); g_mode = 0; g_decay = 0.56f; g_reso = 0.70f; g_hold_s = 0.15f;
+  {
+    double x0 = 0, x20 = 0, x120 = 0;
+    rp_lpg_in in;
+    for (int p = 0; p < 48000; p += 32) {
+      ctl_hold(p, sr, &in); in.cv = in.cv > 0 ? 0.3f : 0.0f;      /* ~2 kHz, as the probe in motm.py */
+      for (int i = 0; i < 32; i++) sig[p + i] = 0;
+      rp_lpg_render(0, &in, sig + p, 32);
+      double t = (p + 32) / sr - 0.15;
+      float x = rp_lpg_glow(0);
+      if (t <= 0) x0 = x;
+      if (t <= 0.020) x20 = x;
+      if (t <= 0.120) x120 = x;
+    }
+    /* the lamp -> cutoff law of LOWPASS at RESO 0.70 (rp_lpg.c: 60 kHz x^3 in series with 40 kHz, + 1 kHz x) */
+#define FC_OF(x) (60000.0 * (x) * (x) * (x) * 40000.0 / (60000.0 * (x) * (x) * (x) + 40000.0) + 1000.0 * (x))
+    double o20 = log2(FC_OF(x20) / FC_OF(x0)), o120 = log2(FC_OF(x120) / FC_OF(x0)), rate = (o120 - o20) / 0.1;
+    CHECK(o20 <= -0.8 && o20 >= -2.0 && rate <= -17 && rate >= -34, "release from 2 kHz: %.2f oct in 20 ms (the reference -1.3), then %.0f oct/s (the reference -24; -17 .. -34)", o20, rate);
+  }
+}
+
 int main(int argc, char **argv)
 {
   if (argc > 1) { bench(); return 0; }
-  test_closed(); test_attack(); test_t60(); test_bongo(); test_memory(); test_modes(); test_reso(); test_rates(); test_chunks(); test_torture();
+  test_closed(); test_attack(); test_t60(); test_bongo(); test_memory(); test_modes(); test_reso(); test_rates(); test_chunks(); test_torture(); test_motm();
   bench();
   if (fails) { printf("FAIL %d check(s)\n", fails); return 1; }
   printf("PASS\n"); return 0;

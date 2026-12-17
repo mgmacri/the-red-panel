@@ -10,7 +10,9 @@
  *
  * HOW (all of it is in notes/lpg.md, with the numbers)
  *   1. The vactrol is one state x (the LDR's carrier density, 0 = dark, 1 = fully lit) with
- *        attack:   x chases the control voltage with a ~1 ms one-pole; a strike is a charge q poured in within ~0.5 ms
+ *        attack:   x chases the control voltage with a ~1 ms one-pole; a strike is a charge q poured in within ~0.5 ms;
+ *                  a share of a rise in cv (0.15, a slow cell 0.30: DECAY 0.46 .. 0.50) arrives only with a 50..60 ms
+ *                  creep (deep traps filling: the measured reference jumps most of the way in < 12 ms, then creeps)
  *        release:  dx/dt = -(x - cv) * (C + (1 - C) * x) / T * (1 - B * m)
  *                  -> (1 - C) * x^2 is bimolecular recombination = a hyperbolic, power-law fall 1 / (1 + t / T):
  *                     fast at first; C * x is the trap-limited exponential end. The time constant grows from T
@@ -18,15 +20,21 @@
  *        memory:   m (slow traps) fills in ~250 ms while lit, empties in ~1.5 s, and slows the release up to 2.5x.
  *   2. x maps through power laws (the LDR's R ~ light^-p) to cutoff and level, one table pair per mode, built at init:
  *        cutoff ~ x^3 + a little x (sub-audio .. > 20 kHz), level ~ x^2 / (x^2 + a^2) with a = 0.03 (LOWPASS: only
- *        to close for good), 0.45 (COMBO) and 1 (GATE, whose cutoff stays above 10 kHz). LOWPASS above RESO 0.6 fades
+ *        to close for good), 0.45 (COMBO) and 1 (GATE, whose cutoff stays above 10 kHz). LOWPASS above RESO 0.72 fades
  *        COMBO's level law in (full at RESO 0.9): a Q-20 filter closing through the fundamental would otherwise end
- *        every note in a +26 dB boom, and no strike / accent could change the level (notes/acid.md, measured).
+ *        every note in a +26 dB boom, and no strike / accent could change the level (notes/acid.md, measured); up to
+ *        RESO 0.72 (Q ~4.8 as the scorer fits it) the level stays flat, as the measured reference's does
+ *        (notes/acid-tuning.md). Between RESO 0.6 and 0.7 LOWPASS's linear cutoff term falls from 1500 to 1000 Hz x,
+ *        so a gate in the acid range closes through the bass at the reference's pace.
  *   3. The gate is a zero-delay-feedback (TPT) state variable 2-pole whose damping runs from 2 (two real poles, the
  *      gentle slope of the unity-gain stage) down to 0.05 (the feedback mod, just short of self-oscillation). The part
  *      of the damping that the feedback removes is soft-saturated by the band-pass level, as the feedback amplifier
  *      would: loud ringing damps itself, quiet ringing sings. A soft knee above full scale keeps the output within +-2.
+ *      LOWPASS adds one 1-pole at 2.5 x the cutoff: the reference's skirt falls ~-16.6 dB/oct from 2 to 8 x the
+ *      cutoff where a bare 2-pole gives -13 (notes/acid-tuning.md).
  *
- * Per sample and voice: no vd_* call, one division, two table lookups. Per chunk: at most two vd_exp2.
+ * Per sample and voice: no vd_* call, one division, up to five table lookups (LOWPASS). Per chunk: at most two vd_exp2
+ * (and a vd_coef when DECAY moves).
  */
 #include "rp.h"
 
@@ -35,6 +43,12 @@
 #define T_CV       0.0004f   /* the chunk-rate cv is smoothed with this before it reaches the LED (no staircase) */
 #define T_RESO     0.0020f   /* ... and the damping with this */
 #define T_ATTACK   0.0010f   /* cv -> x turn-on */
+#define CREEP_K0   0.15f     /* the slow part of the turn-on: this share of a rise in cv arrives only ... */
+#define CREEP_K1   0.30f     /* ... (this share for a slow cell: DECAY above CREEP_D0 + CREEP_DW; smoothstep between) ... */
+#define CREEP_D0   0.46f
+#define CREEP_DW   0.04f
+#define T_CREEP0   0.050f    /* ... with this time constant (deep traps filling: the "creep" of a slow vactrol) ... */
+#define T_CREEP1   0.060f    /* ... this one for the slow cell */
 #define T_STRIKE   0.0005f   /* a strike's charge pours in with this time constant (90 % in ~1.2 ms) */
 #define T_REL0     0.0016f   /* T at decay = 0 */
 #define T_REL_OCT  6.00f     /* octaves of T across the decay knob: T = T_REL0 * 2^(T_REL_OCT * decay) */
@@ -50,34 +64,43 @@
 #define COMBO_A    0.45f     /* COMBO: level = x^2 / (x^2 + a^2), normalised: the divider against the LDR */
 #define COMBO_F1   5000.0f   /* ... + F1 * x: near closed the cutoff falls gently, so a note's fundamental fades softly (by the */
 #define LP_F1      1500.0f   /*     level law in COMBO) instead of being chopped off by the 12 dB slope */
+#define LP_F1_ACID 1000.0f   /* LOWPASS in the acid range (RESO LP_AC_R0 .. LP_AC_R1, smoothstep): a smaller linear term, so the */
+#define LP_AC_R0   0.60f     /*     closing keeps its pace down through the bass and the gate can shut on the fundamental (the */
+#define LP_AC_R1   0.70f     /*     measured reference: notes/acid-tuning.md). RESO <= 0.6: as before */
 #define GATE_A     1.00f     /* GATE: nearly a square-law VCA */
 #define LP_A       0.03f     /* LOWPASS: the level only gives way below x = 0.03 (cutoff < 50 Hz) so that closed = silent */
-#define LP_RES_R0  0.60f     /* LOWPASS at high resonance (the acid range, notes/acid.md): above this RESO ...          */
+#define LP_RES_R0  0.72f     /* LOWPASS at high resonance (the acid range, notes/acid.md): above this RESO ...          */
 #define LP_RES_R1  0.90f     /* ... the level follows the light again, up to a knee of LP_RES_A at this RESO and above: */
 #define LP_RES_A   0.45f     /*     level = x^2 (1 + a^2) / (x^2 + a^2) – COMBO's law, LOWPASS's cutoff. RESO <= 0.6: as before */
 #define K_OCT      -5.321928f /* damping = 2 * 2^(K_OCT * reso): 2 (Q 0.5) .. 0.05 (Q 20) at reso = 1 */
 #define SAT_C      0.25f     /* feedback saturation: at |bp| = 2 half the resonance is gone */
 #define T_XFADE    0.005f    /* a mode change crossfades for this long */
+#define SKIRT_C    2.5f      /* LOWPASS: a 1-pole at this multiple of the cutoff steepens the skirt (notes/acid-tuning.md) */
 
 #define TN 512               /* table intervals over x = 0 .. X_MAX */
 static float tab_g[3][TN + 2];   /* tan(pi * fc / sr) per mode */
 static float tab_a[3][TN + 2];   /* level per mode */
+static float tab_s[2][TN + 2];   /* LOWPASS's skirt pole: G = g / (1 + g) at SKIRT_C x the cutoff ([1]: the acid law) */
+static float tab_ga[TN + 2];     /* LOWPASS's tan(pi fc / sr) with the acid law's linear term */
 
 typedef struct {
   float x, q, m;             /* vactrol: carrier density, strike charge still to pour in, memory */
   float cv;                  /* the control voltage, smoothed */
+  float cr;                  /* the creep: follows cv up slowly, down at once */
+  float sk;                  /* the skirt pole's state */
   float ic1, ic2, bp;        /* the 2-pole's two integrators, the last band-pass sample (for the saturation) */
   float k;                   /* damping in force (smoothed) */
   float k_target, reso_in;   /* cached per-chunk maths */
+  float wa;                  /* LOWPASS: how far the acid cutoff law is in (by RESO) */
   float ra, ra_t;            /* LOWPASS at high RESO: the level law's knee squared, smoothed / its target (0 = off) */
-  float kr, decay_in;
+  float kr, decay_in, creep, k_creep;
   float xf;                  /* mode crossfade 1 -> 0 */
   int   mode, old_mode;
   float glow;
 } lpg;
 
 static lpg L[RP_TRACKS];
-static float k_cv, k_reso, ka_cv, ka_strike, k_mem_up, k_mem_down, xf_step, kr0;
+static float sr_lpg, k_cv, k_reso, ka_cv, ka_strike, k_mem_up, k_mem_down, xf_step, kr0;
 
 /* init-only tan(x) for 0 <= x < pi/2 from the series of sin and cos (vd_sin is too coarse for a filter table) */
 static float tan_init(float x)
@@ -95,6 +118,7 @@ void rp_lpg_init(float sr)
   if (!(sr >= 8000.0f)) sr = 48000.0f;
   k_cv       = 1.0f - vd_coef(T_CV, sr);
   k_reso     = 1.0f - vd_coef(T_RESO, sr);
+  sr_lpg     = sr;
   ka_cv      = 1.0f - vd_coef(T_ATTACK, sr);
   ka_strike  = 1.0f - vd_coef(T_STRIKE, sr);
   k_mem_up   = 1.0f - vd_coef(T_MEM_UP, sr);
@@ -110,6 +134,12 @@ void rp_lpg_init(float sr)
     if (fg > fmax) fg = fmax;
     if (fc > fmax) fc = fmax;
     tab_g[0][i] = tan_init(VD_PI * f / sr);
+    float fa = ser + LP_F1_ACID * x; if (fa > fmax) fa = fmax;
+    tab_ga[i] = tan_init(VD_PI * fa / sr);
+    for (int j = 0; j < 2; j++) {
+      float fs_ = SKIRT_C * (j ? fa : f); if (fs_ > fmax) fs_ = fmax;
+      float gs = tan_init(VD_PI * fs_ / sr); tab_s[j][i] = gs / (1.0f + gs);
+    }
     tab_g[1][i] = tan_init(VD_PI * fc / sr);
     tab_g[2][i] = tan_init(VD_PI * fg / sr);
     tab_a[0][i] = x2 * (1.0f + LP_A * LP_A) / (x2 + LP_A * LP_A);
@@ -147,13 +177,23 @@ void rp_lpg_render(int track, const rp_lpg_in *in, float *io, int frames)
   int mode = in->mode < 0 ? 0 : (in->mode > 2 ? 2 : in->mode);
   float cv_t = sane(in->cv, 0.0f, X_MAX), decay = sane(in->decay, 0.0f, 1.0f), reso = sane(in->reso, 0.0f, 1.0f);
 
-  if (decay != l->decay_in) { l->decay_in = decay; l->kr = kr0 * vd_exp2(-T_REL_OCT * decay); }
+  if (decay != l->decay_in) {
+    l->decay_in = decay; l->kr = kr0 * vd_exp2(-T_REL_OCT * decay);
+    float u = (decay - CREEP_D0) * (1.0f / CREEP_DW);
+    u = u < 0.0f ? 0.0f : (u > 1.0f ? 1.0f : u);
+    u = u * u * (3.0f - 2.0f * u);
+    l->creep = CREEP_K0 + (CREEP_K1 - CREEP_K0) * u;                 /* a slower cell creeps more, and more slowly */
+    l->k_creep = 1.0f - vd_coef(T_CREEP0 + (T_CREEP1 - T_CREEP0) * u, sr_lpg);
+  }
   if (reso != l->reso_in) {
     l->reso_in = reso; l->k_target = 2.0f * vd_exp2(reso * K_OCT);
     float u = (reso - LP_RES_R0) * (1.0f / (LP_RES_R1 - LP_RES_R0));
     u = u < 0.0f ? 0.0f : (u > 1.0f ? 1.0f : u);
     u = u * u * (3.0f - 2.0f * u) * LP_RES_A;      /* smoothstep: the knee fades in without a corner */
     l->ra_t = u * u;
+    u = (reso - LP_AC_R0) * (1.0f / (LP_AC_R1 - LP_AC_R0));
+    u = u < 0.0f ? 0.0f : (u > 1.0f ? 1.0f : u);
+    l->wa = u * u * (3.0f - 2.0f * u);
   }
   if (mode != l->mode) {
     if (l->mode >= 0) { l->old_mode = l->mode; l->xf = 1.0f; }
@@ -162,8 +202,11 @@ void rp_lpg_render(int track, const rp_lpg_in *in, float *io, int frames)
   if (in->strike > 0.0f) l->q += sane(in->strike, 0.0f, X_MAX);
   if (l->q > X_MAX) l->q = X_MAX;
 
-  float x = l->x, q = l->q, m = l->m, cv = l->cv, k = l->k, ic1 = l->ic1, ic2 = l->ic2, bp = l->bp, xf = l->xf;
-  const float k_t = l->k_target, kr = l->kr, ra_t = mode == 0 ? l->ra_t : 0.0f;
+  float sk = l->sk;
+  const float wa = mode == 0 ? l->wa : 0.0f;
+  const int sk_new = mode == 0, sk_old = (l->old_mode < 0 ? mode : l->old_mode) == 0;
+  float x = l->x, q = l->q, m = l->m, cv = l->cv, cr = l->cr, k = l->k, ic1 = l->ic1, ic2 = l->ic2, bp = l->bp, xf = l->xf;
+  const float k_t = l->k_target, kr = l->kr, creep = l->creep, k_creep = l->k_creep, ra_t = mode == 0 ? l->ra_t : 0.0f;
   float ra = l->ra;
   const float *tg = tab_g[mode], *ta = tab_a[mode];
   const float *og = tab_g[l->old_mode < 0 ? mode : l->old_mode], *oa = tab_a[l->old_mode < 0 ? mode : l->old_mode];
@@ -172,9 +215,11 @@ void rp_lpg_render(int track, const rp_lpg_in *in, float *io, int frames)
     /* --- the vactrol --- */
     cv += (cv_t - cv) * k_cv; k += (k_t - k) * k_reso;
     float dq = q * ka_strike; q -= dq; x += dq;
+    if (cv < cr) cr = cv; else cr += (cv - cr) * k_creep;
+    float cva = cv - creep * (cv - cr);          /* where the fast part of the cell is heading */
     float d = x - cv;
-    if (d < 0.0f) x -= d * ka_cv;
-    else {
+    if (x < cva) x += (cva - x) * ka_cv;
+    else if (d >= 0.0f) {
       float hold = 1.0f - 4.0f * q;                /* the LED is still flashing: the LDR cannot let go yet */
       if (hold > 0.0f) x -= d * (REL_C + (1.0f - REL_C) * x) * kr * (1.0f - MEM_B * m) * hold;
     }
@@ -186,6 +231,7 @@ void rp_lpg_render(int track, const rp_lpg_in *in, float *io, int frames)
     float fi = x * ((float)TN / X_MAX);
     int   n = (int)fi; float fr = fi - (float)n;
     float g = tg[n] + (tg[n + 1] - tg[n]) * fr, a = ta[n] + (ta[n + 1] - ta[n]) * fr;
+    if (wa > 0.0f) g += (tab_ga[n] + (tab_ga[n + 1] - tab_ga[n]) * fr - g) * wa;
     if (xf > 0.0f) {                               /* a mode change: slide from the old curves */
       float g0 = og[n] + (og[n + 1] - og[n]) * fr, a0 = oa[n] + (oa[n + 1] - oa[n]) * fr;
       g += (g0 - g) * xf; a += (a0 - a) * xf;
@@ -209,17 +255,31 @@ void rp_lpg_render(int track, const rp_lpg_in *in, float *io, int frames)
     bp = v1;
     if (v2 > 1.0f) v2 = 2.0f - 1.0f / v2;          /* the output stage's soft knee: untouched below 1, never beyond 2 */
     else if (v2 < -1.0f) v2 = -2.0f - 1.0f / v2;
+    /* --- LOWPASS's skirt: one more pole at SKIRT_C x the cutoff (crossfaded with the mode; idle, it tracks its input) --- */
+    {
+      float w = xf > 0.0f ? (sk_new ? 1.0f - xf : 0.0f) + (sk_old ? xf : 0.0f) : (float)sk_new;
+      if (w > 0.0f) {
+        float G = tab_s[0][n] + (tab_s[0][n + 1] - tab_s[0][n]) * fr, vv;
+        if (wa > 0.0f) G += (tab_s[1][n] + (tab_s[1][n + 1] - tab_s[1][n]) * fr - G) * wa;
+        vv = (v2 - sk) * G; float y = vv + sk; sk = y + vv;
+        v2 += (y - v2) * w;
+        v2 = v2 > 2.0f ? 2.0f : (v2 < -2.0f ? -2.0f : v2);   /* near Nyquist the bilinear pole can overshoot a little */
+      } else sk = v2;
+    }
     io[i] = v2 * a;
   }
+  if (!finite_f(sk)) sk = 0.0f;
+  l->sk = sk;
 
   /* once per chunk: flush what decays towards denormals, and stop anything that went wrong from sticking */
   if (q < 1e-6f) { x += q; q = 0.0f; }
   if (cv_t <= 0.0f && cv < 1e-7f) { cv = 0.0f; if (x < 1e-6f) x = 0.0f; }
+  if (cr < 1e-7f) cr = 0.0f;
   if (m < 1e-7f) m = 0.0f;
   if (xf < 0.0f) xf = 0.0f;
   if (!finite_f(ic1) || !finite_f(ic2) || !finite_f(bp)) ic1 = ic2 = bp = 0.0f;              /* inf / NaN input */
-  if (!finite_f(x) || !finite_f(m) || !finite_f(q) || !finite_f(cv)) x = m = q = cv = 0.0f;
+  if (!finite_f(x) || !finite_f(m) || !finite_f(q) || !finite_f(cv) || !finite_f(cr)) x = m = q = cv = cr = 0.0f;
   if (ra < 1e-9f && ra_t <= 0.0f) ra = 0.0f;
-  l->x = x; l->q = q; l->m = m; l->cv = cv; l->k = k; l->ic1 = ic1; l->ic2 = ic2; l->bp = bp; l->xf = xf; l->ra = ra;
+  l->x = x; l->q = q; l->m = m; l->cv = cv; l->cr = cr; l->k = k; l->ic1 = ic1; l->ic2 = ic2; l->bp = bp; l->xf = xf; l->ra = ra;
   l->glow = x < 1.0f ? x : 1.0f;
 }

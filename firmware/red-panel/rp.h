@@ -90,7 +90,10 @@ enum rp_param {
   RP_LEVEL,
   RP_PAN,           /* bipolar */
   RP_SEND,          /* send to the spring reverb */
-  RP_P_COUNT        /* = 48 */
+  /* appended (notes/acid-tuning.md) */
+  RP_SERIES,        /* additive extension: 0 = the 8 harmonics alone .. 1 = harmonics 9..N continue the sliders' series
+                       (odd ones from H7, even ones from H8, falling as 1/k), band-limited below Nyquist. Default 0. */
+  RP_P_COUNT        /* = 49 */
 };
 
 enum rp_group { RP_G_OSC, RP_G_TIMBRE, RP_G_MOD, RP_G_LPG, RP_G_ENV, RP_G_SOURCES, RP_G_KEYS, RP_G_MIX, RP_G_COUNT };
@@ -324,6 +327,7 @@ typedef struct {
   float mod_freq;             /* Hz */
   float mod_shape;            /* 0..1 */
   float fm, am;               /* 0..1 */
+  float series;               /* 0..1: RP_SERIES, the harmonics beyond the 8th (0 = none, bit-identical to without) */
 } rp_osc_in;
 void  rp_osc_init(float sr);                                       /* [I] tables, all tracks */
 void  rp_osc_reset(int track);                                     /* [A] */

@@ -571,7 +571,9 @@ static void factory(void)
       CHECK(s.p[p] >= 0.0f && s.p[p] <= 1.0f, "%s: %s = %g", nm, RP_PARAM[p].id, s.p[p]);
       if (RP_PARAM[p].steps) CHECK(fabsf(rp_param_from_choice(p, rp_param_choice(p, s.p[p])) - s.p[p]) < 1e-3f, "%s: %s sits on a step (%g)", nm, RP_PARAM[p].id, s.p[p]);
     }
-    CHECK((s.mtx_on[RP_SRC_ENV] >> RP_DST_LPG) & 1 && s.mtx_amt[RP_SRC_ENV][RP_DST_LPG] >= 50, "%s: ENV -> LPG is patched", nm);
+    /* MOTM ACID's ENV -> LPG amount is its sweep knob (a gate depth, notes/acid-tuning.md): patched, mid-way */
+    int env_min = !strcmp(nm, "MOTM ACID") ? 20 : 50;
+    CHECK((s.mtx_on[RP_SRC_ENV] >> RP_DST_LPG) & 1 && s.mtx_amt[RP_SRC_ENV][RP_DST_LPG] >= env_min, "%s: ENV -> LPG is patched", nm);
     int routes = 0;
     for (int a = 0; a < RP_SRC_COUNT; a++) for (int d = 0; d < RP_DST_COUNT; d++) {
       CHECK(s.mtx_amt[a][d] >= -100 && s.mtx_amt[a][d] <= 100, "%s: amount", nm);

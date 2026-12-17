@@ -41,6 +41,14 @@
  *             bar over its box, tuned by WOOD TONE from a 90 Hz log to a 700 Hz block, plus an asymmetric soft
  *             saturation (softer on the positive side -> even harmonics). `wood` crossfades it in; at 0 the stage
  *             is skipped and the signal is bit-identical.
+ *   Series    (RP_SERIES, appended; 0 = off and bit-identical.) Harmonics 9..N continue the series the sliders define:
+ *             the odd ones from H7's amplitude, the even ones from H8's, each falling as 1/k (a sawtooth's law: with the
+ *             sliders on 1/k the whole tone is one 1/k series). Still a sum of sines: shared tables of one period each,
+ *             sum_k sin(k th) / k over odd / even k in 9..N_l, built at init for N_l = 16, 32 .. 512 (nested: each holds
+ *             the last plus the next octave of partials), read at the master phase with a 4-point cubic. The voice reads
+ *             the largest set whose top partial stays below 0.40 fs and fades in the next one between 0.47 and 0.40 fs
+ *             (the same band-limit as the eight), so nothing reaches Nyquist and a glide crossfades. TILT continues too
+ *             (darker: the extension is taken down by the tilt step of four more harmonics; brighter: it keeps 1/k).
  *   Life      Per track, from its own deterministic PRNG: a pitch drift of at most +-1.5 cents and harmonic levels
  *             that sag by at most 0.5 dB, both wandering with a ~0.6 s time constant.
  *
@@ -119,11 +127,19 @@ static double taylor_sin(double x)                     /* 0 .. pi/2, error < 1e-
 static const float MODE_RATIO[NMODE] = { 1.0f, 1.58f, 2.76f, 5.40f };   /* box plate mode + free bar partials */
 static const float MODE_Q[NMODE]     = { 16.0f, 20.0f, 14.0f, 10.0f };  /* wood is lossy, the more the higher */
 static const float MODE_GAIN[NMODE]  = { 1.4f, 0.9f, 1.0f, 0.7f };
+/* the series extension (RP_SERIES): XT_LV nested tables of XT_N samples, odd / even partials 9 .. 16 << level */
+#define XT_N       2048
+#define XT_SHIFT   21                                  /* 32 - 11 */
+#define XT_LV      6
+#define XT_K0      9                                   /* the first partial beyond the sliders */
+#define XT_PK      2.0f      /* the extension's share of the loudness normaliser: every slider up peaks ~1.05 (test_osc) */
+static float xt[XT_LV][2][XT_N + 3];                   /* [level][0 odd, 1 even][1 + i]: one period, wrapped by one / two samples */
+static float xt_s2[XT_LV][2];                          /* sum 1/k^2 of each table (its power) */
 
 
 /* ---- state --------------------------------------------------------------------------------------------------------- */
 /* everything that ramps: value in force, target, step per sample */
-enum { R_A, R_PMI = R_A + RP_HARM, R_AM, R_MW, R_DRIVE = R_MW + 4, R_OFF, R_FG, R_WOOD, R_N };
+enum { R_A, R_PMI = R_A + RP_HARM, R_AM, R_MW, R_DRIVE = R_MW + 4, R_OFF, R_FG, R_WOOD, R_X, R_N = R_X + 2 * XT_LV };
 
 typedef struct {
   uint32_t ph, inc;                      /* the master phase and its increment (2^32 = one turn) */
@@ -132,6 +148,7 @@ typedef struct {
   int32_t rem;                           /* samples left in the running segment, 0 = latch */
   uint8_t fresh;                         /* 1 = snap every ramp at the next latch */
   uint8_t mod_on, am_on, fold_on, wood_on, top;   /* what this segment needs; top = highest sounding harmonic + 1 */
+  uint8_t xt_on;                         /* bit l: series table level l sounds in this segment */
   float mod_last, pm_last;               /* the mod oscillator's last sample and last phase offset (turns) */
   double fx1, fF1;                       /* ADAA: the last folder input and its antiderivative */
   float fnh[5], fnf[3], fdl[3], fdo[3];  /* half-band history (half / full samples), the linear path's and the offset's delay */
@@ -194,6 +211,28 @@ void rp_osc_init(float sr)
     double x = (double)r * (half_pi / (double)(TBL_N / 4));
     double v = (quad & 1) ? taylor_sin(half_pi - x) : taylor_sin(x);
     tbl[i] = (float)(quad >= 2 ? -v : v);
+  }
+
+  /* the series tables: nested, so each level is the last one plus the next octave of partials (exact sines from tbl) */
+  {
+    int k = XT_K0;
+    for (int l = 0; l < XT_LV; l++) {
+      for (int par = 0; par < 2; par++) {
+        for (int i = 0; i < XT_N; i++) xt[l][par][1 + i] = l ? xt[l - 1][par][1 + i] : 0.0f;
+        xt_s2[l][par] = l ? xt_s2[l - 1][par] : 0.0f;
+      }
+      for (; k <= (16 << l); k++) {
+        const int par = (k & 1) ? 0 : 1;
+        const float a = 1.0f / (float)k;
+        float *t = xt[l][par] + 1;
+        for (int i = 0; i < XT_N; i++) t[i] += a * tbl[((uint32_t)k * (uint32_t)i * (TBL_N / XT_N)) & (TBL_N - 1)];
+        xt_s2[l][par] += a * a;
+      }
+      for (int par = 0; par < 2; par++) {
+        float *t = xt[l][par];
+        t[0] = t[XT_N]; t[XT_N + 1] = t[1]; t[XT_N + 2] = t[2];
+      }
+    }
   }
 
   for (int t = 0; t < RP_TRACKS; t++) rp_osc_reset(t);
@@ -399,9 +438,35 @@ static void latch(osc_t *s, int track, const rp_osc_in *in)
       if (a < 1e-6f) a = 0.0f;                         /* -120 dB is off: the loop can stop below it */
       T[R_A + k] = a; sum += a; sq += a * a; ksum += (float)(k + 1) * a;
     }
+    /* the series beyond the 8th: 1/k on from H7 (odd) and H8 (even); the largest table whose top partial is below
+       NYQ_LO, the next one faded in between NYQ_HI and NYQ_LO */
+    for (int i = 0; i < 2 * XT_LV; i++) T[R_X + i] = 0.0f;
+    const float ser = fin(in->series, 0.0f, 1.0f);
+    if (ser > 0.0f) {
+      const float tf = tilt < 0.0f ? tr * tr * tr * tr : 1.0f;      /* darker: four more tilt steps */
+      const float ao = 7.0f * T[R_A + 6] * ser * tf, ae = 8.0f * T[R_A + 7] * ser * tf;
+      int j = -1;
+      for (int l = 0; l < XT_LV; l++) if ((float)(16 << l) * feff + fside <= NYQ_LO) j = l;
+      float w = 0.0f;
+      if (j + 1 < XT_LV) {
+        w = (NYQ_HI - (float)(16 << (j + 1)) * feff - fside) * (1.0f / (NYQ_HI - NYQ_LO));
+        w = w < 0.0f ? 0.0f : (w > 1.0f ? 1.0f : w); w = w * w * (3.0f - 2.0f * w);
+      }
+      float s2o = 0.0f, s2e = 0.0f;
+      if (j >= 0) {
+        T[R_X + 2 * j] = ao * (1.0f - w); T[R_X + 2 * j + 1] = ae * (1.0f - w);
+        s2o += (1.0f - w) * xt_s2[j][0]; s2e += (1.0f - w) * xt_s2[j][1];
+      }
+      if (w > 0.0f) {
+        T[R_X + 2 * (j + 1)] = ao * w; T[R_X + 2 * (j + 1) + 1] = ae * w;
+        s2o += w * xt_s2[j + 1][0]; s2e += w * xt_s2[j + 1][1];
+      }
+      if (j >= 0 || w > 0.0f) { sum += XT_PK * 0.5f * (ao + ae); sq += ao * ao * s2o + ae * ae * s2e; }
+    }
     float n = NORM_SUM * sum + (1.0f - NORM_SUM) * vd_sqrt(sq);
     n = OUT_LEVEL / (n < 1.0f ? 1.0f : n);
     for (int k = 0; k < RP_HARM; k++) T[R_A + k] *= n;
+    for (int i = 0; i < 2 * XT_LV; i++) T[R_X + i] *= n;
     if (sum > 0.0f) kw = ksum / sum;
   }
 
@@ -477,6 +542,10 @@ static void latch(osc_t *s, int track, const rp_osc_in *in)
     for (int j = 0; j < 4; j++) { C[R_MW + j] = E[R_MW + j] = T[R_MW + j]; s->step[R_MW + j] = 0.0f; }
   s->top = 0;
   for (int k = 0; k < RP_HARM; k++) if (C[R_A + k] != 0.0f || E[R_A + k] != 0.0f) s->top = (uint8_t)(k + 1);
+  s->xt_on = 0;
+  for (int l = 0; l < XT_LV; l++)
+    if (C[R_X + 2 * l] != 0.0f || E[R_X + 2 * l] != 0.0f || C[R_X + 2 * l + 1] != 0.0f || E[R_X + 2 * l + 1] != 0.0f)
+      s->xt_on |= (uint8_t)(1u << l);
   s->fold_on = !(C[R_DRIVE] == FOLD_D0 && E[R_DRIVE] == FOLD_D0 && C[R_OFF] == 0.0f && E[R_OFF] == 0.0f && s->fquiet >= 8);
   s->wood_on = C[R_WOOD] != 0.0f || E[R_WOOD] != 0.0f;
   if (s->wood_on) { if (s->tone_s != s->tone_c) wood_coefs(s); }
@@ -494,6 +563,22 @@ static inline float clenshaw(const float *a, int top, uint32_t th)
   float b1 = 0.0f, b2 = 0.0f;
   for (int k = top - 1; k >= 0; k--) { const float b = a[k] + c2 * b1 - b2; b2 = b1; b1 = b; }
   return b1 * tsin(th);
+}
+
+/* the series extension at phase th: the active table levels, a 4-point cubic (Catmull-Rom) each, odd and even */
+static inline float xt_cubic(const float *t, uint32_t th)
+{
+  const uint32_t i = th >> XT_SHIFT;                 /* t[i + 1] is sample i */
+  const float f = (float)(th & ((1u << XT_SHIFT) - 1u)) * (1.0f / (float)(1u << XT_SHIFT));
+  const float p0 = t[i], p1 = t[i + 1], p2 = t[i + 2], p3 = t[i + 3];
+  return p1 + 0.5f * f * (p2 - p0 + f * (2.0f * p0 - 5.0f * p1 + 4.0f * p2 - p3 + f * (3.0f * (p1 - p2) + p3 - p0)));
+}
+static inline float xt_at(unsigned on, const float *g, uint32_t th)
+{
+  float y = 0.0f;
+  for (int l = 0; l < XT_LV; l++)
+    if ((on >> l) & 1u) y += g[2 * l] * xt_cubic(xt[l][0], th) + g[2 * l + 1] * xt_cubic(xt[l][1], th);
+  return y;
 }
 
 static void block(osc_t *s, float *out, int n, uint32_t dinc, uint32_t dminc)
@@ -538,13 +623,33 @@ static void block(osc_t *s, float *out, int n, uint32_t dinc, uint32_t dminc)
     } else {
       float a[RP_HARM], pp = p_prev;
       for (int k = 0; k < RP_HARM; k++) a[k] = C[R_A + k];
-      for (int i = 0; i < n; i++) {
-        inc += dinc;
-        for (int k = 0; k < top; k++) a[k] += D[R_A + k];
-        const float p = s->mod_on ? pbuf[i] : 0.0f;
-        if (fold_on) xh[i] = clenshaw(a, top, ph + (inc >> 1) + (uint32_t)(int64_t)(0.5f * (pp + p) * 4294967296.0f));
-        ph += inc; pp = p;
-        out[i] = clenshaw(a, top, ph + (uint32_t)(int64_t)(p * 4294967296.0f));
+      const unsigned xon = s->xt_on;
+      if (!xon) {
+        for (int i = 0; i < n; i++) {
+          inc += dinc;
+          for (int k = 0; k < top; k++) a[k] += D[R_A + k];
+          const float p = s->mod_on ? pbuf[i] : 0.0f;
+          if (fold_on) xh[i] = clenshaw(a, top, ph + (inc >> 1) + (uint32_t)(int64_t)(0.5f * (pp + p) * 4294967296.0f));
+          ph += inc; pp = p;
+          out[i] = clenshaw(a, top, ph + (uint32_t)(int64_t)(p * 4294967296.0f));
+        }
+      } else {
+        float g[2 * XT_LV];
+        for (int j = 0; j < 2 * XT_LV; j++) g[j] = C[R_X + j];
+        for (int i = 0; i < n; i++) {
+          inc += dinc;
+          for (int k = 0; k < top; k++) a[k] += D[R_A + k];
+          for (int j = 0; j < 2 * XT_LV; j++) g[j] += D[R_X + j];
+          const float p = s->mod_on ? pbuf[i] : 0.0f;
+          if (fold_on) {
+            const uint32_t th = ph + (inc >> 1) + (uint32_t)(int64_t)(0.5f * (pp + p) * 4294967296.0f);
+            xh[i] = clenshaw(a, top, th) + xt_at(xon, g, th);
+          }
+          ph += inc; pp = p;
+          const uint32_t th = ph + (uint32_t)(int64_t)(p * 4294967296.0f);
+          out[i] = clenshaw(a, top, th) + xt_at(xon, g, th);
+        }
+        for (int j = 0; j < 2 * XT_LV; j++) C[R_X + j] = g[j];
       }
       for (int k = 0; k < top; k++) C[R_A + k] = a[k];
     }
