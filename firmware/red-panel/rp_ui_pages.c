@@ -155,7 +155,10 @@ static void body_scan(int set)
   int t = UI.track, x0 = BX + 30, y0 = BY + 30, h = 76;
   float c = pv(RP_SCAN_CENTER) * 7.0f, wd = 0.6f + pv(RP_SCAN_WIDTH) * 7.0f, tilt = (pv(RP_SCAN_TILT) - 0.5f) * 2.0f, px = 0, py = 0;
   (void)set;
-  rpw_panel(BX, BY, BW, BH, "HARMONIC SCAN  \xC2\xB7  THE WINDOW OVER THE HARMONICS");
+  rpw_panel(BX, BY, BW, BH, "HARMONIC SCAN  \xC2\xB7  THE WINDOW");
+  /* SERIES (appended param): the state in words, on both F1 / F2 sets; the F2 set puts it on encoder 1 beside TILT */
+  { float sr = clamp01(pv(RP_SERIES));
+    vg_text(sr > 0.0f ? "SERIES ON: HARMONICS 9 UP" : "SERIES OFF: 8 HARMONICS", BX + BW - 8, BY + 5, VG_SMALL, RPC_CREAM, VG_RIGHT); }
   for (int i = 0; i < 8; i++) {
     char n[4]; int bx = x0 + i * 50 + 7, s = (int)(clamp01(pv(RP_H1 + i)) * (float)(h - 4)), f = (int)(clamp01(ST.harm[t][i]) * (float)(h - 4));
     vg_rect(bx, y0, 36, h, RPC_BLACK);
@@ -318,7 +321,7 @@ static void body_env(int set)
 static const char *const SOUND_TABS[5] = { "HARMONICS", "SCAN", "TIMBRE", "MOD OSC", "PITCH/MIX" };
 static const tabdef SOUND_DEF[5] = {
   { { "H 1-4", "H 5-8" }, { { RP_H1, RP_H2, RP_H3, RP_H4 }, { RP_H5, RP_H6, RP_H7, RP_H8 } }, body_harm },
-  { { "", "" }, { { RP_SCAN_CENTER, RP_SCAN_WIDTH, RP_SCAN_TILT, RP_SCAN_MIX }, { -1, -1, -1, -1 } }, body_scan },
+  { { "SCAN", "SERIES" }, { { RP_SCAN_CENTER, RP_SCAN_WIDTH, RP_SCAN_TILT, RP_SCAN_MIX }, { RP_SERIES, RP_SCAN_TILT, -1, -1 } }, body_scan },
   { { "", "" }, { { RP_FOLD, RP_SYM, RP_WOOD, RP_WOOD_TONE }, { -1, -1, -1, -1 } }, body_timbre },
   { { "FM", "AM" }, { { RP_MOD_RANGE, RP_MOD_RATE, RP_MOD_SHAPE, RP_FM }, { RP_MOD_RANGE, RP_MOD_RATE, RP_MOD_SHAPE, RP_AM } }, body_mod },
   { { "PITCH", "MIX" }, { { RP_TUNE, RP_FINE, RP_PORTA, -1 }, { RP_LEVEL, RP_PAN, RP_SEND, -1 } }, body_pitch },
@@ -363,7 +366,8 @@ static int table_event(const vibe_event *e)
 static const char *const SOUND_HELP[] = {
   "ENCODER 1-4", "the four values shown (SHIFT: fine)",
   "TABS", "tap: HARMONICS  SCAN  TIMBRE  MOD OSC  PITCH/MIX",
-  "F1 / F2", "which four: H 1-4 / H 5-8, FM / AM, PITCH / MIX",
+  "F1 / F2", "which four: H 1-4 / H 5-8, SCAN / SERIES, FM / AM, PITCH / MIX",
+  "SERIES", "SCAN tab, F2: 0 = 8 harmonics, up = harmonics 9 on (full saw)",
   "F4 / F5", "STRIKE: play the track / MUTE it",
   "A / B / DATA", "track / browse sounds (UNDO SOUND chip) / pattern",
   "LOCK S5 (header)", "a SEQ step is latched: the values LOCK it (L)",

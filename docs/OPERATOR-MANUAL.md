@@ -107,7 +107,7 @@ Two plugin instances keep two separate projects. A project travels with the DAW 
 ### What happens at start
 
 - The **PLAY** page opens. The keys play the selected track at once. **PLAY** starts the pattern.
-- The first time, you get the factory project: 8 sounds, patterns A01 and A02, and a 3-row song.
+- The first time, you get the factory project: 8 sounds on the tracks (23 to browse), patterns A01 to A04, and a 3-row song. A01 is the demo, A02 its breakdown, A03 and A04 are acid patterns (section 10.4).
 
 ### Saving
 
@@ -491,7 +491,7 @@ Soft keys on every SOUND tab: F3 `-`, **F4 STRIKE**, **F5 MUTE**, F6 `-`. **F1 /
 | Tab | Encoder 1 | Encoder 2 | Encoder 3 | Encoder 4 | F1 / F2 |
 |---|---|---|---|---|---|
 | HARMONICS | H1 (H5) | H2 (H6) | H3 (H7) | H4 (H8) | `H 1-4` / `H 5-8` |
-| SCAN | CENTER | WIDTH | TILT | S.MIX | – |
+| SCAN | CENTER (SERIES) | WIDTH (TILT) | TILT | S.MIX | `SCAN` / `SERIES` |
 | TIMBRE | FOLD | SYM | WOOD | W.TONE | – |
 | MOD OSC | M.RANGE | M.RATE | M.SHAPE | FM or AM | FM / AM |
 | PITCH/MIX | TUNE (LEVEL) | FINE (PAN) | PORTA (SEND) | – | PITCH / MIX |
@@ -500,7 +500,11 @@ Soft keys on every SOUND tab: F3 `-`, **F4 STRIKE**, **F5 MUTE**, F6 `-`. **F1 /
 
 ![SOUND HARMONICS: eight Easel-style sliders H1 to H8 with live bars. Values H1 100 %, H2 50 %, H3 35 %, H4 25 %. Keys: H 1-4 (lit), H 5-8, -, STRIKE, MUTE, -.](img/manual/sound-harmonics.png)
 
-![SOUND SCAN: bars for harmonics 1 to 8 with a cream window outline that peaks at harmonic 2. Values CENTER H 2.4, WIDTH 40 %, TILT 0, S.MIX 0 %.](img/manual/sound-scan.png)
+![SOUND SCAN: bars for harmonics 1 to 8 with a cream window outline that peaks at harmonic 2. At the top right of the panel: SERIES OFF: 8 HARMONICS. Values CENTER H 2.4, WIDTH 40 %, TILT 0, S.MIX 0 %. Keys SCAN (lit) and SERIES.](img/manual/sound-scan.png)
+
+**SERIES** sits on the SCAN tab, on **F2**. Press **F2 SERIES**: encoder 1 is SERIES and encoder 2 is TILT, side by side. Press **F1 SCAN** to go back to the scan values. The panel says the state in words, on both F-key pages: `SERIES OFF: 8 HARMONICS` or `SERIES ON: HARMONICS 9 UP`. The encoder shows the amount in %. SHIFT gives fine steps. HOME on the SOUND page lists it. It needs no pads and no keys.
+
+![SOUND SCAN with F2 SERIES pressed: the panel text reads SERIES ON: HARMONICS 9 UP. Two values: SERIES 100 % and TILT 0. Keys SCAN and SERIES (lit).](img/manual/sound-series.png)
 
 ![SOUND TIMBRE: a wavefolder curve (in against out) and a wood block picture. Values FOLD 20 %, SYM +20, WOOD 75 %, W.TONE 45 %.](img/manual/sound-timbre.png)
 
@@ -703,7 +707,7 @@ On MIXER, encoders 1–3 work on the selected strip. **A**, or a tap on a strip,
 
 #### PATTERN
 
-![SEQ PATTERN: cells A01 (playing, with an arrow) and A02 (used, a dot) up to A16. Text: PADS: PATTERNS; A01 POSSUM STRUT STOPPED; CHANGE: AT THE PATTERN'S END; TEMPO: THE PROJECT'S; LENGTH + SCALE: ALL TRACKS; mute dots 1 to 8. Values LENGTH 32, SCALE 1x, SWING 54 %, TEMPO 108.0. Keys BANK A, AT END, MUTES, CLICK, BPM/PAT, TRK LEN.](img/manual/seq-pattern.png)
+![SEQ PATTERN: cells A01 (playing, with an arrow), A02, A03 and A04 (used, a dot each) up to A16. Text: PADS: PATTERNS; A01 POSSUM STRUT STOPPED; CHANGE: AT THE PATTERN'S END; TEMPO: THE PROJECT'S; LENGTH + SCALE: ALL TRACKS; mute dots 1 to 8. Values LENGTH 32, SCALE 1x, SWING 54 %, TEMPO 108.0. Keys BANK A, AT END, MUTES, CLICK, BPM/PAT, TRK LEN.](img/manual/seq-pattern.png)
 
 | Control | Job |
 |---|---|
@@ -759,7 +763,7 @@ below the list, turn **DATA** (or **encoder 4**): the list scrolls with the curs
 
 ### 5.8 Sound parameters
 
-Every track has these 48 parameters. "Abbr." is the name on the screen. Values in % run 0–100 %.
+Every track has these 49 parameters. "Abbr." is the name on the screen. Values in % run 0–100 %.
 
 **Oscillator and scan (SOUND)**
 
@@ -772,6 +776,7 @@ Every track has these 48 parameters. "Abbr." is the name on the screen. Values i
 | Scan Width | WIDTH | 0–100 % | 40 % | How many harmonics the window lets through: one at 0 %, all at 100 %. |
 | Scan Tilt | TILT | −100 to +100 | 0 | Leans the spectrum: dark below 0, bright above 0 (the fundamental drops most: thinner and quieter). Up to 6 dB per harmonic. Works at any S.MIX. PLAY encoder 1. |
 | Scan Mix | S.MIX | 0–100 % | 0 % | 0 % = the sliders alone; 50 % = sliders × window; 100 % = the window alone. |
+| Series | SERIES | 0–100 % | 0 % (off) | Continues the harmonic series above the 8 sliders (harmonics 9 up to 512), so a saw setting becomes a full sawtooth. 0 % = off: the sound is exactly as before. SOUND · SCAN, F2. Follows TILT. Stored with the sound; not a DAW automation parameter. |
 
 **Timbre (SOUND · TIMBRE)**
 
@@ -897,6 +902,15 @@ The oscillator adds eight sine waves. Harmonic 1 is the note. Harmonic 2 is one 
 | H1 and one high harmonic | Organ-like, or bell-like with FM. |
 
 Each track drifts by up to ±1.5 cents, and each harmonic sags a little. This keeps the tone alive.
+
+**SERIES: past the eighth harmonic.** Eight sines make a saw that stops at the 8th harmonic. On a low note that is dark and a little hollow, because a low note has many more harmonics below the top of your hearing. SERIES continues the series above the sliders, harmonic 9, 10, 11 and on up to 512. Each one is a true sine, and each is quieter than the one before it by the saw's rule: level = 1 ÷ its number. The odd ones start from H7's level, the even ones from H8's. Set the eight sliders to a saw shape (100, 50, 33, 25 … %) and turn SERIES up: you get a full sawtooth.
+
+- **When to use it:** when you want a real saw to put through the low pass gate: bass lines, acid, anything the filter has to sweep through. The filter has more to open onto.
+- **How much:** 0 % is off and changes nothing. 100 % is the full series. Between is a quieter extension.
+- **TILT** carries on into the series. Darker tilt also darkens the extra harmonics.
+- **Safe at any pitch:** the series stops short of the highest frequencies, so no harsh false notes appear, and a glide stays smooth.
+- **It is a little funky:** this is built from sines, as on the West Coast originals, not from a conventional saw oscillator. A saw made this way can sound slightly different from a plain one. That was a choice (ADR 0022).
+- **Cost:** in the offline timing, a 60-second held note of MOTM ACID, which has SERIES on, takes 0.24 s of computing. ACID 292 with the wavefolder took 0.31 s.
 
 ### 6.2 The scan: CENTER, WIDTH, TILT, S.MIX
 
@@ -1147,7 +1161,7 @@ Set COND on SEQ · STEP, row 2. A step with a condition shows a dot on the grid.
 
 ### 7.5 Patterns, banks, tempo
 
-- 64 patterns: banks A, B, C, D with 16 each. A01 is the demo, A02 the breakdown.
+- 64 patterns: banks A, B, C, D with 16 each. A01 is the demo, A02 the breakdown, A03 and A04 the acid patterns.
 - An unused pattern takes the kit of the pattern you came from when you first select it.
 - **AT END** (default): a new pattern waits for the end of the playing one. The header shows it framed with an arrow.
 - **AT ONCE**: it changes at once and keeps the position, so you stay in time.
@@ -1331,9 +1345,9 @@ The FX · MIXER tab is described in 5.6. MASTER is a square law: 88 % = −2.2 d
 ## 10. Factory sounds, the demo and the song
 
 > **In short**
-> - 19 factory sounds. The first 8 are the default kit on tracks 1–8.
-> - **B** browses all 19 on the selected track: each detent loads one, and `UNDO SOUND` brings back the sound you had (3, "B browses").
-> - Pattern A01 "POSSUM STRUT" is the demo. A02 "BACKBONE" is its breakdown.
+> - 23 factory sounds. The first 8 are the default kit on tracks 1–8. Sounds 20–23 are the acid sounds (section 10.4).
+> - **B** browses all 23 on the selected track: each detent loads one, and `UNDO SOUND` brings back the sound you had (3, "B browses").
+> - Pattern A01 "POSSUM STRUT" is the demo. A02 "BACKBONE" is its breakdown. A03 "ACID" and A04 "MOTM" are two acid bass lines (section 10.4).
 > - The factory song plays A01 ×2, A02 ×1, A01 ×2 and stops. Song mode is off at first.
 > - The sounds were voiced by measurement. Nobody has tuned them by ear yet.
 
@@ -1362,6 +1376,10 @@ Every sound patches ENV → LPG. "Register" is where the sound was levelled and 
 | 17 | TABLA | The pitch rises as the head relaxes. Pressure bends it. | C3–C5 | ENV→LPG +50, ENV→PITCH −5, PRESS→PITCH +12, ENV→FM +45 |
 | 18 | STEP HARM | The SVS steps the scan window: each note a new harmonic. | C3–C5 | ENV→LPG +50, SVS→SCAN +100, PRESET→FOLD +40, RANDOM→PAN +20 |
 | 19 | POSSUM | A low, folded growl with AM. | C2–C4 | ENV→LPG +100, ENV→FOLD +30, PRESS→FOLD +40, ENV→PITCH −4, RANDOM→M.RATE +20 |
+| 20 | ACID 292 | An acid bass. A saw from the eight sliders (the folder only extends it) into a resonant LOWPASS gate. Plain notes squelch, accents open wide. | F#1–C3 | ENV→LPG +50, PRESS→LPG +40, RANDOM→FOLD +3 |
+| 21 | ACID COMBO | The same saw through COMBO: the gate closes tone and level, so it is plucky. | F#1–C3 | ENV→LPG +50, PRESS→LPG +40, RANDOM→FOLD +3 |
+| 22 | ACID SLOW | A very slow vactrol: long vowel-like sweeps that overlap and stack. | F#1–C3 | ENV→LPG +60, PRESS→LPG +40, RANDOM→FOLD +3 |
+| 23 | MOTM ACID | A full sawtooth (SERIES on) into a LOWPASS gate with the resonance of the measured reference. One knob sweeps it: the ENV→LPG amount. | F#1–C3 | ENV→LPG +32, PRESS→LPG +40 |
 
 Routes that are not patched still carry an amount (+40, PITCH +8). Plug one and you hear it at once.
 
@@ -1406,6 +1424,60 @@ A02 is the breakdown: same tempo, key and kit, half the notes.
 | 03 | A01 | ×2 | none | END: the song stops after this row. |
 
 LOOP is off. Song mode is off, so **PLAY** loops A01 until you press **F1 SONG**.
+
+### 10.4 Acid and the MOTM patch
+
+> **In short**
+> - Four acid sounds (20–23) and two patterns: A03 "ACID" and A04 "MOTM".
+> - MOTM ACID is matched to a measured recording of a resonant low pass gate with a slow vactrol.
+> - One knob sweeps it: the **ENV → LPG** amount on the MATRIX page. **DECAY** on the GATE page is the second knob.
+> - Patterns keep their own tempo. Turn on **F5 BPM/PAT** to hear them at it.
+
+**The four sounds.** All four put a saw through a resonant low pass gate. All four have PRESS → LPG +40: pressure (or the mod wheel) opens the gate further.
+
+| Sound | What to expect |
+|---|---|
+| ACID 292 | The classic squelch. A short vactrol tail. Accents jump out. |
+| ACID COMBO | Plucky. Brightness and loudness both fall. |
+| ACID SLOW | Long, overlapping vowel-like sweeps. Repeated notes open the gate further. |
+| MOTM ACID | A full sawtooth: SERIES is on and the sliders are set to the measured shape. The gate is LOWPASS at RESO 70 %. |
+
+**The two patterns.** Both are on track 1. Select them on SEQ · PATTERN (section 5.7).
+
+| Pattern | What it plays | Stored tempo |
+|---|---|---|
+| A03 "ACID" | Sixteen steps in F# phrygian on ACID 292. Slides and accents. A bongo kick (T2), a woodblock off-beat (T3) and ACID SLOW answering (T4). Hold **FILL** for a 1/32 roll. | 126 BPM |
+| A04 "MOTM" | MOTM ACID on an 8-note pitch loop: F#1, C3, F#1, F#2, C2, F#2, F#2, D#1. The gate is struck only on some steps (1010110111010110), so the other steps change the pitch without a new strike. T2 (a low bongo, on the quarters) and T3 (a woodblock hat) play only while you hold **FILL**. | 95.9 BPM |
+
+**Play them**
+1. Press **K6**, then tap the **PATTERN** tab.
+2. Turn **DATA** to **A03** or **A04**. **Result:** the header shows it framed with an arrow. It is cued. It takes over at the end of the playing pattern.
+3. Press **F5 BPM/PAT**. **Result:** the pattern plays at its own tempo (126 or 95.9 BPM). Without it the pattern plays at the project's tempo, 108 BPM at first.
+4. Press **PLAY**.
+5. On A04, press **RETURN** to go to PLAY and hold **F6 FILL**. **Result:** the drums join. Let go: the bass is alone again.
+
+**The tempo caveat.** The patterns are stored with their own tempo, but the project's tempo wins until you press **F5 BPM/PAT**. That is the same rule as for every pattern. A playing host's tempo wins over both (section 7.5).
+
+**The one-knob sweep (MOTM ACID).**
+1. Press **K3** to open MATRIX, then tap the **ROUTER** tab.
+2. Move to the ENV row and the LPG column. (**A** = source, **B** = destination.)
+3. Turn **encoder 3**. This is AMOUNT. **Result:** the bass opens and closes while the pattern plays.
+
+| ENV → LPG amount | You hear | Where the gate opens on each struck step |
+|---|---|---|
+| 8 – 14 | Dark and gated. The peaks sit near the fundamental. On the rests the filter falls through it and the gate closes 15 – 20 dB. | near the fundamental (12 gives about 214 Hz) |
+| 20 | Darker than the sound's own setting. | about 640 Hz |
+| 32 (the sound's own setting) | Medium. | about 2 kHz (the rests sit near 160 Hz) |
+| 45 – 55 | Bright. | 5 – 9 kHz |
+| 70 and up | Wide open. | up to about 15 kHz |
+
+These are measured on the sound at its factory settings (ENV→LPG 12 gives about 214 Hz, 25 about 1.1 kHz, 36 about 2.7 kHz, 48 about 5.4 kHz, 70 about 15 kHz). Below +50, the amount also scales the strike, so one knob moves the whole range. Pressure adds on top of it.
+
+**The second knob: DECAY.** On GATE · LOW PASS GATE, DECAY sets how long each step's brightness takes to fall back. MOTM ACID's DECAY is 56 %. Lower is snappier. Higher gives a longer, slower fall.
+
+**Why the loudness stays up while the filter moves.** In LOWPASS the filter only takes away brightness. The bass note's main part is its low fundamental, and that sits below where the filter closes, so it keeps playing at the same loudness. You hear the tone get darker and brighter, not quieter. The recording does the same. Only when you turn the sweep far down (amount about 8) does the filter close down to the fundamental itself, and then the level falls too, so the gate really gates. The gate in LOWPASS keeps the level flat up to a resonance (RESO) of about 72 %. Above that, the level follows the gate more, as in COMBO. MOTM ACID stays at 70 % on purpose.
+
+**What was measured, and what is still open.** On the open and tail sections of the reference, the match was measured: the resonance, the roll-off, the harmonic shape and the overall tone. The dark section is not yet as deep: the gate closes 15 to 20 dB between steps where the reference closes 20 to 35 dB. Whether it sounds right to you is for your ears to say (SRS OI-01).
 
 ## 11. Recipes
 
@@ -1552,7 +1624,7 @@ The plugin reports a mixer with eight channels. A mixer controller or the DAW's 
 | Term | Meaning |
 |---|---|
 | Track | One of eight voices, each with its own sound and steps. |
-| Sound | The 48 parameters, the routes and the preset voltages of one track. |
+| Sound | The 49 parameters, the routes and the preset voltages of one track. |
 | Kit | The eight sounds of a pattern. |
 | Pattern | Up to 64 steps for 8 tracks, with its kit, length, scale, swing and tempo. |
 | Bank | A group of 16 patterns: A, B, C or D. |

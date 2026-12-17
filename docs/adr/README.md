@@ -5,7 +5,7 @@
 > - **What this is.** The list of design decisions for THE RED PANEL. Each record is one short page: context, decision, consequences, alternatives.
 > - **Why.** So that nobody has to guess why the contract (`rp.h`, `rp_ui.h`) is the way it is.
 > - **How to add one.** Copy [`0000-template.md`](0000-template.md). Rules are in [`../playbook/design-review.md`](../playbook/design-review.md).
-> - **Size.** 21 records (0001 to 0021). 0016 to 0021 were written on 16 Dec 2026 for decisions made during the build.
+> - **Size.** 22 records (0001 to 0022). 0016 to 0021 were written on 16 Dec 2026 for decisions made during the build; 0022 on 17 Dec 2026.
 > - **Status words.** `accepted` = in force. `proposed` = written down, waiting for the integrator or the owner. `superseded` = replaced by a later record.
 
 | ADR | Decision | Status |
@@ -31,12 +31,13 @@
 | [0019](0019-confirm-before-destroy-and-one-level-undo.md) | Confirm before destroying, and one level of undo | accepted |
 | [0020](0020-midi-omni-by-default.md) | MIDI is OMNI by default, with a MULTI mode | accepted (the owner may veto) |
 | [0021](0021-host-loop-wrap-on-the-exact-frame.md) | The sequencer wraps on the exact frame when the host loops | accepted |
+| [0022](0022-additive-series-extension-instead-of-saw-oscillator.md) | Additive SERIES extension partials instead of a conventional sawtooth oscillator | accepted |
 
 ## Decisions that are still open
 
 | Topic | Where it is tracked |
 |---|---|
-| Does the low pass gate match the owner's reference? | SRS OI-01 |
+| Does the low pass gate match the owner's reference? (measured on the open and tail excerpts; dark section in progress; owner listening needed) | SRS OI-01 |
 | Keep the new folder or restore the 259 curve (a listening decision) | ADR 0016, SRS OI-22 |
 | Which pattern's kit do DAW parameters address? | SRS OI-20 |
 | Re-initialising the effects after a NaN, from the audio flow | SRS OI-21 |

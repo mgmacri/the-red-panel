@@ -28,6 +28,12 @@ Your work saves itself 3 s after each edit, and with the DAW project.
 | 7 | **K6**, **F1 LOCK**, then **encoder 1** | Only the cursor step gets more FOLD. **F1** again lets go. |
 | 8 | **HOME** | The list of every control on this page. **HOME** again closes it. |
 
+## Hear the acid patch
+
+1. **K6**, tap the **PATTERN** tab, turn **DATA** to **A04**, press **F5 BPM/PAT** (its own tempo, 95.9 BPM), then **PLAY**.
+2. **K3**, tap the **ROUTER** tab, set the cursor to ENV and LPG (**A**, **B**), then turn **encoder 3**: that one knob sweeps the bass from dark to wide open.
+3. **RETURN**, then hold **F6 FILL** for the drums. More: manual section 10.4.
+
 ## Cheat sheet: the global controls
 
 | Control | Job |

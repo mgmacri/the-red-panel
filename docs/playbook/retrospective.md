@@ -48,6 +48,7 @@
 | K-6 | **Accessibility as a requirement with a measuring tool** | `tests/a11y/flash-check.sh`; `nopads.json`; contrast tables | A number in a script ends the argument |
 | K-7 | **Scripted wasmtest with `expect` blocks** | 10 scripts; screenshots for review | UI work without a browser |
 | K-8 | **The "Evidence" habit** | Each story now names a test or a note | "Done" means shown, not claimed |
+| K-9 | **Measure a supplied reference, then score renders against it** | The owner's recording was analysed into 19 scored targets (`notes/reference-analysis.md`); each tuning change was kept or dropped by its effect on the score (`notes/acid-tuning.md`) | A number beats an opinion, and it shows when a fix moves something else (the regression run) |
 
 ## 4. What did not go well (change)
 

@@ -4,11 +4,11 @@
 >
 > - **What this is.** The requirements for THE RED PANEL, a West Coast synthesiser firmware for the VIBE FM SDK.
 > - **How it is organised.** Milestones > Epics > Features > Stories > Tasks, classified by [`TAXONOMY.md`](TAXONOMY.md).
-> - **Size.** 7 milestones, 26 epics, 76 features, 96 stories, 285 tasks. 143 functional requirements,
+> - **Size.** 7 milestones, 26 epics, 77 features, 102 stories, 311 tasks. 151 functional requirements,
 >   28 non-functional requirements, 15 constraints.
 > - **How to use it.** Find your work by ID in section 7. Check the brief in section 10. Open questions for the owner are
 >   in section 11.
-> - **Status.** Version 0.2, 16 Dec 2026, checked against the repository and the gate. 85 of 96 stories and 261 of 285 tasks are `done`; the rest
+> - **Status.** Version 0.2, 16 Dec 2026, checked against the repository and the gate. 89 of 102 stories and 285 of 311 tasks are `done` (updated 17 Dec 2026 for the acid / MOTM work, F1.6.4); the rest
 >   waits for the owner or is listed in section 11. Gate: 26 of 26 checks (see 7.2 and `notes/docs.md`).
 
 | | |
@@ -185,30 +185,30 @@ A dagger (†) marks a number that this SRS set as a target. All other numbers c
 
 ### 7.2 Status roll-up
 
-Counted by script from the tables in this document on 16 Dec 2026 (the task and story status cells). Epics, features and milestones have no status cell of their own: their status is derived from their stories (rule below).
+Counted by script from the tables in this document on 16 Dec 2026 (the task and story status cells). Updated by hand on 17 Dec 2026 for feature F1.6.4 (one feature, six stories, 26 tasks, 8 requirements); epic E1.6 is now `in progress`. Epics, features and milestones have no status cell of their own: their status is derived from their stories (rule below).
 
 **Tasks by milestone.**
 
 | Milestone | proposed | ready | in progress | done | deferred | Total |
 |---|---|---|---|---|---|---|
 | M0 | 0 | 3 | 0 | 32 | 0 | 35 |
-| M1 | 0 | 3 | 0 | 59 | 0 | 62 |
+| M1 | 0 | 4 | 2 | 83 | 0 | 88 |
 | M2 | 0 | 1 | 1 | 56 | 0 | 58 |
 | M3 | 0 | 0 | 0 | 58 | 1 | 59 |
 | M4 | 0 | 0 | 0 | 18 | 0 | 18 |
 | M5 | 0 | 9 | 0 | 37 | 3 | 49 |
 | M6 | 0 | 0 | 0 | 1 | 3 | 4 |
-| **All** | 0 | 16 | 1 | 261 | 7 | 285 |
+| **All** | 0 | 17 | 2 | 285 | 7 | 311 |
 
 **All levels.**
 
 | Level | proposed | ready | in progress | done | deferred | Total |
 |---|---|---|---|---|---|---|
 | Milestones | 0 | 0 | 4 | 3 | 0 | 7 |
-| Epics | 0 | 0 | 8 | 18 | 0 | 26 |
-| Features | 0 | 2 | 8 | 65 | 1 | 76 |
-| Stories | 0 | 2 | 8 | 85 | 1 | 96 |
-| Tasks | 0 | 16 | 1 | 261 | 7 | 285 |
+| Epics | 0 | 0 | 9 | 17 | 0 | 26 |
+| Features | 0 | 2 | 9 | 65 | 1 | 77 |
+| Stories | 0 | 2 | 10 | 89 | 1 | 102 |
+| Tasks | 0 | 17 | 2 | 285 | 7 | 311 |
 
 **How the statuses are decided.**
 
@@ -663,7 +663,7 @@ Then the request is brief, states one decision, gives options and a default, and
 |---|---|
 | **Goal** | One monophonic West Coast voice per track: harmonic oscillator, modulation oscillator, wavefolder, wood body, low pass gate, modulation sources. |
 | **Exit criteria** | Each DSP module passes its native unit tests and `wasmcheck`; a struck note rings and decays like a plucked low pass gate. |
-| **Status (16 Dec 2026)** | in progress. 18 of 20 stories done, 2 in progress, 0 ready, 0 deferred. 59 of 62 tasks done. |
+| **Status (16 Dec 2026)** | in progress. 22 of 26 stories done, 4 in progress, 0 ready, 0 deferred. 83 of 88 tasks done (updated 17 Dec 2026). |
 
 #### E1.1 · Harmonic oscillator
 
@@ -1359,6 +1359,224 @@ Then the RMS is -22 to -16 dBFS (measured -18.5) and the peak before the soft cl
 | T1.6.3.2.d | Extend `test_factory.c` to the level, DC, spread and demo checks | VOICE | VOICE | unit test | done |
 | T1.6.3.2.e | A02 `BACKBONE` (the breakdown) and the factory song (A01 x2, A02 x1 with two mutes, A01 x2, END) | VOICE | VOICE | unit test | done |
 | T1.6.3.2.f | The owner's listening checklist (13 points) in `notes/sound-qa.md` | OWNER | OWNER | listening test | done |
+
+##### F1.6.4 · Reference-matched acid / MOTM patch
+
+The owner supplied the reference as audio ("Resonant Lowpass Gate Demo w/ slow Vactrol – MOTM 006"), which closes the access problem behind OI-01. The work measured the recording, extended the oscillator, retuned the gate, added four sounds and two patterns, gave the new parameter a control, and rendered A/B listening files. Added 17 Dec 2026. Sources: `notes/reference-analysis.md`, `notes/acid.md`, `notes/acid-tuning.md`.
+
+###### S1.6.4.1 · Measure the supplied reference
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| DSP-LPG | functional | Should | M | inspection | done |
+
+**Story.** As the owner, I want my reference recording measured, so that the gate and the patch are tuned to numbers and not to guesses.
+
+**Requirements.**
+
+- **REQ-LPG-009** (functional, Should, inspection): The supplied reference recording shall be analysed for tempo, pitch and gate patterns, source waveform, filter, vactrol dynamics, level and effects, and the results shall be kept as a table of 19 targets with tolerances that a script can score a render against.
+
+**Acceptance criteria.**
+
+```gherkin
+Given the reference (48 kHz, 267 s; the synth is in 63.4 - 247.6 s, the rest is narration)
+When it is analysed
+Then notes/reference-analysis.md gives a table of 19 targets, each with a tolerance and a way to measure it
+  And the step is 156.45 ms (95.9 bpm in 16ths) and the pitch pattern is F#1 C3 F#1 F#2 C2 F#2 F#2 (tie) D#1
+  And the gate pattern is 16 steps: ON 0,2,4-5,7-9,11,13-14
+  And the filter is a 2-pole resonant low pass, Q about 4.8, boost +13.5 dB, roll-off -13 dB/oct (output -19 dB/oct)
+  And the level follows the cutoff only when the cutoff nears the fundamental (H1 +0.4 dB per octave of cutoff above 3 f0)
+```
+
+**Evidence (17 Dec 2026).** `notes/reference-analysis.md` (structure table, sequence, source waveform, filter, vactrol dynamics, level, effects, the TARGETS table). The scorer (`score.py`) and the excerpts (`ref-open`, `ref-tail`, `ref-dark`) are in the analysis session's scratchpad, not in the repository.
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.6.4.1.a | Segment the recording; find the step grid, the pitch pattern and the 16-step gate pattern | DSP-LPG | LPG | inspection | done |
+| T1.6.4.1.b | Fit a 2-pole resonant low pass to the harmonic amplitudes (fc, Q, gain) in 1/6-octave bands | DSP-LPG | LPG | inspection | done |
+| T1.6.4.1.c | Measure the vactrol: cutoff attack and decay, and the amplitude behaviour in the closed section | DSP-LPG | LPG | inspection | done |
+| T1.6.4.1.d | Write the 19-row TARGETS table and a scorer; cut three reference excerpts (open, tail, dark) | DSP-LPG | LPG | inspection | done |
+
+###### S1.6.4.2 · Extend the oscillator with additive SERIES partials
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| DSP-OSC | functional | Must | H | unit test | done |
+
+**Story.** As a player, I want the harmonic series to continue past the eighth harmonic, so that a saw setting gives a full sawtooth for the low pass gate to sweep, and the oscillator stays additive.
+
+**Requirements.**
+
+- **REQ-OSC-016** (functional, Must, unit test): A per-track parameter `RP_SERIES` (appended to `enum rp_param`, default 0) shall add true sine partials 9 to 512 that continue the 1/k series from H7 (odd) and H8 (even), band-limited below Nyquist and following TILT; at 0 the output shall be bit-identical to the output without it.
+
+**Also verifies.** NFR-PERF-001, NFR-RT-003. Decision: ADR 0022.
+
+**Acceptance criteria.**
+
+```gherkin
+Given SERIES at 100 % and the eight sliders on a 1/k series
+When partials 9 to 200 are measured at F#1
+Then they follow 1/k within 0.03 dB
+  And the energy off the harmonic lines is at most -80.6 dB from 233 Hz to 7 kHz
+  And the level above 0.47 of the sample rate is -132 dB
+  And a 6-octave glide has no step bigger than the static waveform's
+  And with SERIES at 0 the output is bit-identical to the output before the change
+  And with all sliders up the peak is 1.05 at most
+```
+
+**Evidence (17 Dec 2026).** `test_osc` `test_series` (off is clean, 1/k fidelity, TILT, aliasing, above Nyquist, peak bound, glide). Six nested shared tables, built at init, no heap. Native timing: about 10 ns per sample per voice (`notes/acid-tuning.md` 5 and 7). The conventional-saw alternatives are weighed in ADR 0022.
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.6.4.2.a | Design the extension: 1/k on from H7 and H8, six nested tables N = 16 x 2^j, Catmull-Rom read, band-limit 0.40 / 0.47 fs | DSP-OSC | OSC | inspection | done |
+| T1.6.4.2.b | Implement it in `rp_osc.c`; append `RP_SERIES` to `rp.h`, `rp_params.c` and `float series` to `rp_osc_in`; `oi.series` in `rp_voice.c` | DSP-OSC | OSC | unit test | done |
+| T1.6.4.2.c | Add `test_series` to `test_osc.c` | DSP-OSC | OSC | unit test | done |
+| T1.6.4.2.d | Write ADR 0022 | DOCS | DOCS | inspection | done |
+
+###### S1.6.4.3 · Retune the gate to the measured reference
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| DSP-LPG | functional | Must | H | unit test | in progress |
+
+**Story.** As the owner, I want the gate in LOWPASS to move the brightness and leave the loudness, as the reference does, so that the sweep sounds like the recording.
+
+**Requirements.**
+
+- **REQ-LPG-010** (functional, Must, unit test): In LOWPASS the level shall stay flat as the cutoff moves, up to RESO about 0.72, with an extra pole that steepens the roll-off; the fix for very high resonance shall stay.
+- **REQ-LPG-011** (functional, Should, unit test): The cutoff attack shall creep to its final value as the reference does, and the release shall be fast and then slower.
+- **REQ-LPG-012** (functional, Should, unit test): In the dark setting the gate shall close between steps by 20 dB or more and the ON steps shall swell as in the reference. **Open.**
+
+**Acceptance criteria.** Measured by the scorer against the three excerpts (`notes/acid-tuning.md` 5). "Ours" is the render; "ref" is the reference.
+
+```gherkin
+Given MOTM ACID in A04, rendered dry and mono, loudness-matched, scored against ref-open
+When the targets in notes/reference-analysis.md are measured
+Then the resonance Q is 4.76 (ref 4.76; target +-0.35 oct) and the boost is 13.5 dB (ref 13.5; target +-2.5)
+  And the roll-off above fc is -16.7 dB/oct (ref -16.6; target +-3)
+  And H1 moves 0.02 dB per octave of cutoff (ref 0.14; target at most 1) with a spread of 0.5 dB (target at most 3)
+  And the harmonic profile k2 - 24 differs by 1.2 dB rms (target at most 2; 10.6 before SERIES)
+  And the long-term spectrum differs by 1.6 dB rms from 40 Hz to 12 kHz (target at most 4; 3.8 before)
+  And the attack, measured with a 2 kHz gate, differs by 0.08 oct rms (target 0.2 at each point)
+  And the cutoff decay is -28.2 oct/s (ref -24.4; within the 0.5 oct tolerance, +0.21 oct)
+Given the tail excerpt
+Then Q is 4.76 (ref 5.66; -0.25 oct, inside 0.35), H1 moves 0.00 dB/oct, the harmonic profile differs by 1.3 dB rms and the long-term spectrum by 3.0 dB rms
+Given the dark excerpt (ramp 14 to 8 over 8 s)
+Then the roll-off is -15.2 dB/oct (ref -14.8) and the long-term spectrum differs by 6.9 dB rms (target at most 4; 29.9 before)
+  And the gate closes 15 dB between ON and OFF steps (ref 21.6; target 20 or more)
+```
+
+**Open (17 Dec 2026).** The dark section does not yet meet its targets: the gate closes 15 - 20 dB on rests where the reference closes 20 - 35 dB; the ON steps swell by 3 - 4 dB where the reference swells by 9 dB over 150 - 180 ms; the long-term spectrum is 6.9 dB rms off against a target of 4. A faster low-light release would deepen the gating (21 dB with DECAY 0.5) but moves the mid-range release to -29 oct/s against -24. Another agent is working on it (T1.6.4.3.g). The tail Q (4.76 against 5.66) is one quantisation step of the scorer's fit; RESO 0.75 would fit 5.66 but brings back the level law, so 0.70 stays.
+
+**Evidence (17 Dec 2026).** `test_lpg` `test_motm` (peak +15 dB, no self-oscillation, skirt -18.7 dB/oct, fundamental flat within 0.15 dB over cv 0.12 .. 0.62, release from 2 kHz), the attack test (70 % within 5 ms, 90 % within 12 ms), `test_factory` (the RESO 0.70 pure-filter check). Regression (`motm.py cmpgolden`, 182 renders): of the 19 original sounds 128 of 152 renders are bit-identical and the rest move at most 0.49 dB and 2.9 % in centroid; A01 and A02 are bit-identical; sounds 20 - 22 were not retuned and their checks pass. `sh tools/test.sh` ALL PASSED (27 checks), `sh tools/build.sh check` PASSED.
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.6.4.3.a | LOWPASS level law starts at RESO 0.72 (`LP_RES_R0`) | DSP-LPG | LPG | unit test | done |
+| T1.6.4.3.b | A skirt pole at 2.5 x fc in LOWPASS, clamped to +-2 | DSP-LPG | LPG | unit test | done |
+| T1.6.4.3.c | The acid cutoff law between RESO 0.6 and 0.7 (linear term 1500 to 1000) | DSP-LPG | LPG | unit test | done |
+| T1.6.4.3.d | The turn-on creep (kappa 0.15, rising to 0.30 at DECAY 0.50 and up) | DSP-LPG | LPG | unit test | done |
+| T1.6.4.3.e | One-knob depth: below +50 the ENV -> LPG amount also scales the strike (`rp_voice.c`) | VOICE | VOICE | unit test | done |
+| T1.6.4.3.f | `test_motm`, the attack test and the pure-filter check; `cmpgolden` regression | DSP-LPG | LPG | unit test | done |
+| T1.6.4.3.g | **Open:** deepen the dark-section gating to 20 dB or more and the ON-step swell to about 9 dB without moving the mid-range release | DSP-LPG | LPG | scripted wasmtest | in progress |
+
+###### S1.6.4.4 · Ship the acid sounds and the MOTM pattern
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| VOICE | functional | Should | M | unit test | done |
+
+**Story.** As a player, I want four acid sounds and two bass patterns ready to play, so that I hear the reference's patch in under a minute.
+
+**Requirements.**
+
+- **REQ-OSC-017** (functional, Should, unit test): The factory pool shall be appended (never reordered) with sounds 20 ACID 292, 21 ACID COMBO, 22 ACID SLOW and 23 MOTM ACID, and patterns A03 "ACID" (126 bpm stored) and A04 "MOTM" (95.9 bpm stored).
+
+**Acceptance criteria.**
+
+```gherkin
+Given the factory project
+When I browse the sounds with B
+Then there are 23, and sounds 1 - 19 are unchanged
+Given MOTM ACID
+Then SERIES is on, the sliders are 1.0 0.509 0.3925 0.2823 0.25 0.2074 0.1993 0.1824, FINE is -25 ct, MODE is LOWPASS, RESO is 0.70, and ENV -> LPG is +32
+Given A04 "MOTM"
+Then the gate trigs on T1 give the pattern 1010110111010110 and the steps carry the pitches F#1 C3 F#1 F#2 C2 F#2 F#2 D#1 by TUNE locks (trigless on the steps without a strike)
+  And T2 and T3 play only on the FILL condition
+Given A03 "ACID"
+Then ACID 292 plays accents of +5 to +8 dB, tied slides, a FILL roll and the answer on ACID SLOW
+```
+
+**Evidence (17 Dec 2026).** `test_factory` (the MOTM settings, A04's gate, pitch loop and FILL-only drums, A04 playing; A03's data and mix: RMS -19.0 dBFS, peak -4.7 dBFS before the clipper, mean gain reduction 1.4 dB). Manual section 10.4 and the QUICKSTART recipe. Not heard (OI-01, OI-02).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.6.4.4.a | Append sounds 20 - 23 to the pool | VOICE | VOICE | unit test | done |
+| T1.6.4.4.b | Write A03 "ACID" (126 bpm stored; T1 to T4) | VOICE | VOICE | unit test | done |
+| T1.6.4.4.c | Write A04 "MOTM" (95.9 bpm stored; trigless TUNE locks; T2 and T3 on FILL) | VOICE | VOICE | unit test | done |
+| T1.6.4.4.d | Extend `test_factory.c` for sounds 20 - 23, A03 and A04 | VOICE | VOICE | unit test | done |
+| T1.6.4.4.e | Manual section 10.4 "Acid and the MOTM patch", the sound and pattern lists, the QUICKSTART recipe | DOCS | MANUAL | inspection | done |
+
+###### S1.6.4.5 · Control SERIES from the panel
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| UI | accessibility | Should | L | scripted wasmtest | done |
+
+**Story.** As a player on the VIBE Box (no pads, no keys), I want a SERIES control next to the harmonic controls, so that I can turn the full sawtooth on and off without leaving the SOUND page.
+
+**Requirements.**
+
+- **REQ-UI-030** (accessibility, Should, scripted wasmtest): SOUND · SCAN shall offer SERIES on F2 (encoder 1, beside TILT on encoder 2), reachable by encoder and touch only; the panel shall state the state in words ("SERIES OFF: 8 HARMONICS" / "SERIES ON: HARMONICS 9 UP") and the value in % through `rp_param_format`; the SOUND page's HOME shall list it.
+
+**Also verifies.** REQ-UI-014, REQ-UI-021, NFR-A11Y-001.
+
+**Acceptance criteria.**
+
+```gherkin
+Given the SOUND page, SCAN tab, on a VIBE Box (no pads, no keys)
+When I press F2 and turn encoder 1
+Then SERIES shows 0 to 100 % and the panel reads SERIES ON: HARMONICS 9 UP above 0 and SERIES OFF: 8 HARMONICS at 0
+  And the state is also given by the word, never by colour alone
+  And HOME on the SOUND page lists SERIES and the F1 / F2 captions SCAN / SERIES
+```
+
+**Evidence (17 Dec 2026).** Two edits in `rp_ui_pages.c`: the SCAN tab's F-key sets and the status line, and the SOUND help rows. The picture is `docs/img/manual/sound-series.png` (made by `docs/manual-shots/gen_shots.py`). `sh tools/test.sh` ALL PASSED (27 checks), `sh tools/build.sh check` PASSED (vibe-check Editor checks pass), `tests/a11y/flash-check.sh` PASSED. SERIES is not a DAW automation parameter (`daw` flag 0 in `rp_params.c`); the Editor list is unchanged.
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.6.4.5.a | SCAN tab: F1 SCAN / F2 SERIES; set 2 = SERIES, TILT | UI | UI-CORE | scripted wasmtest | done |
+| T1.6.4.5.b | State in words on the SCAN panel; shorten the panel title so nothing overlaps | UI | UI-CORE | inspection | done |
+| T1.6.4.5.c | SOUND help rows (`SERIES`, F1 / F2) | UI | UI-CORE | inspection | done |
+| T1.6.4.5.d | Add `sound-series` to the manual screenshots (`gen_shots.py`, `copy.sh`) and regenerate all | DOCS | MANUAL | inspection | done |
+
+###### S1.6.4.6 · Listen to the match
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| QA | usability | Should | M | listening test | in progress |
+
+**Story.** As the owner, I want A/B files of the reference against ours, so that I can judge the match by ear.
+
+**Requirements.**
+
+- **REQ-QA-010** (usability, Should, listening test): The build shall render A/B listening files (reference excerpt, 0.5 s of silence, ours; dry, mono, loudness-matched) for the open, tail and dark excerpts, a 40 s sweep of A04 and A04 as played; the owner shall judge them.
+
+**Acceptance criteria.**
+
+```gherkin
+Given build/listen/
+When the owner plays motm-ab-open.wav, motm-ab-tail.wav and motm-ab-dark.wav
+Then the owner accepts the match, or names what differs (brighter, darker, slower, faster)
+  And motm-sweep.wav (A04 with ENV -> LPG moved 8 - 70 - 8 over 40 s) and motm-a04.wav (default effects, stereo, 24 s) are there to hear the instrument
+```
+
+**Evidence (17 Dec 2026).** The files exist (`notes/acid-tuning.md` 8; 48 kHz, 16 bit). Awaiting owner. The dark file will change when T1.6.4.3.g lands.
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T1.6.4.6.a | Render the three A/B files, the sweep and the A04 file | QA | INTEGRATOR | demo | done |
+| T1.6.4.6.b | Listen and answer: brighter, darker, slower, faster, wetter, drier (SRS OI-01) | QA | OWNER | listening test | ready |
 
 ### M2 · The Player
 
@@ -3352,7 +3570,7 @@ Then it has a summary box, a quick start ('sound in 60 seconds'), one chapter pe
   And it names inspirations only as inspirations
 ```
 
-**Evidence (16 Dec 2026).** `docs/OPERATOR-MANUAL.md` (1554 lines, 13 chapters, each with an "In short" box), `docs/QUICKSTART.md`, 34 screenshots in `docs/img/manual/` with alt text, parameter tables written row by row from `RP_PARAM[]` and `RP_FX_PARAM[]`. `notes/manual.md` lists 17 inconsistencies; three need a decision (OI-27, OI-28, OI-29). The readability pass against NFR-DOC (T5.3.1.1.f) is not done.
+**Evidence (16 Dec 2026).** `docs/OPERATOR-MANUAL.md` (1670 lines, 13 chapters, each with an "In short" box; section 10.4 added 17 Dec for the acid patch), `docs/QUICKSTART.md`, 35 screenshots in `docs/img/manual/` with alt text, parameter tables written row by row from `RP_PARAM[]` and `RP_FX_PARAM[]`. `notes/manual.md` lists 17 inconsistencies; three need a decision (OI-27, OI-28, OI-29). The readability pass against NFR-DOC (T5.3.1.1.f) is not done.
 
 | Task | What | Domain | Owner | Verification | Status |
 |---|---|---|---|---|---|
@@ -3734,7 +3952,7 @@ Each line of the owner's brief, the requirements that answer it, the stories tha
 |---|---|---|---|---|---|---|
 | **B01** | A two-day hackathon firmware in the Buchla / Verbos / Make Noise 'West Coast' tradition, called THE RED PANEL | REQ-PLATFORM-001, REQ-OSC-013, REQ-PLATFORM-006, REQ-PLATFORM-008, REQ-OSC-014, REQ-PLATFORM-010, REQ-PLATFORM-011, REQ-PLATFORM-012, REQ-PLATFORM-013, REQ-PLATFORM-014, REQ-PLATFORM-015, REQ-PLATFORM-016, REQ-QA-005, REQ-QA-006, REQ-PLATFORM-017, REQ-PLATFORM-018, REQ-DOCS-010, NFR-A11Y-003, NFR-COMP-001, NFR-COMP-002, NFR-COMP-003, NFR-PERF-001, NFR-RT-001, NFR-RT-002, NFR-RT-003, NFR-USE-001, REQ-PLATFORM-019, REQ-PLATFORM-020, REQ-PLATFORM-021, REQ-PLATFORM-022 | S0.1.1.1, S0.2.3.2, S1.6.1.1, S1.6.3.1, S5.1.1.1, S5.1.1.2, S5.1.2.1, S5.1.3.1, S5.2.1.1, S5.2.2.1, S5.4.2.1, S5.4.3.1, S5.4.4.1 | demo, inspection, scripted wasmtest, unit test, vibe-check | Gate 26 of 26 (`tools/test.sh`, 16 Dec); `build/test-logs/build.log` `vibe-check` PASSED; one `.wasm` and `.zip`; `firmware.json` 0.1.0. Missing: `LICENSE` file, tag, SPDX in 9 helpers (OI-26), hub submission (owner, OI-04). | in progress |
 | **B02** | Primary target: a Verbos / Buchla style harmonic oscillator | REQ-OSC-001, REQ-OSC-002, REQ-OSC-003, REQ-OSC-004, REQ-OSC-005, REQ-OSC-006, REQ-OSC-007, REQ-OSC-008, REQ-OSC-009, REQ-OSC-010, REQ-OSC-013, REQ-PLATFORM-006, NFR-PERF-001, NFR-PERF-003, NFR-RT-003, REQ-OSC-015 | S1.1.1.1, S1.1.1.2, S1.1.2.1, S1.1.3.1, S1.2.1.1, S1.3.1.1, S1.6.1.1, S1.6.3.2 | unit test | `test_osc` (pitch +0.61 cent, purity -113.9 dB, 8 harmonics, scan, FM / AM, folder); `notes/osc.md`. The sound itself is judged by the owner (OI-02, OI-22). | done, listening by owner |
-| **B03** | Secondary target: a Buchla style low pass gate that replicates a reference recording as closely as possible, slow vactrol | REQ-LPG-001, REQ-LPG-002, REQ-LPG-003, REQ-LPG-004, REQ-LPG-005, REQ-LPG-006, REQ-LPG-007, REQ-LPG-008, REQ-OSC-013, REQ-PLATFORM-006, REQ-MOD-008, NFR-PERF-001, NFR-RT-003 | S1.4.1.1, S1.4.1.2, S1.4.2.1, S1.4.3.1, S1.6.1.1, S2.1.1.2 | listening test, unit test | `test_lpg` (attack 1.0 - 2.75 ms, T60 39 ms - 2.16 s, modes, resonance). The reference video could not be reached, so the match is by measurement only: owner listening test (OI-01). | in progress, owner |
+| **B03** | Secondary target: a Buchla style low pass gate that replicates a reference recording as closely as possible, slow vactrol | REQ-LPG-001, REQ-LPG-002, REQ-LPG-003, REQ-LPG-004, REQ-LPG-005, REQ-LPG-006, REQ-LPG-007, REQ-LPG-008, REQ-LPG-009, REQ-LPG-010, REQ-LPG-011, REQ-LPG-012, REQ-OSC-013, REQ-OSC-016, REQ-OSC-017, REQ-QA-010, REQ-PLATFORM-006, REQ-MOD-008, NFR-PERF-001, NFR-RT-003 | S1.4.1.1, S1.4.1.2, S1.4.2.1, S1.4.3.1, S1.6.1.1, S1.6.4.1, S1.6.4.2, S1.6.4.3, S1.6.4.4, S1.6.4.6, S2.1.1.2 | listening test, unit test | `test_lpg` (attack, T60, modes, resonance, `test_motm`). The reference was supplied as audio on 17 Dec and measured (`notes/reference-analysis.md`); the open and tail excerpts match within the targets (`notes/acid-tuning.md` 5); the dark section is in progress (T1.6.4.3.g); owner listening test (OI-01). | in progress, owner |
 | **B04** | Sequencer controls as close to a Digitakt as possible, including song mode | REQ-SEQ-001, REQ-SEQ-002, REQ-SEQ-003, REQ-SEQ-004, REQ-SEQ-005, REQ-SEQ-006, REQ-SEQ-007, REQ-SEQ-008, REQ-SEQ-009, REQ-SEQ-010, REQ-SEQ-011, REQ-SEQ-012, REQ-SEQ-013, REQ-SEQ-014, REQ-SEQ-015, REQ-SEQ-016, REQ-SEQ-017, REQ-SEQ-018, REQ-SEQ-019, REQ-SEQ-020, REQ-UI-017, REQ-UI-018, REQ-UI-019, REQ-UI-020, REQ-UI-021, REQ-UI-022, REQ-SEQ-021, REQ-UI-023, NFR-A11Y-001, NFR-A11Y-003, NFR-A11Y-005, NFR-A11Y-011, NFR-A11Y-012, NFR-PERF-003, NFR-RT-004, REQ-SEQ-022, REQ-SEQ-023, REQ-SEQ-024, REQ-UI-029 | S1.6.1.2, S3.1.1.1, S3.1.1.2, S3.1.1.3, S3.1.2.1, S3.1.2.2, S3.1.3.1, S3.1.3.2, S3.1.3.3, S3.1.4.1, S3.2.1.1, S3.2.2.1, S3.2.3.1, S3.2.4.1, S3.3.1.1, S3.3.2.1, S3.4.1.1, S3.4.2.1, S3.4.3.1, S3.4.4.1, S3.4.4.2 | inspection, scripted wasmtest, unit test | `test_seq`, `test_edit`, `test_uiseq` (537 checks), `box-locks.json`, `nopads.json`; 64 steps, locks, conditions, micro timing, retrigs, patterns, song, SURE? / UNDO. | done |
 | **B05** | Screen style in Buchla colours | REQ-UI-001, REQ-UI-007, REQ-UI-008, REQ-UI-009, REQ-UI-010, NFR-A11Y-001, NFR-A11Y-002, NFR-A11Y-006, REQ-UI-026 | S0.2.2.1, S2.3.1.1, S2.3.2.1, S2.3.4.3 | demo, inspection, scripted wasmtest | `ui-tour.json` (30 screenshots), `build/out/fix1`, `fix2`; contrast table 8.2. Owner approval of the look (OI-03). | in progress, owner |
 | **B06** | Mascot: like the Buchla mascot, but an opossum making the open-mouth face | REQ-ART-001, REQ-ART-002, REQ-ART-003, NFR-A11Y-003, NFR-A11Y-010, REQ-QA-009, REQ-UI-025 | S0.3.4.1, S2.3.4.2, S2.4.1.1, S5.4.1.1 | demo, inspection | `test_art`, `art-sheet.json`, `art-bench.json`, `icon.png` 960 x 540, flash-check PASSED. Owner approval of the likeness (OI-03) and the icon text (OI-12). | in progress, owner |
@@ -3742,23 +3960,23 @@ Each line of the owner's brief, the requirements that answer it, the stories tha
 | **B08** | Leverage the Microsoft ISE Engineering Fundamentals Playbook | REQ-QA-002, REQ-QA-003, REQ-QA-004, REQ-DOCS-003, REQ-DOCS-004, REQ-DOCS-009, NFR-PERF-002, REQ-QA-007, REQ-QA-008 | S0.3.1.1, S0.3.2.1, S0.3.3.1, S0.4.2.1, S5.2.3.1, S5.2.3.2, S5.3.2.1 | inspection, scripted wasmtest, unit test, vibe-check | `docs/playbook/` (adopted, adapted, skipped), ADR 0001 - 0021, `playbook/retrospective.md`, two independent reviews. CI never ran (OI-16); the playbook itself could not be opened (OI-25). | done |
 | **B09** | Effects: only a spring reverb (Buchla) and an LA-2A compressor clone | REQ-FX-001, REQ-FX-002, REQ-FX-003, REQ-FX-004, REQ-FX-005, REQ-FX-006, REQ-FX-007, REQ-FX-008, REQ-UI-024, REQ-PLATFORM-009, NFR-PERF-001, NFR-RT-001, NFR-RT-003 | S4.1.1.1, S4.1.2.1, S4.2.1.1, S4.2.2.1, S4.2.3.1, S4.3.1.1, S4.3.2.1 | inspection, scripted wasmtest, unit test | `test_spring` (RT60 within 2 %), `test_comp`, `rp.h` / `rp_fx_params.c` inspection: nine effect parameters, two effects. Not heard yet (OI-18). | done, listening by owner |
 | **B10** | A matrix router; the keyboard pads toggle routes on and off | REQ-MOD-006, REQ-MOD-007, REQ-MOD-008, REQ-UI-002, REQ-UI-003, REQ-UI-004, REQ-UI-005, NFR-A11Y-001, NFR-A11Y-004, NFR-A11Y-005 | S2.1.1.1, S2.1.1.2, S2.1.2.1, S2.1.3.1 | scripted wasmtest, unit test | `test_voice`, `test_uiseq`, `uiseq-tour.json`, `nopads.json` (router by A / B / push, two-tap jack by touch). | done |
-| **B11** | An operator manual | REQ-DOCS-007, REQ-DOCS-008, NFR-DOC-001, NFR-DOC-002, NFR-DOC-003 | S5.3.1.1 | inspection | `docs/OPERATOR-MANUAL.md` (1554 lines, 13 chapters, 34 screenshots) and `docs/QUICKSTART.md` exist; `notes/manual.md` lists 17 inconsistencies (OI-27 - OI-29). The readability pass against NFR-DOC is not done (T5.3.1.1.f). | in progress |
+| **B11** | An operator manual | REQ-DOCS-007, REQ-DOCS-008, NFR-DOC-001, NFR-DOC-002, NFR-DOC-003 | S5.3.1.1 | inspection | `docs/OPERATOR-MANUAL.md` (1670 lines, 13 chapters, 35 screenshots) and `docs/QUICKSTART.md` exist; `notes/manual.md` lists 17 inconsistencies (OI-27 - OI-29). The readability pass against NFR-DOC is not done (T5.3.1.1.f). | in progress |
 | **B12** | Replicate the Music Easel features for the keyboard player mode | REQ-MOD-001, REQ-MOD-002, REQ-MOD-003, REQ-MOD-004, REQ-MOD-005, REQ-KEYS-001, REQ-KEYS-002, REQ-KEYS-003, REQ-KEYS-004, REQ-KEYS-005, REQ-UI-006, NFR-A11Y-001, NFR-A11Y-004, NFR-A11Y-006, NFR-RT-004, REQ-PLATFORM-021, REQ-UI-028 | S1.5.1.1, S1.5.2.1, S1.5.3.1, S1.5.4.1, S2.2.1.1, S2.2.2.1, S2.2.3.1, S2.2.4.1, S2.2.5.1, S2.3.3.4, S5.1.1.2 | scripted wasmtest, unit test | `test_mod` (envelope, pulser, random, sequential voltage source), `test_keys` (arpeggiator, hold, presets), `test_voice` (portamento). One deviation: OI-15. | done |
 | **B13** | Maximise rich woody harmonics | REQ-OSC-010, REQ-OSC-011, REQ-OSC-012, REQ-PLATFORM-008, REQ-OSC-014, REQ-OSC-015 | S1.3.1.1, S1.3.2.1, S1.6.3.1, S1.6.3.2 | demo, listening test, scripted wasmtest, unit test | `test_osc` wood and folder tests; `test_factory` (3571 checks) and the sound QA numbers in `notes/sound-qa.md`. Nobody has listened; listening files are in `build/listen/`: owner (OI-02, OI-22). | in progress, owner |
 | **B14** | A list of other modules, for consideration only if time allows | REQ-DOCS-011, REQ-MOD-009 | S6.1.1.1, S6.1.2.1 | inspection, unit test | `docs/FUTURE-MODULES.md` checked against the final contract on 16 Dec; the stretch module itself is deferred (S6.1.2.1). | done |
 | **B15** | Use agent swarms; push forward without the owner; brief actionable approvals only when stuck | REQ-QA-001, REQ-PLATFORM-002, REQ-PLATFORM-003, REQ-PLATFORM-004, REQ-PLATFORM-005, REQ-DOCS-003, REQ-DOCS-004, REQ-DOCS-005, REQ-DOCS-006, REQ-DOCS-009, REQ-PLATFORM-018, REQ-MOD-009, NFR-RT-002, REQ-PLATFORM-020, REQ-QA-007 | S0.1.2.1, S0.2.1.1, S0.2.3.1, S0.2.3.2, S0.4.2.1, S0.4.3.1, S5.2.3.1, S5.3.2.1, S5.4.3.1, S6.1.2.1 | demo, inspection, unit test | Swarm method in `docs/playbook/agent-swarm-protocol.md`; file ownership held; every role left `notes/*.md`; open approvals are only in section 11. Sprint log: `docs/playbook/sprint-plan.md`. | done |
-| **B16** | Accessibility of the instrument's UI and of the documents is a first-class non-functional requirement | REQ-UI-001, REQ-PLATFORM-007, REQ-UI-005, REQ-UI-007, REQ-UI-008, REQ-UI-009, REQ-UI-011, REQ-UI-012, REQ-UI-013, REQ-UI-014, REQ-UI-015, REQ-UI-016, REQ-ART-001, REQ-ART-002, REQ-UI-021, REQ-UI-022, REQ-SEQ-021, REQ-UI-023, REQ-DOCS-007, REQ-DOCS-008, NFR-A11Y-001, NFR-A11Y-002, NFR-A11Y-003, NFR-A11Y-004, NFR-A11Y-005, NFR-A11Y-006, NFR-A11Y-008, NFR-A11Y-009, NFR-A11Y-010, NFR-A11Y-011, NFR-A11Y-012, NFR-DOC-001, NFR-DOC-002, NFR-DOC-003, NFR-A11Y-007, NFR-A11Y-013, REQ-PLATFORM-019, REQ-PLATFORM-022, REQ-QA-008, REQ-QA-009, REQ-UI-025, REQ-UI-026, REQ-UI-027, REQ-UI-028, REQ-UI-029 | S0.2.2.1, S0.3.4.1, S1.6.2.1, S2.1.3.1, S2.3.1.1, S2.3.3.1, S2.3.3.2, S2.3.3.3, S2.3.3.4, S2.3.4.1, S2.3.4.2, S2.3.4.3, S2.3.4.4, S2.4.1.1, S3.4.3.1, S3.4.4.1, S3.4.4.2, S5.1.1.2, S5.1.2.1, S5.2.3.2, S5.3.1.1 | demo, inspection, scripted wasmtest, unit test, vibe-check | Flash check PASSED; `nopads.json`; contrast table 8.2; MOTION CALM; SHIFT latch; SURE? / UNDO; review R01 - R24 fixed. Open: mascot on every page (OI-13); manual not yet checked (B11). | in progress, owner |
+| **B16** | Accessibility of the instrument's UI and of the documents is a first-class non-functional requirement | REQ-UI-001, REQ-PLATFORM-007, REQ-UI-005, REQ-UI-007, REQ-UI-008, REQ-UI-009, REQ-UI-011, REQ-UI-012, REQ-UI-013, REQ-UI-014, REQ-UI-015, REQ-UI-016, REQ-ART-001, REQ-ART-002, REQ-UI-021, REQ-UI-022, REQ-SEQ-021, REQ-UI-023, REQ-DOCS-007, REQ-DOCS-008, NFR-A11Y-001, NFR-A11Y-002, NFR-A11Y-003, NFR-A11Y-004, NFR-A11Y-005, NFR-A11Y-006, NFR-A11Y-008, NFR-A11Y-009, NFR-A11Y-010, NFR-A11Y-011, NFR-A11Y-012, NFR-DOC-001, NFR-DOC-002, NFR-DOC-003, NFR-A11Y-007, NFR-A11Y-013, REQ-PLATFORM-019, REQ-PLATFORM-022, REQ-QA-008, REQ-QA-009, REQ-UI-025, REQ-UI-026, REQ-UI-027, REQ-UI-028, REQ-UI-029, REQ-UI-030 | S0.2.2.1, S0.3.4.1, S1.6.2.1, S1.6.4.5, S2.1.3.1, S2.3.1.1, S2.3.3.1, S2.3.3.2, S2.3.3.3, S2.3.3.4, S2.3.4.1, S2.3.4.2, S2.3.4.3, S2.3.4.4, S2.4.1.1, S3.4.3.1, S3.4.4.1, S3.4.4.2, S5.1.1.2, S5.1.2.1, S5.2.3.2, S5.3.1.1 | demo, inspection, scripted wasmtest, unit test, vibe-check | Flash check PASSED; `nopads.json`; contrast table 8.2; MOTION CALM; SHIFT latch; SURE? / UNDO; review R01 - R24 fixed. Open: mascot on every page (OI-13); manual not yet checked (B11). | in progress, owner |
 
 ## 11. Open issues and validation
 
-Things the swarm cannot close alone. The first table is open (16 Dec 2026, 23 issues); the second is closed with its evidence. Each open issue says what, why it matters, what is needed and who.
+Things the swarm cannot close alone. The first table is open (16 Dec 2026, 23 issues; OI-01 and OI-02 updated 17 Dec); the second is closed with its evidence. Each open issue says what, why it matters, what is needed and who.
 
 ### 11.1 Open
 
 | ID | What | Why it matters | Decision or action needed | Who | Linked to |
 |---|---|---|---|---|---|
-| OI-01 | **Low pass gate reference.** The reference video (https://youtu.be/JX5lGpFxWys) could not be reached from the build environment (YouTube is blocked). The gate is validated by measurement only: attack 1.0 - 2.75 ms, T60 39 ms to 2.16 s, the tail darkens before it fades (`test_lpg`). Nobody has heard it against the reference. | Brief line B03 asks for the closest replication of that recording. This is the largest unverified claim in the product. | Render the A/B WAV (T1.4.3.1.b, with `tools/render`), listen against the video and say slower, faster, darker or brighter. Five constants in `rp_lpg.c` answer it: `T_REL0`, `T_REL_OCT`, `REL_C`, `COMBO_A`, `COMBO_F1`. | Owner (listening); integrator renders | S1.4.3.1, R-02 |
-| OI-02 | **"Rich woody harmonics" and the factory kit.** The 19 sounds and the demo were voiced by reasoning and by level, DC, decay and spread measurement. Nobody has listened. `notes/sound-qa.md` has a 13-point checklist. | Brief line B13 is a matter of taste; only ears can close it. | Audition the kit with the checklist, using the listening files in `build/listen/` (`demo-a01.wav`, `song.wav`, `sounds-tour.wav`); about an hour of tuning afterwards. | Owner | S1.3.2.1, S1.6.3.2, R-14 |
+| OI-01 | **Low pass gate reference.** Updated 17 Dec 2026: the owner supplied the reference as audio, so it has been measured (`notes/reference-analysis.md`) and the gate and the MOTM ACID patch were tuned to it (F1.6.4). A measured match was reached on the open and tail excerpts: Q 4.76 (ref 4.76 and 5.66), roll-off -16.7 dB/oct (ref -16.6), H1 flat to 0.02 dB/oct, harmonic profile 1.2 dB rms, long-term spectrum 1.6 and 3.0 dB rms against a target of 4. The dark (closed) section is in progress: the gate closes 15 - 20 dB where the reference closes 20 - 35, and the long-term spectrum is 6.9 dB rms off (T1.6.4.3.g). Nobody has listened. | Brief line B03 asks for the closest replication of that recording. The numbers are not ears. | Listen to the A/B files `build/listen/motm-ab-open.wav`, `motm-ab-tail.wav`, `motm-ab-dark.wav` (the dark one will change) and say slower, faster, darker or brighter. The constants are in `rp_lpg.c` (`T_REL0`, `T_REL_OCT`, `REL_C`, `COMBO_A`, `COMBO_F1`, `LP_RES_R0`). | Owner (listening); integrator renders | S1.4.3.1, S1.6.4.1, S1.6.4.3, S1.6.4.6, R-02 |
+| OI-02 | **"Rich woody harmonics" and the factory kit.** The 19 original sounds and the demo were voiced by reasoning and by level, DC, decay and spread measurement. Nobody has listened, and the four acid sounds (20 - 23) are not heard either. `notes/sound-qa.md` has a 13-point checklist. | Brief line B13 is a matter of taste; only ears can close it. | Audition the kit with the checklist, using the listening files in `build/listen/` (`demo-a01.wav`, `song.wav`, `sounds-tour.wav`); about an hour of tuning afterwards. | Owner | S1.3.2.1, S1.6.3.2, R-14 |
 | OI-03 | **Look and mascot likeness.** Is the screen "Buchla enough"? Is the opossum right? Screenshots: `build/out/fix1`, `build/out/fix2`, the `ui-tour.json` set. | Brief lines B05 and B06 ask for a look; only the owner approves it. | Approve one screenshot per page and the mascot, or name changes. | Owner | S2.3.2.1, S2.4.1.1 |
 | OI-04 | **Hub submission** needs the owner's account. `fmhub.json` is not written (T5.4.3.1.a). | No submission, no entry to the challenge. | The owner submits, using the checklist (T5.4.3.1.c). | Owner | S5.4.3.1 |
 | OI-05 | **60-second video** needs screen and sound capture and publishing. | The challenge asks for it. | Record and cut it. The shot list and a scripted performance can be prepared (T5.4.4.1.a). | Owner; integrator prepares | S5.4.4.1 |
@@ -3878,6 +4096,10 @@ All functional requirements by domain. The Status column is the status of the re
 | REQ-LPG-006 | The gate shall have resonance (`RP_LPG_RESO`) that stays stable and bounded at every setting. | functional | Should | unit test | S1.4.2.1 | B03 | done |
 | REQ-LPG-007 | Velocity shall scale the strike by `RP_LPG_VEL`. | functional | Should | unit test | S1.4.2.1 | B03 | done |
 | REQ-LPG-008 | The gate's behaviour shall match the owner's reference recording as closely as possible, with a slow vactrol; acceptance is by the owner's listening test. | functional | Must | listening test | S1.4.3.1 | B03 | in progress |
+| REQ-LPG-009 | The supplied reference recording shall be analysed and kept as a table of 19 scored targets with tolerances. | functional | Should | inspection | S1.6.4.1 | B03 | done |
+| REQ-LPG-010 | In LOWPASS the level shall stay flat as the cutoff moves up to RESO about 0.72, with an extra pole for the roll-off. | functional | Must | unit test | S1.6.4.3 | B03 | done |
+| REQ-LPG-011 | The cutoff attack shall creep as the reference does (rms 0.08 oct against 0.2 allowed) and the release shall be fast, then slower. | functional | Should | unit test | S1.6.4.3 | B03 | done |
+| REQ-LPG-012 | In the dark setting the gate shall close 20 dB or more between steps and the ON steps shall swell as in the reference. Open: 15 dB. | functional | Should | unit test | S1.6.4.3 | B03 | in progress |
 
 ### REQ-MOD
 
@@ -3912,6 +4134,8 @@ All functional requirements by domain. The Status column is the status of the re
 | REQ-OSC-013 | The instrument shall have eight tracks; each track is one monophonic voice: oscillator, wavefolder, wood, low pass gate, level, pan, send. | functional | Must | unit test | S1.6.1.1 | B01, B02, B03 | done |
 | REQ-OSC-014 | The firmware shall ship a pool of factory sounds that show the harmonic oscillator, the folder, the wood body and the gate. | functional | Should | demo | S1.6.3.1 | B01, B13 | done |
 | REQ-OSC-015 | The factory kit and the demo A01 shall be voiced against measured targets and then judged by the owner's ears. | functional | Should | listening test | S1.6.3.2 | B02, B13 | done |
+| REQ-OSC-016 | `RP_SERIES` shall add sine partials 9 to 512 continuing the 1/k series, band-limited and following TILT; at 0 the output is bit-identical. | functional | Must | unit test | S1.6.4.2 | B02, B03 | done |
+| REQ-OSC-017 | The factory pool shall be appended with sounds 20 - 23 (ACID 292, ACID COMBO, ACID SLOW, MOTM ACID) and patterns A03 and A04. | functional | Should | unit test | S1.6.4.4 | B01, B03 | done |
 
 ### REQ-PLATFORM
 
@@ -3953,6 +4177,7 @@ All functional requirements by domain. The Status column is the status of the re
 | REQ-QA-007 | The audio engine shall be reviewed by a separate agent and every finding shall get a resolution. | compliance | Should | inspection | S5.2.3.1 | B08, B15 | done |
 | REQ-QA-008 | The user interface shall be reviewed by a separate agent against the UI guide and NFR-A11Y; every finding is fixed or listed. | compliance | Should | inspection | S5.2.3.2 | B08, B16 | done |
 | REQ-QA-009 | A script shall measure the flash rate of the animated parts: at most 2 cycles in any second in MOTION FULL and 1 in the run in CALM. | accessibility | Must | scripted wasmtest | S0.3.4.1 | B06, B16 | done |
+| REQ-QA-010 | The build shall render A/B listening files of the reference against ours (open, tail, dark), a sweep and A04, for the owner to judge. | usability | Should | listening test | S1.6.4.6 | B03 | in progress |
 
 ### REQ-SEQ
 
@@ -4016,4 +4241,5 @@ All functional requirements by domain. The Status column is the status of the re
 | REQ-UI-027 | SHIFT shall latch, with a chip, so that no two buttons are held. | accessibility | Must | scripted wasmtest | S2.3.4.4 | B16 | done |
 | REQ-UI-028 | The KEYS page shall show a touch keyboard that plays notes. | accessibility | Should | scripted wasmtest | S2.3.3.4 | B12, B16 | done |
 | REQ-UI-029 | Destructive actions shall ask SURE? within 3 s, and one UNDO shall restore the state before the last one. | accessibility | Should | scripted wasmtest | S3.4.4.2 | B04, B16 | done |
+| REQ-UI-030 | SOUND · SCAN shall offer SERIES on F2 by encoder and touch alone, state it in words and in %, and list it in HOME. | accessibility | Should | scripted wasmtest | S1.6.4.5 | B02, B16 | done |
 

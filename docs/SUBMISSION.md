@@ -19,7 +19,7 @@
 
 **Name:** THE RED PANEL
 
-**One line:** A West Coast voice for VIBE FM: harmonic oscillator, slow-vactrol low pass gate, an 8 × 8 pad-toggled matrix, a Digitakt-style sequencer with song mode, a spring reverb and an LA-2A-style leveller.
+**One line:** A West Coast voice for VIBE FM: harmonic oscillator, slow-vactrol low pass gate, an 8 × 8 pad-toggled matrix, a Digitakt-style sequencer with song mode, a spring reverb and an LA-2A-style leveller. 23 factory sounds, including a measured acid / MOTM patch with true additive sawtooth partials, and four patterns.
 
 **VIBE features used:** 480 × 320 screen with touch and tappable tabs; 16 RGB pads (trigs, route toggles, patterns, mutes); four encoders, A, B and DATA; FOCUS (everything reachable with one knob and one button, no pads needed); the DAW's song position, loops and tempo; host parameters, mixer and the Editor; project storage; MIDI (bend, pressure, CC, pedal); two-flow audio.
 

@@ -84,6 +84,8 @@ enc(E2, 6); w(2.4); shot("play-edited")
 enc(EB, 1); enc(EB, 1); shot("play-browse")
 w(2.4); shot("play-browse-chip")
 touch(UNDO_X, 207); w(2.4); shot("play-browse-undone")
+# ---- SERIES (acid tuning): SOUND, SCAN tab, F2 SERIES, encoder 1 to the top (last, so no other picture shows the edit)
+btn(K1); tab(1, 5); btn(F2); enc(E1, 100); shot("sound-series")
 
 json.dump({"about": "THE RED PANEL operator manual screenshots (docs/manual-shots/gen_shots.py)",
            "seconds": round(t[0] + 0.5, 2), "steps": steps}, open(sys.argv[1], "w"), indent=0)
