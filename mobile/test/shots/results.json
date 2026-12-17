@@ -54,7 +54,7 @@
   "ok": true,
   "info": {
    "peak": 0.2732,
-   "rms": 0.03859
+   "rms": 0.04122
   }
  },
  {
@@ -66,8 +66,8 @@
   "name": "PLAY: the demo pattern sounds",
   "ok": true,
   "info": {
-   "peak": 0.5839,
-   "rms": 0.10504
+   "peak": 0.5875,
+   "rms": 0.10575
   }
  },
  {
@@ -121,11 +121,30 @@
   "ok": true,
   "info": {
    "files": [
+    "rp/p38.bin",
+    "rp/p46.bin",
+    "rp/p48.bin",
     "rp/p02.bin",
+    "rp/p33.bin",
+    "rp/p41.bin",
+    "rp/head.bin",
+    "rp/p36.bin",
+    "rp/p35.bin",
     "rp/p03.bin",
+    "rp/p39.bin",
+    "rp/p32.bin",
+    "rp/p49.bin",
+    "rp/p50.bin",
+    "rp/p34.bin",
+    "rp/p43.bin",
+    "rp/p47.bin",
     "rp/p00.bin",
+    "rp/p40.bin",
+    "rp/p44.bin",
     "rp/p01.bin",
-    "rp/head.bin"
+    "rp/p37.bin",
+    "rp/p45.bin",
+    "rp/p42.bin"
    ],
    "vsBefore": 0,
    "vsFactory": 0.0305
@@ -142,7 +161,7 @@
   "name": "status (info)",
   "ok": true,
   "info": {
-   "cpu": 0.5,
+   "cpu": 0.6,
    "underruns": 0,
    "buffer": 2048
   }

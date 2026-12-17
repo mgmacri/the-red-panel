@@ -221,6 +221,7 @@ button { font: inherit; color: inherit; }
   <button class="pill" id="helpClose" type="button">CLOSE</button>
   <button class="pill red" id="resetBtn" type="button">RESET PROJECT…</button>
   <p id="storeInfo" style="font-size:12px;color:#9C8A70"></p>
+  <p id="buildInfo" style="font-size:12px;color:#9C8A70"></p>
 </div></div>
 
 <div class="ov" id="confirm"><div class="box">
@@ -354,7 +355,7 @@ function diag() {
     'crossOriginIsolated: ' + (typeof crossOriginIsolated === 'undefined' ? 'n/a' : crossOriginIsolated),
     'AudioContext: ' + (typeof (window.AudioContext || window.webkitAudioContext)),
     'audio state: ' + (actx ? actx.state : 'none') + ', running: ' + running + ', ready: ' + ready + ', faulted: ' + faulted,
-    'sampleRate: ' + meter.sampleRate, 'buffer: ' + meter.bufferSize, 'storage: ' + meter.storage,
+    'build: ' + buildId, 'sampleRate: ' + meter.sampleRate, 'buffer: ' + meter.bufferSize, 'storage: ' + meter.storage,
     'screen: ' + innerWidth + 'x' + innerHeight + ' @' + devicePixelRatio,
     'error: ' + (lastError ? (lastError.name + ': ' + lastError.message) : 'none'),
     'stack: ' + (lastError && lastError.stack ? String(lastError.stack).slice(0, 800) : '')
@@ -379,18 +380,21 @@ function explainInstantiate(e) {
   if ((typeof WebAssembly === 'object' && e instanceof WebAssembly.CompileError) || /compile|unsupported|invalid/i.test(msg)) return 'The firmware file is damaged, or this browser cannot run this kind of WebAssembly (it may be too old). (' + msg + ')';
   return 'WebAssembly refused to start the firmware: ' + msg;
 }
+var wasmBytes = null, buildId = '?';
 var loadPromise = (function () {
   if (typeof WebAssembly !== 'object') {
     var e0 = new Error('WebAssembly is not available');
     phase = 'no-wasm'; lastError = e0;
     return Promise.reject(e0);
   }
-  return fetch('red-panel.wasm').then(function (r) {
+  return fetch('red-panel.wasm?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
     if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { fetchFail: true });
     return r.arrayBuffer();
   }, function (e) { throw Object.assign(new Error(String(e && e.message || e)), { fetchFail: true }); })
   .then(function (bytes) {
     phase = 'instantiate';
+    wasmBytes = bytes;
+    try { var u = new Uint8Array(bytes), h = 2166136261; for (var i = 0; i < u.length; i++) { h ^= u[i]; h = Math.imul(h, 16777619); } buildId = ('0000000' + (h >>> 0).toString(16)).slice(-8) + ' / ' + u.length; } catch (e) { }
     return WebAssembly.instantiate(bytes, imports);
   }).then(function (res) {
     inst = res.instance; X = inst.exports;
@@ -862,6 +866,7 @@ if (actx) actx.onstatechange = null;
 
 /* ---------- help, reset, errors ---------- */
 $('infoBtn').addEventListener('click', function () {
+  $('buildInfo').textContent = 'Firmware build: ' + buildId;
   $('storeInfo').textContent = 'Saved on this phone: ' + files.size + ' file(s), ' + (meter.storage.indexOf('local') === 0 ? 'kept between visits.' : 'kept only until you close the page (this browser blocks storage).');
   $('help').classList.add('on');
 });
@@ -869,8 +874,17 @@ $('helpClose').addEventListener('click', function () { $('help').classList.remov
 $('resetBtn').addEventListener('click', function () { $('confirm').classList.add('on'); });
 $('confNo').addEventListener('click', function () { $('confirm').classList.remove('on'); });
 $('confYes').addEventListener('click', function () {
+  /* Restart the firmware in place: a page reload is not reliable inside an embedded page, and may bring a cached copy back. */
+  var wasRunning = running;
+  running = false;
   clearStore();
-  try { location.reload(); } catch (e) { toast('Deleted. Close and reopen the page.'); }
+  $('confirm').classList.remove('on'); $('help').classList.remove('on');
+  WebAssembly.instantiate(wasmBytes, imports).then(function (res) {
+    inst = res.instance; X = inst.exports;
+    blockWrites = false; faulted = false; ready = false;
+    if (actx) { X.vibe_wasm_init(actx.sampleRate); ready = true; running = wasRunning; }
+    toast('Factory project loaded.');
+  }, function (e) { fault(e); });
 });
 $('errReload').addEventListener('click', function () { try { location.reload(); } catch (e) { } });
 $('copyDiag').addEventListener('click', function () {

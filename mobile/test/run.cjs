@@ -228,8 +228,7 @@ async function startPlayer(page, cdp) {
     // reset project through the page's own dialog
     await page.click('#infoBtn'); await page.click('#resetBtn'); await sleep(150);
     await page.screenshot({ path: path.join(OUT, '15-portrait-reset-confirm.png') });
-    await Promise.all([page.waitForNavigation(), page.click('#confYes')]);
-    await startPlayer(page, cdp);
+    await page.click('#confYes'); await sleep(1200);   /* the firmware restarts in place, no reload */
     const valsReset = await region(page, 10, 215, 460, 67);
     check('reset project restores the factory values', diff(valsReset, factory) < 0.01, { vsFactory: +diff(valsReset, factory).toFixed(4) });
 
@@ -271,7 +270,7 @@ async function startPlayer(page, cdp) {
       const c2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
       const p2 = await c2.newPage();
       const errs = []; p2.on('pageerror', (e) => errs.push(String(e)));
-      await p2.route('**/red-panel.wasm', (r) => r.fulfill({ status, body, contentType: 'application/wasm' }));
+      await p2.route('**/red-panel.wasm*', (r) => r.fulfill({ status, body, contentType: 'application/wasm' }));
       await p2.goto(url);
       await p2.waitForSelector('#err.on', { timeout: 10000 });
       const txt = await p2.evaluate(() => document.getElementById('errTitle').textContent + ' | ' + document.getElementById('errText').textContent + ' | ' + document.getElementById('errBrowser').textContent);
