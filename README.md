@@ -19,6 +19,8 @@ checked by measurement and tests; nobody has listened to it yet. See `docs/OPERA
 git clone https://github.com/Vibe-FM-SDK/vibe-fm-sdk sdk     # the SDK is not vendored (pinned in CI: bf4b58f)
 pip install ziglang==0.13.0                                   # Zig 0.13.0; or a `zig` on your PATH
 printf '#!/bin/sh\nexec python3 -m ziglang "$@"\n' > ~/bin/zig && chmod +x ~/bin/zig   # … as a command named zig
+# also needed: Python 3 (standard library only) and a host C compiler (cc: clang or gcc) – the factory content is built
+# from text with the firmware's own code (data/factory, docs/CONTENT.md)
 sh tools/build.sh                                             # -> build/red-panel.wasm + build/red-panel.zip
 sh tools/build.sh check                                       # … and the SDK's vibe-check on it
 ```
@@ -37,7 +39,8 @@ sh tools/build.sh emu                # build, check, then the device in the brow
 ## Test
 
 ```sh
-sh tools/test.sh                     # native unit tests (ASan/UBSan), warnings, build + vibe-check, scripted performances
+sh tools/test.sh                     # native unit tests (ASan/UBSan), warnings, content guard + export, build + vibe-check,
+                                     # scripted performances
 sh tools/test.sh --native            # the unit tests only (needs clang or gcc, no Zig)
 sh tools/test.sh --skeleton          # the platform skeleton with stub modules (tests/stubs)
 node sdk/tools/wasmtest.mjs build/red-panel.wasm tests/scripts/play.json out/    # one script by hand: audio.wav + PNGs
@@ -56,10 +59,13 @@ firmware/red-panel/      the firmware (folder name = firmware id); every *.c her
   rp_seq.c rp_edit.c     the sequencer and its editing
   rp_spring.c rp_comp.c  the two effects
   rp_ui*.c               the display and the controls
+  rp_factory.c           loads the factory project; the content itself is data (below)
+data/factory/            the factory sounds, patterns, demo song and fresh-project settings, as text (docs/CONTENT.md)
 tests/native/            unit tests (host compiler + the SDK's own vd_* maths)
 tests/scripts/           wasmtest scripts: boot, play, tour, torture …
 tests/stubs/             stand-ins for modules, for private builds and unit tests
-tools/                   build.sh, test.sh, private-build.sh
+tests/fixtures/          test data (tests never read data/factory, except the tests of the content itself)
+tools/                   build.sh, test.sh, private-build.sh; factory/ = the content pipeline and its guard
 docs/  notes/  art/      requirements and manual; one note per module; the artwork's sources
 sdk/                     the VIBE FM SDK – a clone or a link, never edited, not part of this repository
 ```

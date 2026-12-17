@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# THE RED PANEL – CI: native unit tests (ASan/UBSan), the wasm build, vibe-check and the scripted performances.
+# THE RED PANEL – CI: the factory content, native unit tests (ASan/UBSan), the content guard, the wasm build, vibe-check
+# and the scripted performances.
 # Everything is in tools/test.sh; this file only prepares the machine. The SDK is not vendored: it is cloned at a pinned commit.
 name: ci
 on:
@@ -41,7 +42,10 @@ jobs:
         with:
           node-version: 22
 
-      - name: Test (native, build, vibe-check, scripts)
+      - name: The factory content (data/factory -> build/gen/rp_factory_data.c through the firmware's own writer; ADR 0026)
+        run: python3 tools/factory/factory.py build
+
+      - name: Test (native, content guard and export, build, vibe-check, scripts)
         run: sh tools/test.sh
 
       - name: The firmware

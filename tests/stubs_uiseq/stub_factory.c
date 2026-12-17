@@ -20,6 +20,12 @@ void rp_factory_sound(int i, rp_sound *s)
   strncpy(s->name, rp_factory_sound_name(i), sizeof s->name - 1);
 }
 void rp_factory_kit(rp_sound kit[RP_TRACKS]) { for (int t = 0; t < RP_TRACKS; t++) rp_factory_sound(t, &kit[t]); }
+void rp_factory_blank(rp_pattern *p)                 /* the empty pattern rp_edit.c's rp_pattern_init asks for (ADR 0026) */
+{
+  rp_factory_kit(p->sound);
+  p->length = 16; p->swing = 50; p->scale = 4; p->bpm = 108.0f;
+  for (int t = 0; t < RP_TRACKS; t++) { p->seq[t].length = 16; p->seq[t].scale = 4; }
+}
 static void trig(int t, int s, int note, int flags, int cond)
 {
   rp_step *st = &RP.pat[0].seq[t].step[s];
@@ -59,4 +65,5 @@ void rp_factory_load(void)
   memcpy(RP.song, SONG, sizeof SONG); RP.song_len = 7;
   RP.mute = 0x20;
   for (int f = 0; f < RP_FX_COUNT; f++) RP.fx[f] = RP_FX_PARAM[f].def;
+  RP.bpm = 112.0f; RP.keys.arp_octaves = 1; RP.keys.arp_gate = 50; RP.keys.arp_rate = 3;   /* rp_core_init set these before ADR 0026 */
 }

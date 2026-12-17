@@ -2,13 +2,13 @@
  * THE RED PANEL – tools/factory/extract.c: ONE-OFF. Kept for the record of ADR 0026; not part of the build or the tests.
  *
  * It moved the factory content out of C, mechanically, so that nothing was typed by hand: it is linked with the LAST
- * rp_factory.c that built content in code (git: the commit before ADR 0026), runs it as a fresh boot does, and prints
+ * rp_factory.c that built content in code (git 8ccd626, the last commit before ADR 0026), runs it as a fresh boot does, and prints
  * what it built as an ops listing (rp_ops.h) – the sound library, the empty pattern and the whole project. Then
  *   python3 tools/factory/factory.py import <ops> data/factory
  * wrote the text files in data/factory/. It also writes the fresh project (RP) and the sound pool as raw bytes, the
  * reference for the bit-identity check of the change (docs/CONTENT.md, "How the move was checked").
  *
- *   build (against the old firmware, e.g. a `git worktree` of the commit before ADR 0026 in $OLD):
+ *   build (against the old firmware, e.g. `git worktree add $OLD 8ccd626`):
  *     cc -std=c11 -O1 -I$OLD/sdk/sdk/include -I$OLD/firmware/red-panel -Itools/factory -o build/factory/extract \
  *        tools/factory/extract.c tools/factory/rp_ops.c $OLD/firmware/red-panel/{rp_factory,rp_edit,rp_core,rp_params,
  *        rp_fx_params,rp_seq,rp_voice,rp_mod,rp_keys,rp_osc,rp_lpg}.c tests/native/vd_native.c -lm

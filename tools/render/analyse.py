@@ -269,21 +269,28 @@ TARGET = {0: ("pk", -7.0), 1: ("pk", -7.0), 2: ("pk", -6.0), 3: ("pk", -9.0), 4:
           19: ("pk", -9.0), 20: ("pk", -9.0), 21: ("pk", -9.0)}   # the acid sounds: level with LOG BASS
 
 def autolevel(apply=False):
-    """suggest (and with apply, write into rp_factory.c) the LEVEL that puts each sound on its target"""
+    """suggest (and with apply, write into data/factory/sounds.txt, ADR 0026) the LEVEL that puts each sound on its target"""
     import re
-    nm = names(); src = os.path.join(ROOT, "firmware/red-panel/rp_factory.c"); s = open(src).read()
+    nm = names(); src = os.path.join(ROOT, "data/factory/sounds.txt"); lines = open(src).read().split("\n")
+    def block(name):                                   # the lines of `sound <name>`: [first, end)
+        a = next(k for k, l in enumerate(lines) if l.strip() == "sound " + name)
+        b = next((k for k in range(a + 1, len(lines)) if lines[k] and not lines[k].startswith((" ", "#"))), len(lines))
+        return a, b
+    ia, ib = 0, next(k for k, l in enumerate(lines) if l.startswith("sound "))
+    init_lv = next((float(l.split()[1]) for l in lines[ia:ib] if l.split()[:1] == ["level"]), 0.8)
     for i in range(len(nm)):
         kind, tgt = TARGET[i]
         v = [measure(render_sound(i, n, 0.8), n + nm[i][1]) for n in REG.get(i, (48, 60, 72))]
         now = np.mean([r["peak" if kind == "pk" else "rms"] for r in v])
-        a = s.index('{ "%s",' % nm[i][0]); b = s.index("END }", a); blk = s[a:b]
-        m = re.search(r"\{ RP_LEVEL, ([0-9.]+)f \}", blk); lv = float(m.group(1)) if m else 0.8
+        a, b = block(nm[i][0])
+        k = next((k for k in range(a + 1, b) if lines[k].split()[:1] == ["level"]), None)
+        lv = float(lines[k].split()[1]) if k is not None else init_lv
         new = min(1.0, round(lv * 10 ** ((tgt - now) / 40.0), 2))
         print(f"{i:3d} {nm[i][0]:<11s} {kind} {now:6.1f} -> {tgt:6.1f}: level {lv:.2f} -> {new:.2f}")
         if apply and abs(new - lv) >= 0.015:
-            blk = re.sub(r"\{ RP_LEVEL, [0-9.]+f \}", "{ RP_LEVEL, %.2ff }" % new, blk) if m else blk + "{ RP_LEVEL, %.2ff }, " % new
-            s = s[:a] + blk + s[b:]
-    if apply: open(src, "w").write(s)
+            if k is not None: lines[k] = re.sub(r"level\s+\S+", "level %g" % new, lines[k])
+            else: lines.insert(a + 1, "  level %g" % new)
+    if apply: open(src, "w").write("\n".join(lines))
 
 if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "autolevel":
     autolevel(len(sys.argv) > 2 and sys.argv[2] == "apply")

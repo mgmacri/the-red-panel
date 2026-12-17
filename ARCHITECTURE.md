@@ -29,13 +29,15 @@ red-panel/
     rp_osc.c                 harmonic osc + mod osc + wavefolder + wood                                  [OSC]
     rp_lpg.c                 vactrol low pass gate                                                       [LPG]
     rp_spring.c rp_comp.c rp_fx_params.c   the two effects + their parameter table                       [FX]
-    rp_voice.c rp_mod.c rp_keys.c rp_params.c rp_factory.c   voice glue, mod sources, keyboard, tables   [VOICE]
+    rp_voice.c rp_mod.c rp_keys.c rp_params.c   voice glue, mod sources, keyboard, parameter tables    [VOICE]
+    rp_factory.c rp_factory.h   loads the factory project (no content: see "Content pipeline")       [integrator]
     rp_seq.c rp_edit.c       sequencer engine + editing API                                              [SEQ]
     main.c rp_store.c rp_daw.c   the four callbacks, storage, DAW parameters                             [PLATFORM]
     rp_ui.c rp_ui_pages.c    UI core, widgets, PLAY/SOUND/GATE/KEYS/FX pages                             [UI-CORE]
     rp_ui_seq.c rp_ui_matrix.c   SEQ and MATRIX pages                                                    [UI-SEQ]
     rp_mascot.c              the opossum (rpw_possum); art/render.js replays its drawing block as SVG    [ART]
     firmware.json icon.png
+  data/factory/              THE FACTORY CONTENT as text: sounds, empty pattern, patterns, song, settings (docs/CONTENT.md)
   sdk -> ../sdk              the VIBE FM SDK (read sdk/AGENTS.md, sdk/UI-GUIDE.md, sdk/sdk/include/*.h; NEVER edit it)
   tests/native/              native unit tests (host clang + the SDK's own vd_* maths) + their stubs
   tests/stubs/               PLATFORM's stand-ins for every other module (skeleton build, test_store)
@@ -43,8 +45,12 @@ red-panel/
   tests/stubs_uiseq/         UI-SEQ's native page test (test.sh) + private-build stubs
   tests/stubs_art/           ART's mascot test (test_art.c) + a sheet-drawing test firmware
   tests/scripts/             wasmtest scripts (scripted performances -> WAV + PNG, optional "expect")
+  tests/fixtures/            test data: .rpf patterns, factory/ (the test project of native tests), project/ (of scripts)
+  tests/content/             the content export test (a project the firmware saved -> text -> the same bytes)
   tools/build.sh             build [check|emu]
-  tools/test.sh              EVERY test in one go: native tests, wasm32 warning check, build + vibe-check, scripts
+  tools/test.sh              EVERY test in one go: native tests, wasm32 warning check, content guard + export, build +
+                             vibe-check, scripts
+  tools/factory/             the content pipeline: factory.py (text), rpfac.c (the firmware's own store writer), guard.sh
   tools/private-build.sh     a private wasm of a subset of files (+ stubs)
   art/                       the icon / mascot sources and previews (art/test.sh = the mascot test)
   docs/                      SRS, operator manual, ADRs, playbook artefacts
@@ -83,6 +89,39 @@ red-panel/
 6. Do not create git commits; the integrator commits.
 7. Be original: model circuits and behaviours, do not copy code or artwork from products. Buchla, Verbos, Make Noise,
    Teletronix / LA-2A, Elektron / Digitakt are named only as inspirations in comments and docs.
+
+## Content pipeline (ADR 0026)
+
+Content and default settings are data, never C code (`CLAUDE.md` rule 1). A firmware package cannot ship data files
+(only `.wasm`, `.json`, `icon.png`, `editor/`), and a fresh install has an empty store, so the data travels inside the
+`.wasm` as the firmware's own store files, and loads through the same loader as a saved project:
+
+```
+data/factory/*.txt                    sounds.txt, blank.txt, project.txt, patterns/<slot>.txt (text, by name)
+   │ tools/factory/factory.py         checks every name against the firmware's tables (rpfac names), resolves defaults
+   ▼
+ops listing (plain numbers)
+   │ build/factory/rpfac pack         a host program linked with firmware/red-panel/rp_store.c: ITS writer
+   ▼
+rp/head.bin rp/pNN.bin                kinds 1 and 2, the same bytes a saved project has
+rp/sounds.bin rp/blank.bin            kinds 3 (sound library) and 4 (empty pattern), never written to a card
+   │ factory.py                       bytes -> a const C table
+   ▼
+build/gen/rp_factory_data.c           generated, never edited, never committed (build/ is ignored)
+   │ compiled into the .wasm (tools/build.sh links it beside the firmware's files)
+   ▼
+rp_core_init → rp_factory_load        library + empty pattern, every slot empty, then rp_store_load_files():
+                                      the loader of rp_store_load(), over the embedded files → RP
+rp_store_init                         a saved project, if there is one, loads over it (as before)
+
+The way back:  a saved store (folder, or the phone player's localStorage as JSON)
+   → rpfac dump (rp_store.c's loader) → factory.py export → text in the data/factory format
+```
+
+The tests never read `data/factory`, except the two tests of the content itself (`test_content`: round trip and the
+pin; `test_factory`: how it sounds) and `tests/scripts/play.json`. Native tests start from `tests/fixtures/factory`,
+scripts from `tests/fixtures/project`. `tools/factory/guard.sh` (run by `tools/test.sh`) fails when content comes back
+into C. How to change content: [`docs/CONTENT.md`](docs/CONTENT.md).
 
 ## Signal flow (audio flow, per chunk ≤ 32 frames)
 

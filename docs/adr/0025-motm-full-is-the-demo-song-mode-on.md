@@ -13,7 +13,7 @@
 
 The owner pressed PLAY on a fresh project and heard the old demo groove, A01 "POSSUM STRUT", not MOTM FULL. ADR 0024 had left song mode off and kept A01 to A04, so PLAY looped A01. The owner said: "Strip all that shit out I don't like the song as a demo motm is the new demo".
 
-The owner also ruled that content must not be hard-coded (repository `CLAUDE.md`, rule 1). The factory content is still C code in `rp_factory.c`. This change does not fix that; it must not make it worse.
+The owner also ruled that content must not be hard-coded (repository `CLAUDE.md`, rule 1). The factory content is still C code in `rp_factory.c`. This change does not fix that; it must not make it worse. (Fixed on 17 Dec 2026 by ADR 0026: the content, song mode on and BPM/PAT on are now data in `data/factory/`.)
 
 What the firmware already does, read from the code (`rp_seq.c`, `rp_ui_seq.c`):
 
@@ -43,7 +43,7 @@ What the firmware already does, read from the code (`rp_seq.c`, `rp_ui_seq.c`):
 | The sequencer coverage of the old demo patterns is kept, from fixture data | Four fixture files are new test data to maintain |
 | All 29 sounds, C01 – D03 and the song render bit-identical to the last commit; the new A01 renders identical to the old A04 | Projects saved before this change keep their old A01 to A04 and song mode off. Only a fresh project shows the change |
 | | The header shows `EDITED` under MOTM ACID while the song plays, because the song's bass level differs from the factory sound |
-| | The factory content is still C code (`CLAUDE.md` rule 1 is broken by `rp_factory.c`, OI-40). Moving it to data files is the follow-up |
+| | The factory content is still C code (`CLAUDE.md` rule 1 is broken by `rp_factory.c`, OI-40). Moving it to data files is the follow-up. Done: ADR 0026, OI-40 closed |
 
 ## What ADR 0024 still says
 

@@ -107,8 +107,6 @@ void rp_core_init(void)
   memset(cc_wait, 0, sizeof cc_wait);
   ST.cued = -1; ST.song_row = -1;
   for (int t = 0; t < RP_TRACKS; t++) ST.step[t] = -1;
-  RP.bpm = 112.0f;
-  RP.keys.arp_octaves = 1; RP.keys.arp_gate = 50; RP.keys.arp_rate = 3;
-  rp_factory_load();
+  rp_factory_load();                   /* every setting of a fresh project: data/factory/project.txt (ADR 0026) */
   ST.bpm = RP.bpm;
 }

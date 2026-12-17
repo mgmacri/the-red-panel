@@ -1,0 +1,7 @@
+{ "about": "Content export (tools/test.sh, docs/CONTENT.md): the factory project, edited as a person would through the DAW's parameters (track 1's first two parameters), then the host's SAVE. tools/test.sh runs it with a store folder, exports what the firmware saved to text (factory.py export) and builds that text again: every saved file must come back byte for byte. The factory project is the input on purpose: it is the busiest project there is; nothing here checks a musical value.",
+  "factory": true,
+  "seconds": 1,
+  "steps": [
+    { "t": 0.10, "ev": [10, 0, 0, 0.3] },
+    { "t": 0.15, "ev": [10, 1, 0, 0.7] },
+    { "t": 0.50, "ev": [18, 0, 0, 0] } ] }

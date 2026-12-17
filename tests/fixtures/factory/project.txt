@@ -1,0 +1,43 @@
+# THE RED PANEL – TEST DATA, not factory content (CLAUDE.md rule 1: tests never depend on factory content).
+# tests/fixtures/factory/ is the project every native test that links rp_factory.c starts from (tests/native/run.sh
+# builds it with tools/factory/factory.py into build/gen/test/rp_factory_data.c). Same format as data/factory
+# (docs/CONTENT.md). Changing data/factory does not change any test; change this folder only for a test's sake.
+# project.txt – a fresh test project: every pattern empty, song mode off, no song.
+
+tempo 120
+tempo_per_pattern off
+song_mode off
+song_loop off
+metronome off
+mute -
+solo -
+open A01
+view_track 1
+view_follow off
+view_matrix 0 0
+
+fx spring_mix 0.5
+fx spring_decay 0.55
+fx spring_tone 0.5
+fx spring_drip 0.4
+fx comp_peak 0.44
+fx comp_gain 0
+fx comp_mode 0
+fx comp_on 1
+fx master 0.88
+
+arp off
+arp_mode 0
+arp_rate 3
+arp_octaves 1
+arp_gate 50
+hold off
+octave 0
+transpose 0
+preset 0
+legato off
+midi_mode OMNI
+motion FULL
+
+song_length 0
+empty_row A01 1

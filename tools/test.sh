@@ -4,7 +4,9 @@
 #
 #   sh tools/test.sh                 1. native unit tests (ASan/UBSan): tests/native/test_*.c AND tests/stubs_*/test_*.c
 #                                    (UI-SEQ's page test, ART's mascot test)   2. warning check for the real target
-#                                    3. tools/build.sh check (build + vibe-check)   4. every tests/scripts/*.json
+#                                    (with the generated factory table)   3. the content guard (tools/factory/guard.sh)
+#                                    4. the content export (a project the firmware saved -> text -> the same bytes)
+#                                    5. tools/build.sh check (build + vibe-check)   6. every tests/scripts/*.json
 #   sh tools/test.sh --skeleton      the same against PLATFORM's skeleton (main / core / store / daw + tests/stubs),
 #                                    for when the other modules do not link yet
 #   sh tools/test.sh --native        step 1 only
@@ -14,7 +16,8 @@
 #     *   sh tests/native/run.sh tests/native/test_x.c firmware/red-panel/rp_x.c [more .c]
 # (a trailing backslash continues it on the next comment line). If it needs something else, add ONE line to
 # native_table below – the table wins over the header.
-# SCRIPTS: any tests/scripts/<name>.json runs; an optional "expect" in it is checked:
+# SCRIPTS: any tests/scripts/<name>.json runs, from the test project tests/fixtures/project (loaded as a saved project;
+# "factory": true in a script runs it on the factory project instead); an optional "expect" in it is checked:
 #     "expect": { "min_rms": 0.002, "shots": ["boot"], "distinct_shots": 5 }
 # Always checked: no NaN, peak <= 1.0, no crash.
 set -u
@@ -75,14 +78,53 @@ run_warnings() {
   tally "wasm32 warning check"
 }
 
+run_guard() {
+  echo "== content guard: no content in C, the data rebuilds to the same bytes (ADR 0026)"
+  begin
+  if sh tools/factory/guard.sh > "$LOG/guard.log" 2>&1; then ok "content guard: $(tail -n 1 "$LOG/guard.log")"
+  else bad "content guard (build/test-logs/guard.log)"; grep -vE '^  ok' "$LOG/guard.log" | head -n 20 | sed 's/^/        /'; fi
+  tally "content guard"
+}
+
+# a project MADE ON THE INSTRUMENT becomes data: the wasm edits the factory project through the DAW parameters and saves
+# it into a store folder; factory.py exports that to text and builds the text again: every saved file, byte for byte
+run_export() {
+  echo "== content export: a project saved by the firmware -> text -> the same bytes (docs/CONTENT.md)"
+  begin
+  W=build/content-export; rm -rf "$W"; mkdir -p "$W"
+  if [ ! -f build/red-panel.wasm ] && ! sh tools/build.sh > "$LOG/export-build.log" 2>&1; then bad "content export: no build"; tally "content export"; return; fi
+  node -e 'const fs = require("fs"), j = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); j.store = "store";
+    fs.writeFileSync(process.argv[2], JSON.stringify(j))' tests/content/edit-and-save.json "$W/script.json"
+  CHANGED=0
+  if node sdk/tools/wasmtest.mjs build/red-panel.wasm "$W/script.json" "$W" > "$LOG/export.log" 2>&1; then
+    for f in "$W"/store/rp/*.bin; do cmp -s "$f" "build/gen/factory/rp/$(basename "$f")" || CHANGED=1; done
+  fi
+  if [ "$CHANGED" = 1 ] && python3 tools/factory/factory.py verify-export "$W/store" >> "$LOG/export.log" 2>&1; then
+    ok "content export: $(tail -n 1 "$LOG/export.log" | sed 's/^ *//')"
+  else bad "content export (build/test-logs/export.log; the edit must change a saved file: changed=$CHANGED)"; tail -n 8 "$LOG/export.log" | sed 's/^/        /'; fi
+  tally "content export"
+}
+
 run_scripts() {
   WASM="$1"
   echo "== scripted performances ($WASM)"
   begin
+  # every script starts from the TEST project tests/fixtures/project, loaded as a saved project (CLAUDE.md rule 1),
+  # except a script that says "factory": true – a test OF the factory project (play.json: PLAY plays the demo)
+  FIXSTORE=build/wasmtest/.fixture-store
+  if ! python3 tools/factory/factory.py store tests/fixtures/project "$FIXSTORE" --library tests/fixtures/factory > "$LOG/fixture-store.log" 2>&1; then
+    bad "scripts: the test project does not build (build/test-logs/fixture-store.log)"; tally "scripted performances"; return
+  fi
   for S in tests/scripts/*.json; do
     [ -f "$S" ] || continue
     N=$(basename "$S" .json); OUT="build/wasmtest/$N"; rm -rf "$OUT"; mkdir -p "$OUT"
-    if ! node sdk/tools/wasmtest.mjs "$WASM" "$S" "$OUT" > "$OUT/result.json" 2> "$LOG/script-$N.log"; then
+    if ! node -e 'const j = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); process.exit(j.factory === true ? 0 : 1)' "$S"; then
+      cp -R "$FIXSTORE" "$OUT/store"
+      node -e 'const fs = require("fs"), j = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); j.store = "store";
+        fs.writeFileSync(process.argv[2], JSON.stringify(j))' "$S" "$OUT/script.json"
+      RUN="$OUT/script.json"
+    else RUN="$S"; fi
+    if ! node sdk/tools/wasmtest.mjs "$WASM" "$RUN" "$OUT" > "$OUT/result.json" 2> "$LOG/script-$N.log"; then
       bad "script $N: crashed (build/test-logs/script-$N.log)"; tail -n 5 "$LOG/script-$N.log" | sed 's/^/        /'; continue
     fi
     if MSG=$(node -e '
@@ -148,7 +190,10 @@ case "$MODE" in
     else bad "skeleton build / vibe-check (build/test-logs/build.log)"; grep -E '✗|error|FAILED' "$LOG/build.log" | head -n 20 | sed 's/^/        /'; tally "build + vibe-check"; fi ;;
   full)
     run_native
-    run_warnings firmware/red-panel/*.c
+    python3 tools/factory/factory.py build > "$LOG/factory-build.log" 2>&1 || true
+    run_warnings firmware/red-panel/*.c build/gen/rp_factory_data.c
+    run_guard
+    run_export
     echo "== build + vibe-check"
     begin
     if sh tools/build.sh check > "$LOG/build.log" 2>&1 && grep -q 'PASSED' "$LOG/build.log"; then

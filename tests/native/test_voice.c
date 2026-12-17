@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Native tests of rp_voice.c, rp_params.c and rp_factory.c (with rp_mod.c and rp_keys.c linked in for the torture):
  * mapping round trips and format strings, the matrix, locks, strike / velocity, portamento, pan law, idle voices,
- * click-free all_off, the factory sounds and patterns (A01 the MOTM loop, song mode on; the removed demo groove from
- * its fixture file tests/fixtures/possum-strut.rpf), and 30 s of random events with no NaN; the appended noise and
+ * click-free all_off, the sound library and a fresh project as rp_factory.c loads them from the TEST project
+ * tests/fixtures/factory (ADR 0026; the factory content itself is test_factory's subject); the removed demo groove from
+ * its fixture file tests/fixtures/possum-strut.rpf, and 30 s of random events with no NaN; the appended noise and
  * function generator (bit-identical when unused, the noise's level law and VCA, FG -> PITCH sample-accurate to a
  * 226 -> 46 Hz kick sweep, FG -> LPG, ST.fg, a cycling FG keeps its voice awake only while the gate is up).
  *   with the stubs (exact expectations):
@@ -577,7 +578,8 @@ static void all_off(void)
 }
 #endif /* !REAL_DSP */
 
-/* ---- rp_factory.c ---------------------------------------------------------------------------------------------------- */
+/* ---- rp_factory.c, loading the TEST project (tests/fixtures/factory, ADR 0026): the library and a fresh project as the
+ * loader leaves them. The factory content itself is checked by test_factory and test_content. ------------------------ */
 static void factory(void)
 {
   RP_SR = 48000.0f; rp_core_init();
@@ -614,18 +616,18 @@ static void factory(void)
   for (int t = 0; t < 3; t++) CHECK(rp_param_choice(RP_ENV_MODE, kit[t].p[RP_ENV_MODE]) == 0 && rp_map_dec_s(kit[t].p[RP_ENV_DEC]) < 0.1f, "kit %d is percussive", t);
 
   /* the project after load */
-  CHECK(near(RP.bpm, 108.0f, 0.1f) && RP.bpm >= 30.0f && RP.bpm <= 300.0f, "bpm %g", RP.bpm);
+  CHECK(near(RP.bpm, 120.0f, 0.1f), "bpm %g (tests/fixtures/factory/project.txt: 120)", RP.bpm);
   CHECK(RP.keys.arp_octaves >= 1 && RP.keys.arp_octaves <= 4 && RP.keys.arp_gate >= 5 && RP.keys.arp_gate <= 100 && RP.keys.arp_rate <= 7 &&
         RP.keys.arp_mode < RP_ARP_MODES && RP.keys.preset < 4 && !RP.keys.arp_on && !RP.keys.hold, "keys config");
   for (int i = 0; i < RP_FX_COUNT; i++) CHECK(RP.fx[i] >= 0.0f && RP.fx[i] <= 1.0f, "fx %d valid", i);
-  CHECK(!RP.mute && !RP.solo && RP.song_mode && RP.song_len >= 1 && RP.song_len <= RP_SONG_ROWS, "mixer / song state (song mode on: PLAY plays the song)");
+  CHECK(!RP.mute && !RP.solo && !RP.song_mode && RP.song_len == 0, "mixer / song state (the test project: song mode off, no song)");
   for (int r = 0; r < RP.song_len; r++)
     CHECK(RP.song[r].pattern < RP_PATTERNS && RP.song[r].repeats >= 1 && RP.song[r].repeats <= 64 && RP.pat[RP.song[r].pattern].used,
           "song row %d is valid", r);
   for (int i = 0; i < RP_PATTERNS; i++) {
     const rp_pattern *p = &RP.pat[i];
     CHECK(p->length >= 1 && p->length <= 64 && p->swing >= 50 && p->swing <= 80 && p->scale <= 6 && p->bpm >= 30.0f && p->bpm <= 300.0f, "pattern %d header", i);
-    if (i == 0) CHECK(p->used && p->name[0], "A01 is in use and named");
+    CHECK(!p->used && near(p->bpm, 120.0f, 0.01f), "pattern %d is the empty pattern (tests/fixtures/factory/blank.txt)", i);
     for (int t = 0; t < RP_TRACKS; t++) {
       const rp_track_seq *q = &p->seq[t];
       CHECK(q->length >= 1 && q->length <= 64 && q->scale <= 6, "pattern %d track %d length / scale", i, t);
@@ -642,16 +644,6 @@ static void factory(void)
         CHECK(x->note <= 127 && x->vel >= 1 && x->vel <= 127 && x->len >= 1 && x->micro >= -23 && x->micro <= 23 && x->cond < RP_C_COUNT && x->retrig <= 8,
               "pattern %d track %d step %d is valid", i, t, s);
       }
-    }
-  }
-  /* A01, where a fresh project opens: the MOTM loop on track 1, a sound on every track and no trigs on the others */
-  {
-    const rp_pattern *a = &RP.pat[0];
-    CHECK(!strcmp(a->sound[0].name, "MOTM ACID") && (a->seq[0].step[0].flags & RP_ST_TRIG), "A01: MOTM ACID on track 1, a note on the one");
-    for (int t = 0; t < RP_TRACKS; t++) {
-      CHECK(a->sound[t].name[0] && a->sound[t].p[RP_LEVEL] >= 0.4f, "A01 track %d has an audible sound", t);
-      for (int k = 0; k < t; k++) CHECK(strcmp(a->sound[t].name, a->sound[k].name), "A01 tracks %d and %d: one sound twice", k, t);
-      if (t) for (int s = 0; s < RP_STEPS; s++) CHECK(!(a->seq[t].step[s].flags & RP_ST_TRIG) || a->seq[t].step[s].cond == RP_C_FILL, "A01 track %d: drums only on FILL", t);
     }
   }
   /* the removed demo groove (test data now): still a groove in D dorian on the kit */

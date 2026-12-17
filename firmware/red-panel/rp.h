@@ -440,12 +440,12 @@ int   rp_edit_dirty(void);                     void rp_edit_clean(void);
    / .sound[track] is being written. The sequencer copies what it reads and drops the copy if the value was odd or moved. */
 uint32_t rp_edit_gen(int track);
 
-/* ---- rp_factory.c : the factory kit, sounds and demo ------------------------------------------------------------- */
+/* ---- rp_factory.c : serves the factory content, which is DATA (data/factory/, built into build/gen/ by tools/factory) ---- */
 int   rp_factory_sound_count(void);                                /* [*] */
 const char *rp_factory_sound_name(int i);                          /* [*] */
 void  rp_factory_sound(int i, rp_sound *out);                      /* [*] sound i of the pool */
-void  rp_factory_kit(rp_sound kit[RP_TRACKS]);                     /* [*] the default kit (8 distinct West Coast sounds) */
-void  rp_factory_load(void);                                       /* [I] fills RP: pattern A01 a demo that sounds good at once, keys, fx, bpm */
+void  rp_factory_kit(rp_sound kit[RP_TRACKS]);                     /* [*] the empty pattern's kit, from data/factory/blank.txt */
+void  rp_factory_load(void);                                       /* [I] loads the embedded factory project into RP, with the loader that loads a saved one */
 
 /* ---- rp_spring.c / rp_comp.c : the two effects --------------------------------------------------------------------- */
 void  rp_spring_init(float sr);                                    /* [I] */

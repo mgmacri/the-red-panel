@@ -1,0 +1,46 @@
+# THE RED PANEL – TEST DATA, not factory content (CLAUDE.md rule 1). tests/fixtures/project/ is the saved project the
+# scripted performances (tests/scripts/*.json) start from: tools/test.sh writes it as store files with
+# `factory.py store tests/fixtures/project <store> --library tests/fixtures/factory` and the firmware loads it as it
+# loads any saved project. Format: docs/CONTENT.md.
+# project.txt – song mode off: PLAY loops A01, the first demo groove of the old factory (tests/fixtures/possum-strut.rpf).
+
+tempo 108
+tempo_per_pattern off
+song_mode off
+song_loop off
+metronome off
+mute -
+solo -
+open A01
+view_track 1
+view_follow off
+view_matrix 0 0
+
+# the two effects (normalised 0 .. 1)
+fx spring_mix 0.5
+fx spring_decay 0.55
+fx spring_tone 0.5
+fx spring_drip 0.4
+fx comp_peak 0.44
+fx comp_gain 0
+fx comp_mode 0
+fx comp_on 1
+fx master 0.88
+
+# the keyboard (KEYS page)
+arp off
+arp_mode 0
+arp_rate 3
+arp_octaves 1
+arp_gate 50
+hold off
+octave 0
+transpose 0
+preset 0
+legato off
+midi_mode OMNI
+motion FULL
+
+# the song: rows 1 .. song_length are played; every row not listed is the empty row
+song_length 0
+empty_row A01 1

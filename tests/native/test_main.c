@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * THE RED PANEL – native tests of main.c + the command ring (rp_core.c), with the real keys / voice / sequencer / effects
- * and stubs for the oscillator, the gate, the UI, the DAW and the store (below):
+ * and stubs for the oscillator, the gate, the UI and the DAW (below); it starts from the TEST project (tests/fixtures/factory):
  *   sh tests/native/run.sh tests/native/test_main.c firmware/red-panel/main.c firmware/red-panel/rp_core.c \
  *      firmware/red-panel/rp_voice.c firmware/red-panel/rp_mod.c firmware/red-panel/rp_keys.c firmware/red-panel/rp_params.c \
  *      firmware/red-panel/rp_factory.c firmware/red-panel/rp_seq.c firmware/red-panel/rp_edit.c firmware/red-panel/rp_spring.c \
@@ -12,7 +12,7 @@
 #include <stdlib.h>
 #include "rp.h"
 
-/* ---- stubs: the host, the UI, the DAW, the store ---- */
+/* ---- stubs: the host, the UI, the DAW (the store is the real rp_store.c on an empty store: tests/native/host_weak.c) ---- */
 static vibe_transport_info tr;
 const vibe_transport_info *vibe_transport(void) { return &tr; }
 void vibe_notes(int flags) { (void)flags; }
@@ -23,9 +23,6 @@ int  rp_ui_track(void) { return 0; }
 void rp_daw_init(void) {}
 void rp_daw_event(const vibe_event *e) { (void)e; }
 void rp_daw_sync(void) {}
-void rp_store_init(void) {}
-int  rp_store_save(void) { return 0; }
-void rp_store_tick(void) {}
 
 static int fails;
 #define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL %s:%d: ", __func__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -91,7 +88,7 @@ static void t_metronome(void)
   for (int k = 0; k < 4; k++) {
     vibe_on_init(48000.0f);
     RP.bpm = 120.0f; RP.tempo_per_pattern = 0; RP.metronome = 1;
-    RP.song_mode = 0;                                                        /* PLAY loops the pattern built here (the factory has song mode on) */
+    RP.song_mode = 0;                                                        /* PLAY loops the pattern built here, whatever the project's song mode */
     for (int t = 0; t < RP_TRACKS; t++) RP.pat[0].sound[t].p[RP_LEVEL] = 0.0f;   /* only the clicks: no sound may hum (stub gate) */
     for (int t = 0; t < RP_TRACKS; t++) for (int s = 0; s < RP_STEPS; s++) RP.pat[0].seq[t].step[s].flags = 0;
     RP.pat[0].length = (uint8_t)lens[k]; RP.pat[0].per_track = 0; RP.pat[0].scale = 4;

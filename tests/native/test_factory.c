@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * THE RED PANEL – native regression tests of the factory content (rp_factory.c) through the REAL voice, oscillator,
+ * THE RED PANEL – native regression tests of the factory CONTENT (data/factory, ADR 0026) through the REAL voice, oscillator,
  * gate, sequencer and effects: every sound sounds, at a sane level, without DC or clipping; the tables are valid;
  * the plucks answer velocity (level and brightness); the acid sounds (an additive 1/n saw, accent, slide, the resonant
  * sweep, notes/acid.md); the sounds 0-22 bit-identical to what they were. THE DEMO IS MOTM FULL (ADR 0025): a fresh
@@ -14,8 +14,10 @@
  * the removal; they depend on no factory content: the groove is still checked as
  * a real groove (enough tracks, valid conditions and locks, the A:B indices really are 1:2 / 2:2) and its rendered mix
  * still sits in the level windows of notes/sound-qa.md (the leveller is voiced on it); A03's acid line as before.
- *   sh tests/native/run.sh tests/native/test_factory.c tests/fixtures/rp_fixture.c firmware/red-panel/rp_factory.c firmware/red-panel/rp_params.c firmware/red-panel/rp_core.c firmware/red-panel/rp_voice.c firmware/red-panel/rp_mod.c firmware/red-panel/rp_keys.c firmware/red-panel/rp_osc.c firmware/red-panel/rp_lpg.c firmware/red-panel/rp_seq.c firmware/red-panel/rp_edit.c firmware/red-panel/rp_spring.c firmware/red-panel/rp_comp.c firmware/red-panel/rp_fx_params.c
+ *   sh tests/native/run.sh tests/native/test_factory.c build/gen/rp_factory_data.c tests/fixtures/rp_fixture.c firmware/red-panel/rp_factory.c firmware/red-panel/rp_params.c firmware/red-panel/rp_core.c firmware/red-panel/rp_voice.c firmware/red-panel/rp_mod.c firmware/red-panel/rp_keys.c firmware/red-panel/rp_osc.c firmware/red-panel/rp_lpg.c firmware/red-panel/rp_seq.c firmware/red-panel/rp_edit.c firmware/red-panel/rp_spring.c firmware/red-panel/rp_comp.c firmware/red-panel/rp_fx_params.c
  * The measurement tools behind the numbers: tools/render/ (render.c + analyse.py).
+ * The factory content is this test's SUBJECT, so it links the factory's own table (build/gen/rp_factory_data.c); every
+ * other test starts from the test project tests/fixtures/factory (CLAUDE.md rule 1; tests/native/run.sh).
  */
 #include <stdio.h>
 #include <stddef.h>

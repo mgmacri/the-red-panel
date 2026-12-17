@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * Native test of the REAL UI core (rp_ui.c) with the real pages and the real factory pool (polish 2026-12-16):
+ * Native test of the REAL UI core (rp_ui.c) with the real pages and the real sound pool code (polish 2026-12-16), loading the
+ * TEST library tests/fixtures/factory/sounds.txt (tests/native/run.sh; CLAUDE.md rule 1), never data/factory:
  *   - B BROWSES: each detent loads a factory sound into the track (heard at once), the sound from before the first
  *     detent is kept per track, and the UNDO SOUND chip in the legend strip brings it back BIT FOR BIT – after
  *     auditioning (STRIKE, pads, notes, another track's browse); an edit of the browsed sound ends the offer;

@@ -1,0 +1,20 @@
+# THE RED PANEL – TEST DATA, not factory content (CLAUDE.md rule 1: tests never depend on factory content).
+# tests/fixtures/factory/ is the project every native test that links rp_factory.c starts from (tests/native/run.sh
+# builds it with tools/factory/factory.py into build/gen/test/rp_factory_data.c). Same format as data/factory
+# (docs/CONTENT.md). Changing data/factory does not change any test; change this folder only for a test's sake.
+# blank.txt – the empty pattern of the test project (120 bpm, unlike the factory's, so a test that leans
+# on the factory's tempo fails).
+
+length 16
+per_track off
+swing 50
+scale 4
+bpm 120
+track 1 length 16 scale 4 sound BONGO LO
+track 2 length 16 scale 4 sound BONGO HI
+track 3 length 16 scale 4 sound WOODBLOCK
+track 4 length 16 scale 4 sound LOG BASS
+track 5 length 16 scale 4 sound MARIMBA
+track 6 length 16 scale 4 sound KALIMBA
+track 7 length 16 scale 4 sound FOLD LEAD
+track 8 length 16 scale 4 sound DRONE

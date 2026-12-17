@@ -101,6 +101,7 @@ Each story carries all six facets. Each requirement carries type, priority and v
 | `usability` | How easy it is to learn and use | "It plays at once." |
 | `accessibility` | Usable by people with different senses, bodies and minds, and on devices with fewer controls | "State is never shown by colour alone." |
 | `compliance` | A rule from the platform, the hub, a licence or the owner's process | "`vibe-check` ends with PASSED." |
+| `maintainability` | How easily the product is changed: content and configuration in data, one format authority, tests on their own data (added 17 Dec 2026, ADR 0026) | "Factory content is text, loaded like a saved project." |
 | `constraint` | A limit on how we may build it | "No heap, no libc." |
 
 ### 2.3 Priority (MoSCoW)
@@ -156,7 +157,7 @@ The roles are the agent roles in [`ARCHITECTURE.md`](../ARCHITECTURE.md): `INTEG
 | Kind | Grammar | Example | Where defined |
 |---|---|---|---|
 | Functional requirement | `REQ-<DOMAIN>-<nnn>` | `REQ-OSC-001` | SRS section 7 and Appendix A |
-| Non-functional requirement | `NFR-<GROUP>-<nnn>`, group = `PERF`, `RT`, `A11Y`, `DOC`, `USE`, `COMP` | `NFR-A11Y-004` | SRS section 8 |
+| Non-functional requirement | `NFR-<GROUP>-<nnn>`, group = `PERF`, `RT`, `A11Y`, `DOC`, `USE`, `COMP`, `MAINT` | `NFR-A11Y-004` | SRS section 8 |
 | Constraint | `CON-<nnn>` | `CON-001` | SRS section 9 |
 | Brief line | `B<nn>` | `B03` | SRS section 10 |
 | Stakeholder | `STK-<n>` | `STK-3` | SRS section 3 |

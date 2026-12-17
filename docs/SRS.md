@@ -4,12 +4,12 @@
 >
 > - **What this is.** The requirements for THE RED PANEL, a West Coast synthesiser firmware for the VIBE FM SDK.
 > - **How it is organised.** Milestones > Epics > Features > Stories > Tasks, classified by [`TAXONOMY.md`](TAXONOMY.md).
-> - **Size.** 7 milestones, 26 epics, 85 features, 124 stories, 378 tasks. 180 functional requirements,
->   28 non-functional requirements, 15 constraints.
+> - **Size.** 7 milestones, 26 epics, 87 features, 127 stories, 397 tasks. 185 requirements in section 7,
+>   31 non-functional requirements, 15 constraints (recounted 17 Dec 2026, ADR 0026).
 > - **How to use it.** Find your work by ID in section 7. Check the brief in section 10. Open questions for the owner are
 >   in section 11.
-> - **Status.** Version 0.2, 16 Dec 2026, checked against the repository and the gate. 106 of 125 stories and 342 of 384 tasks are `done`, and 4 stories and 20 tasks are `deferred` (recounted by script 17 Dec 2026 after MOTM FULL became the demo, ADR 0025, F1.6.13; before that after the removal of LANTERN, ADR 0024; before that after the acid / MOTM work, F1.6.4, LANTERN, the dark-range pass, MOTM FULL and the 606-style kit, F1.6.5 to F1.6.8, and the noise source, the function generator, their controls and the rebuilt kit, F1.6.9 to F1.6.12); the rest
->   waits for the owner or is listed in section 11. Nobody has listened to the new content (OI-30), and the owner has not yet accepted MOTM FULL as what PLAY plays (OI-39). The factory content is still C code (OI-40). Gate: 27 of 27 checks on 17 Dec (see 7.2 and `notes/docs.md`).
+> - **Status.** Version 0.2, 16 Dec 2026, checked against the repository and the gate. 108 of 127 stories and 356 of 397 tasks are `done`, and 4 stories and 20 tasks are `deferred` (recounted by script 17 Dec 2026 after the factory content became data, ADR 0026, F5.1.4; before that after MOTM FULL became the demo, ADR 0025, F1.6.13; before that after the removal of LANTERN, ADR 0024; before that after the acid / MOTM work, F1.6.4, LANTERN, the dark-range pass, MOTM FULL and the 606-style kit, F1.6.5 to F1.6.8, and the noise source, the function generator, their controls and the rebuilt kit, F1.6.9 to F1.6.12); the rest
+>   waits for the owner or is listed in section 11. Nobody has listened to the new content (OI-30), and the owner has not yet accepted MOTM FULL as what PLAY plays (OI-39). The factory content is data since 17 Dec 2026, loaded like a saved project (ADR 0026, F5.1.4; OI-40 closed). Gate: 30 of 30 checks on 17 Dec (`tools/test.sh`, with the content guard and the content export; see 7.2).
 
 | | |
 |---|---|
@@ -186,20 +186,20 @@ A dagger (†) marks a number that this SRS set as a target. All other numbers c
 
 ### 7.2 Status roll-up
 
-Counted by script from the tables in this document, first on 16 Dec 2026 and again on 17 Dec 2026 after features F1.6.4 to F1.6.12 and story S5.3.1.2 (the task and story status cells; the 16 Dec table had one M5 task counted as ready that the cell says is done, corrected now). Added on 17 Dec: four features, 12 stories, 36 tasks (F1.6.5 to F1.6.8 and S5.3.1.2), 14 requirements; then four features, 10 stories, 29 tasks and 15 requirements (F1.6.9 to F1.6.12, the noise source, the function generator, their controls and the rebuilt kit). Changed on 17 Dec, recounted: LANTERN removed at the owner's request (ADR 0024), so feature F1.6.5, its 3 stories and its 9 tasks are `deferred`; two tasks added (T1.6.7.3.e, T5.3.1.2.e). Changed again on 17 Dec, recounted by script: MOTM FULL became the demo (ADR 0025), so feature F1.6.13 adds one story and six tasks, and four tasks that wrote the removed demo patterns are `deferred` (T1.6.3.1.d, T1.6.3.2.c, T1.6.3.2.e, T1.6.4.4.b). Epic E1.6 stays `in progress`. Epics, features and milestones have no status cell of their own: their status is derived from their stories (rule below).
+Counted by script from the tables in this document, first on 16 Dec 2026 and again on 17 Dec 2026 after features F1.6.4 to F1.6.12 and story S5.3.1.2 (the task and story status cells; the 16 Dec table had one M5 task counted as ready that the cell says is done, corrected now). Added on 17 Dec: four features, 12 stories, 36 tasks (F1.6.5 to F1.6.8 and S5.3.1.2), 14 requirements; then four features, 10 stories, 29 tasks and 15 requirements (F1.6.9 to F1.6.12, the noise source, the function generator, their controls and the rebuilt kit). Changed on 17 Dec, recounted: LANTERN removed at the owner's request (ADR 0024), so feature F1.6.5, its 3 stories and its 9 tasks are `deferred`; two tasks added (T1.6.7.3.e, T5.3.1.2.e). Changed again on 17 Dec, recounted by script: MOTM FULL became the demo (ADR 0025), so feature F1.6.13 adds one story and six tasks, and four tasks that wrote the removed demo patterns are `deferred` (T1.6.3.1.d, T1.6.3.2.c, T1.6.3.2.e, T1.6.4.4.b). Changed again on 17 Dec, recounted by script: the factory content became data (ADR 0026), so feature F5.1.4 adds two stories (`done`), 13 tasks (`done`) and four requirements (REQ-PLATFORM-024 to 027), section 8 adds NFR-MAINT-001 to 003, and T1.6.13.1.f is `done`. Epic E1.6 stays `in progress`. Epics, features and milestones have no status cell of their own: their status is derived from their stories (rule below).
 
 **Tasks by milestone.**
 
 | Milestone | proposed | ready | in progress | done | deferred | Total |
 |---|---|---|---|---|---|---|
 | M0 | 0 | 3 | 0 | 32 | 0 | 35 |
-| M1 | 0 | 9 | 0 | 134 | 13 | 156 |
+| M1 | 0 | 8 | 0 | 135 | 13 | 156 |
 | M2 | 0 | 1 | 1 | 56 | 0 | 58 |
 | M3 | 0 | 0 | 0 | 58 | 1 | 59 |
 | M4 | 0 | 0 | 0 | 18 | 0 | 18 |
-| M5 | 0 | 8 | 0 | 43 | 3 | 54 |
+| M5 | 0 | 8 | 0 | 56 | 3 | 67 |
 | M6 | 0 | 0 | 0 | 1 | 3 | 4 |
-| **All** | 0 | 21 | 1 | 342 | 20 | 384 |
+| **All** | 0 | 20 | 1 | 356 | 20 | 397 |
 
 **All levels.**
 
@@ -207,9 +207,9 @@ Counted by script from the tables in this document, first on 16 Dec 2026 and aga
 |---|---|---|---|---|---|---|
 | Milestones | 0 | 0 | 4 | 3 | 0 | 7 |
 | Epics | 0 | 0 | 9 | 17 | 0 | 26 |
-| Features | 0 | 2 | 13 | 69 | 2 | 86 |
-| Stories | 0 | 2 | 13 | 106 | 4 | 125 |
-| Tasks | 0 | 21 | 1 | 342 | 20 | 384 |
+| Features | 0 | 2 | 13 | 70 | 2 | 87 |
+| Stories | 0 | 2 | 13 | 108 | 4 | 127 |
+| Tasks | 0 | 20 | 1 | 356 | 20 | 397 |
 
 **How the statuses are decided.**
 
@@ -2392,7 +2392,7 @@ Then all 29 sounds, C01 - D03 and the song render bit-identical, and the new A01
 | T1.6.13.1.c | Test the fresh project: PLAY, STOP, END and PLAY again, song mode off, the kit of A01, empty patterns, the host | QA | INTEGRATOR | unit test | done |
 | T1.6.13.1.d | Manual, QUICKSTART, README, SUBMISSION, ADR 0025, the screenshots; the phone player's help line | DOCS | MANUAL | inspection | done |
 | T1.6.13.1.e | The owner presses PLAY on a fresh project, listens to MOTM FULL and accepts it as the default (CLAUDE.md rule 3) | QA | OWNER | listening test | ready |
-| T1.6.13.1.f | Move the factory content (sounds, kit, A01, MOTM FULL, the song, the defaults) out of C code into data files loaded by the project loader (CLAUDE.md rule 1; OI-40) | VOICE | INTEGRATOR | unit test | ready |
+| T1.6.13.1.f | Move the factory content (sounds, kit, A01, MOTM FULL, the song, the defaults) out of C code into data files loaded by the project loader (CLAUDE.md rule 1; OI-40). Done 17 Dec 2026: F5.1.4, ADR 0026 | VOICE | INTEGRATOR | unit test | done |
 
 ### M2 · The Player
 
@@ -4066,7 +4066,7 @@ Then every output sample is within -1..+1
 |---|---|
 | **Goal** | Link everything, pass compliance, save and recall, work in a DAW, document it and submit it. |
 | **Exit criteria** | `vibe-check` ends with PASSED; the project survives a restart; the manual, icon, package and video exist; the owner submits to the hub. |
-| **Status (16 Dec 2026)** | in progress. 11 of 15 stories done, 2 in progress, 2 ready, 0 deferred. 43 of 54 tasks done (recounted 17 Dec 2026). |
+| **Status (16 Dec 2026)** | in progress. 13 of 17 stories done, 2 in progress, 2 ready, 0 deferred. 56 of 67 tasks done (recounted 17 Dec 2026, ADR 0026). |
 
 #### E5.1 · Platform integration
 
@@ -4224,6 +4224,85 @@ Then each track exposes its most performable parameters (those with `daw = 1`) w
 | T5.1.3.1.b | Mixer ids and `mix_select` | PLATFORM | PLATFORM | vibe-check | done |
 | T5.1.3.1.c | `rp_daw_event` (host to RP) and `rp_daw_sync` (RP to host, a few per call) | PLATFORM | PLATFORM | scripted wasmtest | done |
 | T5.1.3.1.d | Editor groups and cards | PLATFORM | PLATFORM | demo | done |
+
+##### F5.1.4 · Factory content as data
+
+###### S5.1.4.1 · Change the factory content without touching code
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| PLATFORM | maintainability | Must | H | unit test | done |
+
+**Story.** As a developer or the owner, I want the factory sounds, patterns, demo song and a fresh project's settings to be text files, so that I change content by editing data, and code cannot build content again.
+
+**Requirements.**
+
+- **REQ-PLATFORM-024** (maintainability, Must, unit test): The factory sound library, the empty pattern, the factory patterns, the song and a fresh project's settings shall be text in `data/factory/`. The build shall turn them into store files with `rp_store.c`'s own writer and build them into the `.wasm` as a generated table that is never committed. `rp_factory_load()` shall load them with the loader of a saved project. No C code shall build content or set those settings (`CLAUDE.md` rule 1; ADR 0026 states the platform constraint).
+- **REQ-PLATFORM-025** (maintainability, Must, unit test): The content shall survive a round trip: the embedded files, loaded and saved with the normal writer, give the same bytes; the text, built, written back from the bytes and built again, gives the same bytes.
+- **REQ-PLATFORM-026** (maintainability, Must, unit test): A guard in `tools/test.sh` shall fail when content or a fresh-project setting comes back into C, when a generated file is tracked by git, when the data does not rebuild to the same bytes, or when a test other than the tests of the content reads the factory data.
+
+**Also verifies.** NFR-MAINT-001, NFR-MAINT-002, NFR-MAINT-003
+
+**Acceptance criteria.**
+
+```gherkin
+Given the last commit whose rp_factory.c built the content in C (8ccd626)
+When the firmware boots from data/factory instead
+Then the fresh project (all of RP, 694 336 bytes) and the 29 library sounds are bit-identical
+  And 58 sound renders (notes 48 and 72), the MOTM loop (20 s) and the whole MOTM FULL song from a fresh PLAY (190 s) are bit-identical
+Given the embedded factory files
+When they are loaded and saved with rp_store_save
+Then every saved file equals its embedded file, byte for byte, and no other file is saved
+Given a builder call, a table, a tempo or a song setting written into rp_factory.c or rp_core.c, or a value into rp_pattern_init
+When tools/test.sh runs
+Then the content guard fails and names the file and the line
+```
+
+**Evidence (17 Dec 2026).** `test_content` (round trip, the empty pattern, names, a second boot, the pin of `RP` and the library); `tools/factory/guard.sh` clean on the tree and 11 findings on the old firmware; `factory.py check`; the bit-identity runs (60 render hashes and the fresh project against `8ccd626`); `tools/test.sh` ALL PASSED. Native tests start from `tests/fixtures/factory`, scripts from `tests/fixtures/project`.
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T5.1.4.1.a | ADR 0026: the platform constraint (a package cannot ship data files) and the decision, before the code | DOCS | INTEGRATOR | inspection | done |
+| T5.1.4.1.b | The text format and `tools/factory/factory.py` (standard library only): read, check every name against the firmware's tables, write back | PLATFORM | INTEGRATOR | unit test | done |
+| T5.1.4.1.c | `tools/factory/rpfac.c` linked with `rp_store.c`; store kinds 3 (sound library) and 4 (empty pattern), append-only; `rp_store_load_files()` | PLATFORM | INTEGRATOR | unit test | done |
+| T5.1.4.1.d | `rp_factory.c` loads only; `rp_core_init()` and `rp_pattern_init()` set no values; `build/gen/rp_factory_data.c` generated | PLATFORM | INTEGRATOR | unit test | done |
+| T5.1.4.1.e | Move the content mechanically (`tools/factory/extract.c`, one-off) and prove bit-identity | QA | INTEGRATOR | unit test | done |
+| T5.1.4.1.f | `test_content`: round trip, empty slots, names, second boot, the pin | QA | INTEGRATOR | unit test | done |
+| T5.1.4.1.g | The content guard in `tools/test.sh` | QA | INTEGRATOR | unit test | done |
+| T5.1.4.1.h | Tests on their own data: `tests/fixtures/factory` (native tests through `run.sh`), `tests/fixtures/project` (scripts) | QA | INTEGRATOR | unit test | done |
+| T5.1.4.1.i | `tools/build.sh`, `run.sh`, the render tools and CI run the generator; one command builds a clean checkout | PLATFORM | INTEGRATOR | scripted wasmtest | done |
+| T5.1.4.1.j | `docs/CONTENT.md`, `ARCHITECTURE.md` (content pipeline), README, playbook | DOCS | INTEGRATOR | inspection | done |
+
+###### S5.1.4.2 · Make it on the instrument, ship it as data
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| PLATFORM | functional | Should | M | scripted wasmtest | done |
+
+**Story.** As the owner, I want to make a demo on the instrument and turn it into factory content with one command, so that factory content is made by playing, not by typing.
+
+**Requirements.**
+
+- **REQ-PLATFORM-027** (functional, Should, scripted wasmtest): A project saved by the firmware (a store folder, or the phone player's storage as JSON) shall export to the `data/factory` text format with the firmware's own loader, and that text shall build back to the saved files, byte for byte.
+
+**Also verifies.** NFR-MAINT-001
+
+**Acceptance criteria.**
+
+```gherkin
+Given the factory project, edited through two DAW parameters and saved by the host's SAVE into a store folder
+When factory.py verify-export reads that folder
+Then the exported text builds to every saved file, byte for byte
+  And at least one saved file differs from the factory's (the edit is in the export)
+```
+
+**Evidence (17 Dec 2026).** `tools/test.sh` "content export" (`tests/content/edit-and-save.json`: 21 saved files, byte for byte); the phone player's JSON form checked by hand (21 files). VIBE FM VST keeps the files inside the DAW project; the SDK has no way to read them out (`docs/CONTENT.md` section 6).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T5.1.4.2.a | `factory.py export` and `verify-export` (store folder or phone JSON) | PLATFORM | INTEGRATOR | unit test | done |
+| T5.1.4.2.b | The content export test in `tools/test.sh` | QA | INTEGRATOR | scripted wasmtest | done |
+| T5.1.4.2.c | How to get a saved project out of the phone player, the hardware and a script (`docs/CONTENT.md` section 6) | DOCS | INTEGRATOR | inspection | done |
 
 #### E5.2 · Compliance and performance
 
@@ -4739,6 +4818,14 @@ software for neurodivergent users, and the VIBE Box has neither pads nor keys.
 | **NFR-COMP-002** | **Licence.** The firmware is `GPL-3.0-or-later`. Every source file has an SPDX line. The SDK is Apache-2.0 and is used unmodified; its notice is kept where SDK code is extracted (the test shim). | Must | inspection | S5.4.2.1 |
 | **NFR-COMP-003** | **Names and trademarks.** Buchla, Verbos, Make Noise, Teletronix / LA-2A, Elektron / Digitakt and Music Easel are named only as inspirations, in comments and documents. They do not appear in the product name, on the screen, in parameter names or in the icon. The firmware says 'built with the VIBE FM SDK', never 'VIBE FM compatible'. | Must | inspection (text scan) | S5.4.2.1 |
 
+### Maintainability
+
+| ID | Requirement | Priority | Verification | Checked in |
+|---|---|---|---|---|
+| **NFR-MAINT-001** | **Content and configuration are data.** Factory content and default settings live in text files (`data/factory/`), loaded by the code that loads a saved project. Code builds no content. Physics and protocol constants are named and their source is stated. An exception needs an ADR with the constraint, written before the code (`CLAUDE.md` rule 1; ISE playbook, maintainability). | Must | content guard; inspection | S5.1.4.1, S5.1.4.2 |
+| **NFR-MAINT-002** | **One format authority.** Only `rp_store.c` writes and reads the project format; tools link it instead of re-implementing it. | Must | inspection; `test_content` | S5.1.4.1 |
+| **NFR-MAINT-003** | **Tests use their own data.** Tests build their inputs from `tests/fixtures/`. Only the tests of the factory content read it (ISE playbook, automated testing: "Parameterize everything"). | Must | content guard | S5.1.4.1 |
+
 ### 8.1 Measured contrast of the contract palette
 
 Contrast ratios (WCAG 2.1 formula) of the `RPC_*` colours in `rp_ui.h`, computed for this document. **Bold** = below 4.5 : 1.
@@ -4826,10 +4913,11 @@ Each line of the owner's brief, the requirements that answer it, the stories tha
 | **B18** | Extend the MOTM demo to the whole segment, adding a 606 by additive synthesis with existing modules (added 17 Dec 2026) | REQ-LPG-014, REQ-LPG-015, REQ-OSC-020, REQ-OSC-021, REQ-OSC-022, REQ-OSC-023, REQ-QA-012, REQ-QA-013, REQ-DOCS-012, REQ-DOCS-013 | S1.6.7.1, S1.6.7.2, S1.6.7.3, S1.6.7.4, S1.6.8.1, S1.6.8.2, S1.6.8.3, S5.3.1.2 | unit test, scripted wasmtest, listening test, inspection | `test_factory` section 8; `notes/motm-full.md`. Sweep 0.036 oct rms per bar; drums 370 / 370 track-bars; the kit's misses listed (OI-32); 2 dB under the level target (OI-36). Nobody has listened (OI-30). | in progress, owner |
 | **B19** | Integrate the Buchla source of uncertainty for noise and the model 281e for the fast envelope (added 17 Dec 2026; the owner's words) | REQ-MOD-010, REQ-MOD-011, REQ-MOD-012, REQ-MOD-013, REQ-PLATFORM-023, REQ-QA-014, REQ-UI-031, REQ-UI-032, REQ-UI-033, REQ-OSC-024, REQ-OSC-025, REQ-QA-015, REQ-QA-016, REQ-DOCS-014, REQ-DOCS-015 | S1.6.9.1, S1.6.10.1, S1.6.10.2, S1.6.10.3, S1.6.11.1, S1.6.11.2, S1.6.11.3, S1.6.12.1, S1.6.12.2, S1.6.12.3 | unit test, scripted wasmtest, inspection, listening test | `test_mod`, `test_voice`, `test_store`, `test_factory`; the 105 old renders bit-identical; `tools/test.sh` ALL PASSED, `build.sh check` and `flash-check.sh` PASSED; screenshots in `docs/img/manual/`; ADR 0023. Nobody has listened (OI-30). | in progress, owner |
 | **B20** | "Strip all that shit out I don't like the song as a demo motm is the new demo" (added 17 Dec 2026; the owner's words): MOTM FULL is the only demo and plays on PLAY | REQ-PLATFORM-008, REQ-QA-017 | S1.6.13.1 | unit test, scripted wasmtest, inspection, listening test | `test_factory`, `test_voice`, the fixtures; `tools/test.sh` ALL PASSED; ADR 0025. The owner has not yet listened (OI-39). | in progress, owner |
+| **B21** | "There's no excuse for hardcoded content" (added 17 Dec 2026; the owner's words, `CLAUDE.md` rule 1): content and configuration are data, loaded like a saved project; tests use their own data | REQ-PLATFORM-024, REQ-PLATFORM-025, REQ-PLATFORM-026, REQ-PLATFORM-027, NFR-MAINT-001, NFR-MAINT-002, NFR-MAINT-003 | S5.1.4.1, S5.1.4.2 | unit test, scripted wasmtest, inspection | `test_content`, the content guard and the content export in `tools/test.sh` ALL PASSED; bit-identical to `8ccd626`; ADR 0026. Left: OI-41, OI-42. | done |
 
 ## 11. Open issues and validation
 
-Things the swarm cannot close alone. The first table is open (16 Dec 2026, 23 issues; OI-01 and OI-02 updated, and OI-30 to OI-37 added, 17 Dec: 31 open; OI-35 closed and OI-38 added later that day: 31 open; OI-34 closed when LANTERN was removed: 30 open; OI-39 and OI-40 added when MOTM FULL became the demo (ADR 0025): 32 open); the second is closed with its evidence. Each open issue says what, why it matters, what is needed and who.
+Things the swarm cannot close alone. The first table is open (16 Dec 2026, 23 issues; OI-01 and OI-02 updated, and OI-30 to OI-37 added, 17 Dec: 31 open; OI-35 closed and OI-38 added later that day: 31 open; OI-34 closed when LANTERN was removed: 30 open; OI-39 and OI-40 added when MOTM FULL became the demo (ADR 0025): 32 open; OI-40 closed and OI-41, OI-42 added when the content became data (ADR 0026): 33 open); the second is closed with its evidence. Each open issue says what, why it matters, what is needed and who.
 
 ### 11.1 Open
 
@@ -4866,7 +4954,8 @@ Things the swarm cannot close alone. The first table is open (16 Dec 2026, 23 is
 | OI-37 | **The factory song reaches only fresh projects.** The factory content loads only when no saved project exists, and there is no "load factory project" command in the UI. A project saved earlier keeps its own song (the old three-row song, or LANTERN and MOTM FULL). On the phone player RESET PROJECT... starts fresh; on a device the project is the files under `rp/`. | Players with a saved project will not find MOTM FULL as the factory song. | Decide whether to add a "restore the factory song" command (needs a UI place and a SURE? / UNDO). The manual (10.5) says how to get a fresh project. | Owner decides; PLATFORM and UI-SEQ | S1.6.7.3, S5.3.1.2 |
 | OI-38 | **606 OPENHAT is unchanged and plays as a quiet tick.** A search with noise found a better shape (cost 0.877) but only at a peak of -17 dBFS, 10 dB quieter and too quiet even at LEVEL 1, so the old additive recipe (cost 0.972) was kept; it sits at track level 0.5 in MOTM FULL. | The open hat is the one kit voice the noise and the function generator did not improve. | Listen (OI-30); if it is wanted, a louder noise recipe needs a way to restore the level (a higher LEVEL range, or a second gate flavour: FUTURE-MODULES FM-02). | Owner decides; VOICE | S1.6.12.1, `notes/noise-fg.md` 5 |
 | OI-39 | **The owner has not yet accepted MOTM FULL as what PLAY plays.** Since 17 Dec 2026 (ADR 0025) a fresh project has song mode on and PLAY plays MOTM FULL. It is measured and tested, not heard. | `CLAUDE.md` rule 3: a default is done only when the owner has listened to it and accepted it. | Press PLAY on a fresh project (or play `build/listen/motm-full.m4a`, rendered from exactly that) and accept or reject it. | Owner | S1.6.13.1, T1.6.13.1.e, ADR 0025, OI-30 |
-| OI-40 | **Factory content is still C code.** `firmware/red-panel/rp_factory.c` builds all 29 sounds (the `SOUNDS[]` table), the default kit, A01 (`motm()`), MOTM FULL (`MF_MODE`, `MF_DRUM`, `MF_VEL`, `motm_full()`), the song (`song()`) and the project defaults (108 BPM, BPM/PAT on, effects, KEYS) in code. Some tests still read factory content: `test_factory` (by its purpose), `test_voice` (`factory`, `plays_at_once`), `test_main` (through the start-up), the pool browse in `test_browse`, and the scripted performances. | `CLAUDE.md` rule 1 and the ISE playbook: content lives in data files loaded by the same code that loads a saved project; tests do not depend on factory content. ADR 0025 removed content but did not move the rest. | Write the factory content as data files read by the project loader (`rp_store.c` format), then delete the builders; move the remaining tests to fixtures. Needs an ADR. | Integrator | T1.6.13.1.f, ADR 0025, ADR 0012 |
+| OI-41 | **Test stubs still build content in C.** `tests/stubs/stub_factory.c` (the skeleton build and `test_store`), `tests/stubs_uiseq/stub_factory.c` (UI-SEQ's page test), `tests/stubs_ui/stub_engine.c`, `tests/native/stub_voice_for_seq.c` and `stub_seq_for_voice.c` stand in for `rp_factory.c` with patterns, kits and settings written in C. | `CLAUDE.md` rule 1: tests build their inputs from fixtures. These stubs are older than the rule. | Replace each stub's content with a fixture folder loaded by the real `rp_factory.c` (as `tests/native/run.sh` does), or record why a stub must stay. | Integrator | NFR-MAINT-003, ADR 0026 |
+| OI-42 | **Values still in code that may be configuration.** (a) A new trig's note, velocity and length (60, 100, 4) in `rp_edit.c`; (b) the arpeggiator's fixed velocity (0.8) in `rp_keys.c`; (c) each parameter's `.def` in `rp_params.c` / `rp_fx_params.c` (the DAW's reset value and the value a parameter appended later loads with, ADR 0012; one comment there still says "demo"); (d) `rp.h` still describes `rp_factory_load()` and `rp_pattern_init()` as building content (not changed: `rp.h` is the contract). | Each may be editing behaviour or protocol rather than content; the owner rules what is content (`CLAUDE.md` rule 1). | Decide per item; move what is content into `data/factory` (a new line in `blank.txt` or `project.txt`), correct the `rp.h` comments. | Owner decides; SEQ, VOICE, integrator | ADR 0026, `docs/CONTENT.md` |
 
 ### 11.2 Closed
 
@@ -4879,6 +4968,7 @@ Things the swarm cannot close alone. The first table is open (16 Dec 2026, 23 is
 | OI-14 | **MIDI channels.** | Closed in the build: OMNI is the default, MULTI is a mode (ADR 0020, supersedes ADR 0015). The owner may still veto. |
 | OI-35 | **SERIES was not a DAW automation parameter.** | Closed 17 Dec 2026: `daw` flag 1 on SERIES, NOISE, F.DEC, F>PITCH, F>GATE and F>NOISE; the DAW map has 18 parameters per track (187 in all) and still fits VIBE_MAX_PARAMS (S1.6.10.3). |
 | OI-34 | **One END control, two songs; the host cannot reach row 8.** | Closed 17 Dec 2026: LANTERN was removed at the owner's request on 2026-12-17; MOTM FULL is the single demo song (ADR 0024). The factory song has one END, on its last row 19; F5 END's one-END rule fits it, and a host transport starts MOTM FULL at row 1. |
+| OI-40 | **Factory content was C code.** | Closed 17 Dec 2026: the content and a fresh project's settings are text in `data/factory/`, written by `rp_store.c`'s writer into the `.wasm` and loaded like a saved project (ADR 0026, F5.1.4); bit-identical to before; the tests read their own fixtures; a guard keeps content out of C. What is left: OI-41, OI-42. |
 | OI-19 | **Parameter locks on the VIBE Box.** | Closed: the F1 LOCK latch on SEQ GRID and STEP; `box-locks.json` and `test_uiseq` `test_box_locks` pass. |
 
 ## 12. Risk register
@@ -5054,6 +5144,10 @@ All functional requirements by domain. The Status column is the status of the re
 | REQ-PLATFORM-021 | The sustain pedal (CC 64 and the pedal switch) shall hold notes; pedal up shall release them. | functional | Should | unit test | S5.1.1.2 | B01, B12 | done |
 | REQ-PLATFORM-022 | The saved project shall also hold the place on the screen, the MIDI mode and MOTION. | functional | Should | scripted wasmtest | S5.1.2.1 | B01, B16 | done |
 | REQ-PLATFORM-023 | Parameters 49 to 56 shall be appended (57 in all); older project files shall load with them at their defaults; the DAW map shall list 18 per track within 256. | compliance | Must | unit test | S1.6.10.3 | B19 | done |
+| REQ-PLATFORM-024 | Factory content and a fresh project's settings shall be text in `data/factory/`, written by `rp_store.c`'s writer into the `.wasm` and loaded by the loader of a saved project; no C code builds content. | maintainability | Must | unit test | S5.1.4.1 | B21 | done |
+| REQ-PLATFORM-025 | The embedded files shall load and save to the same bytes; text, built, written back and built again shall give the same bytes. | maintainability | Must | unit test | S5.1.4.1 | B21 | done |
+| REQ-PLATFORM-026 | A guard in `tools/test.sh` shall fail when content returns to C, a generated file is tracked, the data does not rebuild to the same bytes, or another test reads the factory data. | maintainability | Must | unit test | S5.1.4.1 | B21 | done |
+| REQ-PLATFORM-027 | A project saved by the firmware shall export to the `data/factory` text format and build back to the saved files, byte for byte. | functional | Should | scripted wasmtest | S5.1.4.2 | B21 | done |
 
 ### REQ-QA
 

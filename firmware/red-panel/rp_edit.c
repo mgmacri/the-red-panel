@@ -12,7 +12,7 @@
  * Parameter locks live in 8 lanes per track: a lane is claimed for a parameter when its first lock is set and freed
  * when its last lock goes. A lock value is one byte: 0 = none, 1..255 = (v - 1) / 254.
  */
-#include "rp.h"
+#include "rp_factory.h"
 
 #define LANE_FREE 0xFF
 
@@ -51,12 +51,8 @@ void rp_edit_clean(void) { edits = 0; }
 void rp_pattern_init(rp_pattern *p)
 {
   memset(p, 0, sizeof *p);
-  rp_factory_kit(p->sound);
-  p->length = 16; p->swing = 50; p->scale = 4; p->bpm = 108.0f;
-  for (int t = 0; t < RP_TRACKS; t++) {
-    p->seq[t].length = 16; p->seq[t].scale = 4;
-    memset(p->seq[t].lock_param, LANE_FREE, RP_LOCK_LANES);
-  }
+  rp_factory_blank(p);                 /* lengths, speed, swing, tempo and the kit: data/factory/blank.txt (ADR 0026) */
+  for (int t = 0; t < RP_TRACKS; t++) memset(p->seq[t].lock_param, LANE_FREE, RP_LOCK_LANES);
 }
 
 /* ---- lock lanes --------------------------------------------------------------------------------------------------- */

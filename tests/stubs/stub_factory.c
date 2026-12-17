@@ -33,7 +33,7 @@ void  rp_factory_load(void)
   for (int t = 0; t < RP_TRACKS; t++)                      /* a little polymetric figure so PLAY makes a sound */
     for (int i = t; i < 16; i += 3 + t) { p->seq[t].step[i].flags = RP_ST_TRIG; p->seq[t].step[i].note = NOTE[t]; }
   for (int f = 0; f < RP_FX_COUNT; f++) RP.fx[f] = RP_FX_PARAM[f].def;
-  RP.keys.arp_octaves = 1; RP.keys.arp_gate = 50; RP.keys.arp_rate = 3;
+  RP.bpm = 112.0f; RP.keys.arp_octaves = 1; RP.keys.arp_gate = 50; RP.keys.arp_rate = 3;   /* rp_core_init set these before ADR 0026 */
   RP.song_len = 0;
   for (int i = 0; i < RP_SONG_ROWS; i++) RP.song[i].repeats = 1;
   dirty = 0;

@@ -7,6 +7,10 @@
  *                    router's window. Files written before the block existed simply end after the song: they load with
  *                    the view of a fresh start; older firmware stops reading before the block. Format version stays 1.
  *   rp/p<NN>.bin     one file per USED pattern (kit + 8 track sequences, ~10.5 KB)
+ *   rp/sounds.bin    (factory only, kind 3) the sound library: the sounds the browse offers, in order
+ *   rp/blank.bin     (factory only, kind 4) the empty pattern: lengths, speed, swing, tempo and its kit, by sound name
+ * The factory project is these same files, built into the firmware (rp_factory.h, ADR 0026): rp_store_load_files()
+ * reads them through the loader below, exactly as a saved project is read. Kinds 3 and 4 are never written to a card.
  * Every file is  [magic "RPNL"][version u16][kind u16][payload bytes u32][CRC32 of the payload u32]  + the payload.
  *
  * Why it is written field by field and not as a dump of the structs:
@@ -24,12 +28,17 @@
  * has COMPLETED without an error and no edit came in meanwhile; an edit during a walk, or a failed write, brings
  * another walk ~3 s later.
  */
-#include "rp.h"
+#include "rp_factory.h"
 
 #define ST_MAGIC     0x4C4E5052u     /* "RPNL", little endian */
 #define ST_VERSION   1
 #define KIND_HEAD    1
 #define KIND_PATTERN 2
+#define KIND_SOUNDS  3               /* appended (ADR 0026): the factory's sound library */
+#define KIND_BLANK   4               /* appended (ADR 0026): the factory's empty pattern */
+#define NAME_SOUNDS  "rp/sounds.bin"
+#define NAME_BLANK   "rp/blank.bin"
+#define SND_NAME     12              /* bytes of a sound's name in a file (rp_sound.name) */
 #define HDR          16
 #define BUF_MAX      16384           /* one pattern is ~10.6 KB; the writer refuses to overrun (the save then fails) */
 #define N_FILES      (RP_PATTERNS + 1)
@@ -113,7 +122,40 @@ static void fname(int idx, char *n)
   n[4] = (char)('0' + idx / 10); n[5] = (char)('0' + idx % 10);
 }
 
+/* ---- where files are read from: the host's store, or files in memory (the factory's, rp_factory.h) ------------- */
+static const rp_file *src_files;     /* 0 = the host's store (vibe_store_*) */
+static int src_n;
+static const rp_file *src_find(const char *name)
+{
+  for (int i = 0; i < src_n; i++) if (!strcmp(src_files[i].name, name)) return &src_files[i];
+  return 0;
+}
+static int src_size(const char *name)
+{
+  if (!src_files) return vibe_store_size(name);
+  const rp_file *f = src_find(name);
+  return f ? (int)f->size : -1;
+}
+static int src_read(const char *name, uint8_t *d, int max)
+{
+  if (!src_files) return vibe_store_read(name, d, max);
+  const rp_file *f = src_find(name);
+  if (!f) return -1;
+  int n = (int)f->size < max ? (int)f->size : max;
+  for (int i = 0; i < n; i++) d[i] = f->data[i];
+  return n;
+}
+
 /* ---- writing -------------------------------------------------------------------------------------------------------- */
+static void put_sound(const rp_sound *s)
+{
+  for (int i = 0; i < RP_P_COUNT; i++) wf(s->p[i]);
+  wbytes(s->mtx_amt, RP_SRC_COUNT * RP_DST_COUNT);
+  wbytes(s->mtx_on, RP_SRC_COUNT);
+  wbytes(s->preset_v, 4);
+  wbytes(s->name, SND_NAME);
+}
+
 static int put_pattern(int idx)
 {
   const rp_pattern *p = &RP.pat[idx];
@@ -126,11 +168,7 @@ static int put_pattern(int idx)
   for (int t = 0; t < RP_TRACKS; t++) {
     const rp_sound *s = &p->sound[t];
     const rp_track_seq *q = &p->seq[t];
-    for (int i = 0; i < RP_P_COUNT; i++) wf(s->p[i]);
-    wbytes(s->mtx_amt, RP_SRC_COUNT * RP_DST_COUNT);
-    wbytes(s->mtx_on, RP_SRC_COUNT);
-    wbytes(s->preset_v, 4);
-    wbytes(s->name, 12);
+    put_sound(s);
     for (int i = 0; i < RP_STEPS; i++) {
       const rp_step *e = &q->step[i];
       w8(e->flags); w8(e->note); w8(e->vel); w8(e->len); w8((uint8_t)e->micro); w8(e->cond); w8(e->retrig); w8(0);
@@ -163,6 +201,35 @@ static int put_head(void)
   return wend(KIND_HEAD);
 }
 
+/* the factory's sound library: dimensions, the count, then each sound as a pattern stores it */
+static int put_library(const rp_sound *lib, int n)
+{
+  wbegin();
+  w8(RP_P_COUNT); w8(RP_SRC_COUNT); w8(RP_DST_COUNT); w8(SND_NAME);
+  w16((uint32_t)n);
+  for (int i = 0; i < n; i++) put_sound(&lib[i]);
+  return wend(KIND_SOUNDS);
+}
+
+/* the factory's empty pattern: the pattern's settings, then per track its length, speed and the kit's sound name */
+static int put_blank(const rp_blank *b)
+{
+  wbegin();
+  w8(RP_TRACKS); w8(SND_NAME);
+  w8(b->length); w8(b->per_track); w8(b->swing); w8(b->scale);
+  wf(b->bpm);
+  for (int t = 0; t < RP_TRACKS; t++) { w8(b->trk_length[t]); w8(b->trk_scale[t]); wbytes(b->kit[t], SND_NAME); }
+  return wend(KIND_BLANK);
+}
+
+static int write_named(const char *name, int n)
+{
+  if (n < 0) return -1;
+  return vibe_store_write(name, buf, n) != 0 ? -1 : 0;
+}
+int rp_store_save_library(const rp_sound *lib, int n) { return n < 0 || n > 0xFFFF ? -1 : write_named(NAME_SOUNDS, put_library(lib, n)); }
+int rp_store_save_blank(const rp_blank *b) { return write_named(NAME_BLANK, put_blank(b)); }
+
 /* 1 = written, 0 = the store has exactly this already, -1 = failed */
 static int save_file(int idx)
 {
@@ -193,14 +260,12 @@ int rp_store_save(void)
 /* ---- reading -------------------------------------------------------------------------------------------------------- */
 /* reads + checks a file's frame into buf; the payload is then buf[HDR .. rend). 0 = ok, -1 = no such file, -2 = damaged,
    -3 = written by a newer firmware */
-static int get_frame(int idx, int kind)
+static int get_frame_named(const char *name, int kind)
 {
-  char name[16];
-  fname(idx, name);
-  int sz = vibe_store_size(name);
+  int sz = src_size(name);
   if (sz < 0) return -1;
   if (sz < HDR || sz > BUF_MAX) return -2;
-  int n = vibe_store_read(name, buf, BUF_MAX);
+  int n = src_read(name, buf, BUF_MAX);
   if (n != sz) return n < 0 ? -1 : -2;
   rpos = 0; rend = n; rfail = 0;
   uint32_t magic = r32(), ver = r16(), k = r16(), len = r32(), crc = r32();
@@ -210,6 +275,7 @@ static int get_frame(int idx, int kind)
   if (crc32(buf + HDR, n - HDR) != crc) return -2;
   return 0;
 }
+static int get_frame(int idx, int kind) { char name[16]; fname(idx, name); return get_frame_named(name, kind); }
 
 static void get_step(rp_step *e, int bytes)
 {
@@ -225,6 +291,24 @@ static void get_step(rp_step *e, int bytes)
   e->cond = (uint8_t)(v[5] < RP_C_COUNT ? v[5] : RP_C_NONE);
   e->retrig = (uint8_t)ci(v[6], 0, 8);
   e->rsv = 0;
+}
+
+/* one sound as put_sound() wrote it, with the file's dimensions; s = 0 skips it */
+static void get_sound(rp_sound *s, int np, int nsrc, int ndst, int nname)
+{
+  for (int i = 0; i < np; i++) {
+    float d = i < RP_P_COUNT ? def01(RP_PARAM[i].def) : 0.0f, v = rfloat(0.0f, 1.0f, d);
+    if (s && i < RP_P_COUNT) s->p[i] = v;
+  }
+  if (s) for (int i = np; i < RP_P_COUNT; i++) s->p[i] = def01(RP_PARAM[i].def);   /* parameters appended since */
+  for (int a = 0; a < nsrc; a++)
+    for (int b = 0; b < ndst; b++) {
+      int v = ci((int8_t)r8(), -100, 100);
+      if (s && a < RP_SRC_COUNT && b < RP_DST_COUNT) s->mtx_amt[a][b] = (int8_t)v;
+    }
+  for (int a = 0; a < nsrc; a++) { int v = r8(); if (s && a < RP_SRC_COUNT) s->mtx_on[a] = (uint8_t)(v & ((1 << RP_DST_COUNT) - 1)); }
+  for (int i = 0; i < 4; i++) { int v = r8(); if (s) s->preset_v[i] = (uint8_t)v; }
+  if (s) rname(s->name, SND_NAME, nname); else rskip(nname);
 }
 
 static int get_pattern(int idx)
@@ -244,19 +328,7 @@ static int get_pattern(int idx)
   for (int t = 0; t < nt && !rfail; t++) {
     rp_sound *s = t < RP_TRACKS ? &p->sound[t] : 0;
     rp_track_seq *q = t < RP_TRACKS ? &p->seq[t] : 0;
-    for (int i = 0; i < np; i++) {
-      float d = i < RP_P_COUNT ? def01(RP_PARAM[i].def) : 0.0f, v = rfloat(0.0f, 1.0f, d);
-      if (s && i < RP_P_COUNT) s->p[i] = v;
-    }
-    if (s) for (int i = np; i < RP_P_COUNT; i++) s->p[i] = def01(RP_PARAM[i].def);   /* parameters appended since */
-    for (int a = 0; a < nsrc; a++)
-      for (int b = 0; b < ndst; b++) {
-        int v = ci((int8_t)r8(), -100, 100);
-        if (s && a < RP_SRC_COUNT && b < RP_DST_COUNT) s->mtx_amt[a][b] = (int8_t)v;
-      }
-    for (int a = 0; a < nsrc; a++) { int v = r8(); if (s && a < RP_SRC_COUNT) s->mtx_on[a] = (uint8_t)(v & ((1 << RP_DST_COUNT) - 1)); }
-    for (int i = 0; i < 4; i++) { int v = r8(); if (s) s->preset_v[i] = (uint8_t)v; }
-    if (s) rname(s->name, 12, 12); else rskip(12);
+    get_sound(s, np, nsrc, ndst, SND_NAME);
     for (int i = 0; i < ns && !rfail; i++) get_step(q && i < RP_STEPS ? &q->step[i] : 0, sb);
     for (int a = 0; a < nl; a++) {
       int v = r8();
@@ -277,7 +349,7 @@ static int get_pattern(int idx)
   return 0;
 }
 
-int rp_store_load(void)
+static int load_project(int factory, int *open_pattern)
 {
   int r = get_frame(F_HEAD, KIND_HEAD);
   if (r == -1) return -1;
@@ -340,16 +412,78 @@ int rp_store_load(void)
   RP.song_len = (uint8_t)song_len; RP.song_loop = (uint8_t)song_loop; RP.song_mode = (uint8_t)song_mode;
   RP.tempo_per_pattern = (uint8_t)tpp; RP.mute = (uint8_t)mute; RP.solo = (uint8_t)solo; RP.metronome = (uint8_t)metro;
   RP.rec = 0;                                             /* never wake up recording */
-  loaded_pattern = cur;
+  *open_pattern = cur;
 
   int lost = 0;
   for (int i = 0; i < RP_PATTERNS; i++) {
     if (!used[i]) continue;
-    exists[i] = 1;
+    if (!factory) exists[i] = 1;                            /* the factory's files are not on the card */
     if (get_pattern(i) != 0) lost++;
   }
-  if (lost) vibe_log("red panel: some saved patterns were unreadable and were left as the factory's");
+  if (lost) vibe_log(factory ? "red panel: a factory pattern is unreadable (data/factory)"
+                             : "red panel: some saved patterns were unreadable and were left as the factory's");
   return 0;
+}
+
+int rp_store_load(void)
+{
+  src_files = 0; src_n = 0;
+  return load_project(0, &loaded_pattern);
+}
+
+int rp_store_load_files(const rp_file *files, int n, int factory, int *open_pattern)
+{
+  int cur = 0;
+  src_files = files; src_n = n;
+  int r = load_project(factory, &cur);
+  src_files = 0; src_n = 0;
+  if (open_pattern) *open_pattern = cur;
+  return r;
+}
+
+int rp_store_read_library(const rp_file *files, int n, rp_sound *lib, int max)
+{
+  src_files = files; src_n = n;
+  int r = get_frame_named(NAME_SOUNDS, KIND_SOUNDS), count = -1;
+  if (!r) {
+    int np = r8(), nsrc = r8(), ndst = r8(), nname = r8(), k = (int)r16();
+    if (!rfail && np >= 1 && nname >= 1) {
+      for (int i = 0; i < k && !rfail; i++) {
+        rp_sound *s = i < max ? &lib[i] : 0;
+        if (s) memset(s, 0, sizeof *s);
+        get_sound(s, np, nsrc, ndst, nname);
+      }
+      if (!rfail) count = k < max ? k : max;
+    }
+  }
+  src_files = 0; src_n = 0;
+  return count;
+}
+
+int rp_store_read_blank(const rp_file *files, int n, rp_blank *b)
+{
+  src_files = files; src_n = n;
+  int r = get_frame_named(NAME_BLANK, KIND_BLANK);
+  if (!r) {
+    memset(b, 0, sizeof *b);
+    int nt = r8(), nname = r8();
+    b->length = (uint8_t)ci(r8(), 1, RP_STEPS);
+    b->per_track = (uint8_t)(r8() ? 1 : 0);
+    b->swing = (uint8_t)ci(r8(), 50, 80);
+    b->scale = (uint8_t)ci(r8(), 0, 6);
+    b->bpm = rfloat(30.0f, 300.0f, 120.0f);
+    for (int t = 0; t < nt && !rfail; t++) {
+      int len = r8(), sc = r8();
+      if (t < RP_TRACKS) {
+        b->trk_length[t] = (uint8_t)ci(len, 1, RP_STEPS); b->trk_scale[t] = (uint8_t)ci(sc, 0, 6);
+        rname(b->kit[t], SND_NAME, nname);
+      }
+      else rskip(nname);
+    }
+    if (rfail || nt < RP_TRACKS) r = -2;
+  }
+  src_files = 0; src_n = 0;
+  return r;
 }
 
 void rp_store_init(void)

@@ -1,0 +1,214 @@
+# THE RED PANEL – TEST DATA, not factory content (CLAUDE.md rule 1). tests/fixtures/project/ is the saved project the
+# scripted performances (tests/scripts/*.json) start from: tools/test.sh writes it as store files with
+# `factory.py store tests/fixtures/project <store> --library tests/fixtures/factory` and the firmware loads it as it
+# loads any saved project. Format: docs/CONTENT.md.
+# pattern A01: POSSUM STRUT, converted mechanically from tests/fixtures/possum-strut.rpf (same pattern, byte for byte).
+
+name POSSUM STRUT
+length 32
+per_track off
+swing 54
+scale 4
+bpm 108
+empty_step 60 100 4
+
+track 1 BONGO LO
+  route ENV PITCH 4
+  route ENV FOLD 45
+  route ENV FM 90
+  route ENV LPG 50
+  route PRESS FOLD 40
+  length 32
+  scale 4
+  step 1 trig D3 vel 112 len 2
+  step 4 trig D3 vel 80 len 2 micro 1
+  step 7 trig A2 vel 98 len 2
+  step 11 trig D3 len 2
+  step 14 trig D3 vel 66 len 2 micro 4 cond 50%
+  step 17 trig D3 vel 110 len 2
+  step 20 trig D3 vel 78 len 2 micro 1
+  step 23 trig A2 vel 96 len 2
+  step 27 trig C3 vel 102 len 2
+  step 30 trig D3 vel 70 len 2 micro 4 cond 1:2
+  step 32 trig A2 vel 92 len 2 cond FILL
+
+track 2 BONGO HI
+  route ENV PITCH 5
+  route ENV FOLD 45
+  route ENV FM 85
+  route ENV LPG 50
+  route RANDOM SCAN 15
+  route PRESS FOLD 40
+  length 32
+  scale 4
+  step 3 trig A3 vel 90 len 2
+  step 6 trig A3 vel 60 len 2 micro 5
+  step 8 trig D4 vel 108 len 2
+  step 10 trig A3 vel 56 len 2 micro 4 cond 50%
+  step 12 trig A3 vel 86 len 2
+  step 15 trig D4 vel 106 len 2
+  step 16 trig E4 vel 74 len 2 cond FILL
+  step 19 trig A3 vel 90 len 2
+  step 22 trig A3 vel 60 len 2 micro 5
+  step 24 trig D4 vel 104 len 2
+  step 26 trig vel 70 len 2 micro 3 cond 2:2
+  step 28 trig A3 vel 86 len 2
+  step 31 trig D4 vel 104 len 8
+  step 32 trig E4 vel 80 cond FILL retrig 1/32
+  lane 1 lpg_decay
+  lock 1 3 0.4488
+  lock 1 8 0.7205
+  lock 1 15 0.7598
+  lock 1 19 0.4488
+  lock 1 24 0.7205
+  lock 1 31 0.7992
+
+track 3 WOODBLOCK
+  route ENV PITCH 6
+  route ENV FM 60
+  route ENV LPG 50
+  route RANDOM PAN 15
+  length 32
+  scale 4
+  step 5 trig D5 len 2
+  step 9 trig D5 vel 104 len 2
+  step 12 trig A5 vel 56 len 2 micro 6 cond 25%
+  step 17 trig D5 vel 96 len 2
+  step 23 trig D5 vel 98 len 2
+  step 29 trig D5 vel 104 len 2
+  step 32 trig A5 vel 64 len 2 micro 4 cond 2:2
+
+track 4 LOG BASS
+  route ENV PITCH 2
+  route ENV FOLD 55
+  route ENV FM 55
+  route ENV LPG 50
+  route PRESS FOLD 40
+  length 32
+  scale 4
+  step 1 trig D2 vel 116 len 6
+  step 4 trig D2 vel 82 len 3 micro 2
+  step 7 trig A2 vel 98
+  step 9 trig F2 vel 104 len 6
+  step 12 trig slide G2 vel 92
+  step 15 trig C2 vel 96 cond 75%
+  step 17 trig D2 vel 108 len 6
+  step 20 trig D2 vel 80 len 3 micro 2
+  step 23 trig C3 vel 96 len 3
+  step 25 trig A2 vel 102 len 6
+  step 28 trig G2 vel 90
+  step 30 trig slide F2 vel 88
+  step 31 trig slide E2 vel 84 len 3 cond 2:2
+
+track 5 MARIMBA
+  route ENV SCAN 55
+  route ENV FOLD 20
+  route ENV FM 35
+  route ENV LPG 50
+  route RANDOM PAN 20
+  route PRESS FM 30
+  length 32
+  scale 4
+  step 1 trig D4 vel 96 len 3 micro 2
+  step 3 trig A4 vel 78 len 3
+  step 4 trig C5 vel 90 len 3 micro 3
+  step 6 trig G4 vel 72 len 3 micro 3
+  step 7 trig F4 vel 86 len 3
+  step 9 trig D5 vel 106 len 3
+  step 11 trig A4 vel 76 len 3
+  step 12 trig G4 vel 88 len 3 micro 3
+  step 14 trig C5 vel 70 len 3 micro 3
+  step 15 trig F4 vel 82 len 3 cond 1:2
+  step 16 trig D4 vel 66 len 3 micro 3 cond 2:2
+  step 17 trig D4 vel 84 len 3 micro 2
+  step 19 trig A4 vel 78 len 3
+  step 20 trig B4 vel 92 len 3 micro 3
+  step 22 trig G4 vel 72 len 3 micro 3
+  step 23 trig A4 vel 84 len 3
+  step 25 trig D5 vel 108 len 3
+  step 27 trig E5 vel 80 len 3
+  step 28 trig D5 vel 90 len 3 micro 3
+  step 30 trig C5 vel 74 len 3 micro 3
+  step 31 trig A4 vel 84 len 3 cond 67%
+  step 32 trig G4 vel 78 len 3 micro 3 cond FILL
+  lane 1 scan_center
+  lock 1 1 0.0591
+  lock 1 3 0.1299
+  lock 1 4 0.1654
+  lock 1 6 0.2362
+  lock 1 7 0.2717
+  lock 1 9 0.3386
+  lock 1 11 0.4094
+  lock 1 12 0.4449
+  lock 1 14 0.5157
+  lock 1 15 0.5512
+  lock 1 16 0.5866
+  lock 1 17 0.0591
+  lock 1 19 0.1299
+  lock 1 20 0.1654
+  lock 1 22 0.2362
+  lock 1 23 0.2717
+  lock 1 25 0.3386
+  lock 1 27 0.4094
+  lock 1 28 0.4449
+  lock 1 30 0.5157
+  lock 1 31 0.5512
+  lock 1 32 0.5866
+  lane 2 lpg_decay
+  lock 2 9 0.8189
+  lock 2 25 0.8504
+
+track 6 KALIMBA
+  route ENV FM 60
+  route ENV LPG 50
+  route RANDOM SCAN 10
+  route PRESS FOLD 30
+  length 32
+  scale 4
+  step 5 trig A5 vel 84
+  step 8 trig F5 vel 74 micro 5
+  step 11 trig C6 vel 70 cond 50%
+  step 13 trig G5 vel 80 len 6 cond 1:2
+  step 14 trig D5 vel 72 len 6 micro 4 cond 2:2
+  step 21 trig A5 vel 82
+  step 24 trig C6 vel 88 micro 3
+  step 27 trig D6 vel 66 cond 33%
+  step 29 trig G5 vel 78 len 6
+  step 31 trig F5 vel 70 len 6 micro 4 cond 2:2
+  lane 1 fold
+  lock 1 24 0.3504
+
+track 7 FOLD LEAD
+  route ENV FOLD 35
+  route ENV LPG 100
+  route MOD PITCH 1
+  route PRESS FOLD 50
+  route PRESET SCAN 50
+  length 32
+  scale 4
+  step 1 trig D4 vel 96 len 14 cond 2:2
+  step 5 trig slide F4 vel 88 len 14 cond 2:2
+  step 9 trig slide A4 len 22 cond 2:2
+  step 17 trig C5 vel 98 len 12 cond 2:2
+  step 21 trig slide A4 vel 86 len 8 cond 2:2
+  step 25 trig slide G4 vel 92 len 14 cond 2:2
+  step 29 trig slide F4 vel 84 len 12 cond 2:2
+  lane 1 fold
+  lock 1 1 0.2205
+  lock 1 9 0.5512
+  lock 1 17 0.4488
+  lock 1 25 0.2992
+
+track 8 DRONE
+  route ENV LPG 70
+  route MOD WIDTH 20
+  route MOD PAN 40
+  route RANDOM SCAN 50
+  route PRESS FOLD 50
+  length 32
+  scale 4
+  step 1 trig D3 vel 90 len inf
+  step 17 lock
+  lane 1 scan_center
+  lock 1 1 0.2992
+  lock 1 17 0.5000

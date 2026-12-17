@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * THE RED PANEL – tools/render/m606.c: the offline renderer (render.c) + the MOTM FULL / 606 kit work (notes/motm-full.md).
  *
- * The factory is rp_factory.c as it is (the 606 kit = sounds 23 .. 28, MOTM FULL = C01 .. D03, song rows 1 .. 19).
- * (Before the integration this file laid the kit and the chain over the factory from a header of its own; the recipes
- * and the per-bar data now live only in rp_factory.c – tools/render/m606.py gen rewrites its MF-DATA block.)
+ * The factory is data/factory as it is (the 606 kit = sounds 23 .. 28, MOTM FULL = C01 .. D03, song rows 1 .. 19),
+ * loaded by rp_factory.c from the generated table (ADR 0026; m606_build.sh builds it). tools/render/m606.py gen rewrites
+ * the bass line of data/factory/patterns/C01 .. D03.txt.
  *
  *   m606 <anything render.c takes>                  as build/render/render (sound, demo, notes, fmt, list)
  *   m606 chain <seconds> <prefix> [row] [start_s]   the song from `row` (default: the MOTM FULL start row) with SONG mode

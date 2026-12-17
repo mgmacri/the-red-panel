@@ -1,0 +1,845 @@
+# THE RED PANEL – TEST DATA, not factory content (CLAUDE.md rule 1: tests never depend on factory content).
+# tests/fixtures/factory/ is the project every native test that links rp_factory.c starts from (tests/native/run.sh
+# builds it with tools/factory/factory.py into build/gen/test/rp_factory_data.c). Same format as data/factory
+# (docs/CONTENT.md). Changing data/factory does not change any test; change this folder only for a test's sake.
+# sounds.txt – the test sound library: a frozen copy of the factory library of 17 Dec 2026 (29 sounds, the
+# order and names the tests address).
+
+init
+  tune 0.5
+  fine 0.5
+  h1 1
+  h2 0.5
+  h3 0.3
+  h4 0.2
+  h5 0.1
+  h6 0.05
+  h7 0
+  h8 0
+  scan_center 0.2
+  scan_width 0.4
+  scan_tilt 0.5
+  scan_mix 0
+  fold 0.15
+  sym 0.5
+  wood 0.3
+  wood_tone 0.5
+  mod_range HIGH
+  mod_rate 0.5
+  mod_shape 0
+  fm 0
+  am 0
+  lpg_mode COMBO
+  lpg_level 0
+  lpg_decay 0.5
+  lpg_reso 0.2
+  lpg_vel 0.6
+  env_atk 0
+  env_sus 0
+  env_dec 0.4
+  env_mode TRANSIENT
+  env_trig KEY
+  pulse_rate 0.5
+  pulse_mode OFF
+  rnd_rate 0.5
+  rnd_smooth 0
+  svs_1 0
+  svs_2 0.25
+  svs_3 0.5
+  svs_4 0.75
+  svs_5 1
+  svs_stages 5
+  svs_clock KEY
+  porta 0
+  level 0.8
+  pan 0.5
+  send 0.2
+  series 0
+  noise 0
+  noise_color FLAT
+  fg_atk 0
+  fg_dec 0.5
+  fg_mode TRANSIENT
+  fg_pitch 0.5
+  fg_lpg 0.5
+  fg_noise 0
+  amt * * 40
+  amt * PITCH 8
+  preset 0 85 170 255
+
+# membrane: FM at the 1.59 drum-head ratio + folds, both opened by the strike
+sound BONGO LO
+  h3 0.35
+  h4 0.25
+  h5 0.15
+  h6 0.1
+  h7 0.05
+  fold 0.2
+  sym 0.6
+  wood 0.75
+  wood_tone 0.45
+  mod_rate 0.445
+  fm 0.2
+  lpg_decay 0.62
+  lpg_reso 0.4
+  lpg_vel 1
+  env_atk 0.25
+  env_dec 0.35
+  level 0.95
+  pan 0.34
+  route ENV PITCH 4
+  route ENV FOLD 45
+  route ENV FM 90
+  route ENV LPG 50
+  route PRESS FOLD 40
+
+sound BONGO HI
+  h2 0.45
+  h4 0.25
+  h5 0.12
+  h6 0.08
+  h7 0.04
+  scan_center 0.1
+  scan_mix 0.15
+  fold 0.18
+  sym 0.6
+  wood 0.7
+  wood_tone 0.62
+  mod_rate 0.516
+  fm 0.18
+  lpg_decay 0.58
+  lpg_reso 0.45
+  lpg_vel 1
+  env_atk 0.25
+  env_dec 0.3
+  level 0.88
+  pan 0.66
+  send 0.22
+  route ENV PITCH 5
+  route ENV FOLD 45
+  route ENV FM 85
+  route ENV LPG 50
+  route RANDOM SCAN 15
+  route PRESS FOLD 40
+
+# hollow odd harmonics + the 2.76 bar mode, a small bright body, a fast gate
+sound WOODBLOCK
+  h2 0
+  h3 0.5
+  h4 0
+  h5 0.25
+  h6 0
+  h7 0.1
+  fold 0.1
+  wood 1
+  wood_tone 0.9
+  mod_rate 0.5775
+  lpg_decay 0.46
+  lpg_reso 0.6
+  lpg_vel 1
+  env_atk 0.25
+  env_dec 0.2
+  level 0.79
+  pan 0.76
+  send 0.3
+  route ENV PITCH 6
+  route ENV FM 60
+  route ENV LPG 50
+  route RANDOM PAN 15
+
+# a big hollow log: odd-leaning sliders, the darkest body, folds on the strike
+sound LOG BASS
+  h2 0.35
+  h3 0.6
+  h4 0.1
+  h5 0.15
+  h6 0
+  h7 0.05
+  sym 0.62
+  wood 0.85
+  wood_tone 0.05
+  mod_rate 0.333
+  lpg_decay 0.66
+  lpg_reso 0.3
+  lpg_vel 1
+  env_atk 0.22
+  env_dec 0.45
+  level 0.95
+  send 0.05
+  route ENV PITCH 2
+  route ENV FOLD 55
+  route ENV FM 55
+  route ENV LPG 50
+  route PRESS FOLD 40
+
+# the tuned bar: fundamental + 4th (+ a hint of the 10th), the mallet opens the scan
+sound MARIMBA
+  h2 0
+  h3 0.06
+  h4 0.5
+  h5 0
+  h6 0.12
+  h8 0.15
+  scan_center 0.15
+  scan_width 0.3
+  scan_mix 0.3
+  fold 0.06
+  wood 0.8
+  wood_tone 0.6
+  mod_rate 0.667
+  lpg_decay 0.72
+  lpg_reso 0.3
+  lpg_vel 1
+  env_atk 0.25
+  env_dec 0.35
+  level 0.9
+  pan 0.3
+  send 0.28
+  route ENV SCAN 55
+  route ENV FOLD 20
+  route ENV FM 35
+  route ENV LPG 50
+  route RANDOM PAN 20
+  route PRESS FM 30
+
+# a tine: an inharmonic clang (FM at 5.4) that dies at once over a long sine ring
+sound KALIMBA
+  h2 0.08
+  h3 0
+  h4 0
+  h6 0.25
+  fold 0.03
+  wood 0.6
+  wood_tone 0.85
+  mod_rate 0.7389
+  lpg_decay 0.82
+  lpg_reso 0.25
+  lpg_vel 1
+  env_atk 0.25
+  env_dec 0.42
+  level 0.79
+  pan 0.72
+  send 0.35
+  route ENV FM 60
+  route ENV LPG 50
+  route RANDOM SCAN 10
+  route PRESS FOLD 30
+
+# the 259: a saw-like slider set into the folder, the envelope and pressure open it
+sound FOLD LEAD
+  h3 0.33
+  h4 0.25
+  h5 0.2
+  h6 0.16
+  h7 0.14
+  h8 0.12
+  fold 0.3
+  sym 0.56
+  wood 0.35
+  mod_range LOW
+  mod_rate 0.68
+  lpg_decay 0.45
+  lpg_reso 0.3
+  lpg_vel 0.9
+  env_atk 0.25
+  env_dec 0.55
+  env_mode SUSTAINED
+  porta 0.35
+  level 0.65
+  send 0.3
+  route ENV FOLD 35
+  route ENV LPG 100
+  route MOD PITCH 1
+  route PRESS FOLD 50
+  route PRESET SCAN 50
+
+# self-cycling swells (E.MODE CYCLE): one held key / a HOLD / an endless step and it breathes by itself – the
+# cycle runs only while the gate is up, so STOP and ALL OFF still silence it (rp_mod.c); random scan, a slow LFO
+# walking it across the field
+sound DRONE
+  h1 0.7
+  h2 0.6
+  h3 0.6
+  h4 0.5
+  h5 0.5
+  h6 0.5
+  h7 0.4
+  h8 0.4
+  scan_center 0.3
+  scan_width 0.3
+  scan_mix 0.8
+  fold 0.2
+  wood 0.5
+  wood_tone 0.15
+  mod_range LOW
+  mod_rate 0.1
+  lpg_mode LOWPASS
+  lpg_decay 0.8
+  env_atk 0.8
+  env_dec 0.75
+  env_mode CYCLE
+  rnd_rate 0.3
+  rnd_smooth 1
+  level 0.53
+  send 0.45
+  route ENV LPG 70
+  route MOD WIDTH 20
+  route MOD PAN 40
+  route RANDOM SCAN 50
+  route PRESS FOLD 50
+
+# a narrow window walking up the harmonic series and back down
+sound HARM SWEEP
+  h2 1
+  h3 1
+  h4 1
+  h5 1
+  h6 1
+  h7 1
+  h8 1
+  scan_center 0
+  scan_width 0.15
+  scan_mix 1
+  fold 0
+  wood_tone 0.4
+  mod_range LOW
+  mod_rate 0.3
+  lpg_decay 0.6
+  lpg_vel 0.9
+  env_atk 0.72
+  env_dec 0.75
+  level 0.66
+  send 0.4
+  route ENV SCAN 100
+  route ENV LPG 100
+  route MOD WIDTH 20
+  route PRESS WIDTH 60
+  route KEY SCAN -20
+
+# FM at the inharmonic 2.76 ratio over odd-heavy sliders, a long slow vactrol
+sound BELL 148
+  h2 0
+  h3 0.6
+  h4 0
+  h5 0.5
+  h6 0.3
+  h8 0.4
+  fold 0.05
+  wood 0.15
+  wood_tone 0.9
+  mod_rate 0.5775
+  fm 0.25
+  lpg_decay 0.85
+  lpg_reso 0.3
+  lpg_vel 1
+  env_atk 0.25
+  env_dec 0.6
+  level 0.72
+  send 0.45
+  route ENV FM 40
+  route ENV LPG 60
+  route RANDOM PAN 25
+  route PRESS FM 40
+
+# a hard little stick: an octave up, nearly pure, the bar mode on the click
+sound CLAVE
+  tune 0.75
+  h2 0
+  h3 0.15
+  h4 0
+  h5 0
+  h6 0
+  fold 0.05
+  wood 0.9
+  wood_tone 1
+  mod_rate 0.5775
+  lpg_decay 0.48
+  lpg_reso 0.55
+  lpg_vel 1
+  env_atk 0.25
+  env_dec 0.15
+  level 0.85
+  pan 0.3
+  send 0.3
+  route ENV PITCH 3
+  route ENV FM 45
+  route ENV LPG 50
+
+sound ZAP
+  h2 0.4
+  h3 0.2
+  h4 0.1
+  h5 0
+  h6 0
+  fold 0.45
+  wood 0.1
+  lpg_decay 0.3
+  lpg_reso 0.5
+  lpg_vel 1
+  env_atk 0.22
+  env_dec 0.36
+  send 0.25
+  route ENV PITCH 100
+  route ENV FOLD 50
+  route ENV LPG 50
+  route PRESS M.RATE 50
+
+# a slow envelope into the folder: the timbre opens after the note does
+sound BRASS 259
+  h2 0.7
+  h3 0.5
+  h4 0.4
+  h5 0.3
+  h6 0.25
+  h7 0.2
+  h8 0.15
+  fold 0.25
+  sym 0.6
+  wood 0.25
+  mod_range LOW
+  mod_rate 0.667
+  lpg_mode LOWPASS
+  lpg_decay 0.4
+  lpg_vel 0.8
+  env_atk 0.45
+  env_dec 0.5
+  env_mode SUSTAINED
+  level 0.62
+  send 0.25
+  route ENV FOLD 50
+  route ENV LPG 100
+  route MOD PITCH 1
+  route PRESS FOLD 40
+
+sound SUB PLUCK
+  tune 0.25
+  h2 0.35
+  h3 0
+  h4 0
+  h5 0
+  h6 0
+  wood 0.4
+  wood_tone 0
+  lpg_decay 0.62
+  lpg_vel 1
+  env_atk 0.22
+  env_dec 0.45
+  level 0.81
+  send 0
+  route ENV FOLD 30
+  route ENV LPG 50
+  route PRESS FOLD 50
+
+# the self-cycling envelope re-strikes; each cycle draws a new random pitch / scan
+sound KRELL BLIP
+  h2 0.3
+  h3 0.5
+  h4 0.1
+  h5 0.3
+  h6 0
+  h7 0.2
+  scan_width 0.25
+  scan_mix 0.5
+  fold 0.2
+  wood 0.4
+  lpg_decay 0.55
+  lpg_reso 0.4
+  lpg_vel 1
+  env_atk 0.28
+  env_dec 0.42
+  env_mode CYCLE
+  rnd_rate 0.2
+  level 0.92
+  send 0.4
+  route ENV FOLD 25
+  route ENV LPG 50
+  route RANDOM PITCH 40
+  route RANDOM SCAN 50
+  route RANDOM PAN 60
+
+# the pulser strikes the gate, the source of uncertainty moves everything else
+sound UNCERTAIN
+  h3 0.4
+  h4 0.3
+  h5 0.3
+  h6 0.2
+  h7 0.2
+  h8 0.1
+  scan_width 0.3
+  scan_mix 0.6
+  fold 0.25
+  wood 0.45
+  mod_rate 0.572
+  fm 0.2
+  lpg_decay 0.55
+  lpg_vel 1
+  env_atk 0.25
+  env_trig BOTH
+  pulse_rate 0.556
+  pulse_mode SYNC
+  rnd_rate 0.45
+  rnd_smooth 0.5
+  level 1
+  send 0.4
+  route ENV LPG 50
+  route RANDOM SCAN 80
+  route RANDOM FOLD 40
+  route RANDOM M.RATE 30
+  route RANDOM PAN 50
+
+# the pitch rises as the head relaxes; pressure bends it like a palm on the skin
+sound TABLA
+  h3 0.2
+  h4 0.3
+  h5 0
+  h6 0.1
+  fold 0.12
+  wood 0.7
+  wood_tone 0.4
+  mod_rate 0.426
+  fm 0.25
+  lpg_decay 0.6
+  lpg_reso 0.6
+  lpg_vel 1
+  env_atk 0.25
+  env_dec 0.45
+  level 0.96
+  send 0.25
+  route ENV PITCH -5
+  route ENV FM 45
+  route ENV LPG 50
+  route PRESS PITCH 12
+
+sound STEP HARM
+  h2 0.8
+  h3 0.8
+  h4 0.7
+  h5 0.7
+  h6 0.6
+  h7 0.6
+  h8 0.5
+  scan_center 0
+  scan_width 0.1
+  scan_mix 0.9
+  fold 0.1
+  wood 0.5
+  lpg_decay 0.55
+  lpg_vel 1
+  env_atk 0.25
+  env_dec 0.42
+  svs_2 0.43
+  svs_3 0.14
+  svs_4 0.71
+  svs_5 0.29
+  level 0.96
+  send 0.35
+  route ENV LPG 50
+  route RANDOM PAN 20
+  route SVS SCAN 100
+  route PRESET FOLD 40
+
+sound POSSUM
+  tune 0.25
+  h2 0.6
+  h3 0.5
+  h4 0.5
+  h5 0.3
+  h6 0.3
+  h7 0.2
+  h8 0.2
+  fold 0.6
+  sym 0.7
+  wood 0.5
+  wood_tone 0.3
+  mod_rate 0.1667
+  fm 0.15
+  am 0.5
+  lpg_decay 0.45
+  lpg_reso 0.5
+  lpg_vel 1
+  env_atk 0.35
+  env_dec 0.5
+  env_mode SUSTAINED
+  level 0.84
+  route ENV PITCH -4
+  route ENV FOLD 30
+  route ENV LPG 100
+  route RANDOM M.RATE 20
+  route PRESS FOLD 40
+
+# an additive 1/n saw (the eight sliders), the folder only as a bandwidth extender, into a resonant LOWPASS
+# gate: plain notes squelch from ~1 kHz, accents from ~3 kHz
+sound ACID 292
+  h2 0.675
+  h3 0.533
+  h4 0.448
+  h5 0.39
+  h6 0.348
+  h7 0.316
+  h8 0.29
+  fold 0.42
+  wood 0
+  lpg_mode LOWPASS
+  lpg_decay 0.62
+  lpg_reso 0.88
+  lpg_vel 1
+  env_atk 0.27
+  env_dec 0.35
+  env_mode SUSTAINED
+  porta 0.3
+  level 0.85
+  send 0.1
+  route ENV LPG 50
+  route RANDOM FOLD 3
+  route PRESS LPG 40
+
+# the same saw through COMBO: the level law is the gate's own, a brighter, plucky bongo-acid
+sound ACID COMBO
+  h2 0.675
+  h3 0.533
+  h4 0.448
+  h5 0.39
+  h6 0.348
+  h7 0.316
+  h8 0.29
+  fold 0.42
+  wood 0
+  lpg_reso 0.75
+  lpg_vel 1
+  env_atk 0.27
+  env_dec 0.3
+  env_mode SUSTAINED
+  porta 0.3
+  level 0.92
+  send 0.12
+  route ENV LPG 50
+  route RANDOM FOLD 3
+  route PRESS LPG 40
+
+# a very slow vactrol: long, vowel-like sweeps that overlap, so the memory stacks
+sound ACID SLOW
+  h2 0.675
+  h3 0.533
+  h4 0.448
+  h5 0.39
+  h6 0.348
+  h7 0.316
+  h8 0.29
+  fold 0.42
+  wood 0
+  lpg_mode LOWPASS
+  lpg_decay 0.85
+  lpg_reso 0.9
+  lpg_vel 1
+  env_atk 0.3
+  env_dec 0.5
+  env_mode SUSTAINED
+  porta 0.4
+  level 0.85
+  send 0.25
+  route ENV LPG 60
+  route RANDOM FOLD 3
+  route PRESS LPG 40
+
+# the reference: an additive 1/k saw (SERIES on, H1 +4.5 dB) into LOWPASS at Q ~4.8; the sweep knob is the ENV
+# -> LPG amount (6..13 dark/gated .. 32 mid .. 60 wide open), DECAY the release; GATE LEVEL a small floor (the
+# dark rests sit ~22 dB down, as the reference's); the gate is a bare gate (E.DECAY 0): no strike, the cell's
+# own turn-on (notes/acid-tuning.md s. 9)
+sound MOTM ACID
+  fine 0.375
+  h2 0.509
+  h3 0.3925
+  h4 0.2823
+  h5 0.25
+  h6 0.2074
+  h7 0.1993
+  h8 0.1824
+  fold 0
+  wood 0
+  lpg_mode LOWPASS
+  lpg_level 0.024
+  lpg_decay 0.66
+  lpg_reso 0.7
+  lpg_vel 0
+  env_atk 0.2
+  env_dec 0
+  env_mode SUSTAINED
+  level 0.85
+  send 0.08
+  series 1
+  route ENV LPG 32
+  route PRESS LPG 40
+
+# a sine (H1 alone) whose pitch the FG pulls 30 semitones down (FG > PITCH, decay ~200 ms: 228 -> 48 Hz at note
+# 30), through the GATE vactrol; the click is the strike's FM (ENV -> FM) on a 36 ms envelope
+sound 606 KICK
+  h2 0
+  h3 0
+  h4 0
+  h5 0
+  h6 0
+  fold 0
+  wood 0
+  mod_rate 0.865
+  lpg_mode GATE
+  lpg_decay 0.692
+  lpg_reso 0
+  lpg_vel 1
+  env_dec 0.261
+  level 1
+  send 0
+  fg_dec 0.573
+  fg_pitch 0.898
+  route ENV FM 25
+  route ENV LPG 50
+
+# a tone (H1 + H3, 4 st down, FM'd at an inharmonic ratio) under a FLAT noise burst that the FG opens on the
+# strike (FG > NOISE 53 %, ~150 ms); COMBO vactrol
+sound 606 SNARE
+  tune 0.4167
+  h1 0.551
+  h2 0.01
+  h3 0.205
+  h4 0.082
+  h5 0
+  h6 0
+  scan_tilt 0.468
+  fold 0
+  sym 0.614
+  wood 0
+  wood_tone 0
+  mod_rate 0.703
+  mod_shape 0.166
+  fm 0.394
+  am 0.311
+  lpg_decay 0.763
+  lpg_reso 0
+  lpg_vel 1
+  env_dec 0.388
+  level 1
+  send 0
+  noise 0.943
+  fg_dec 0.545
+  fg_noise 0.534
+  route ENV LPG 50
+  route PRESS FM 30
+
+# the series (SERIES) folded and FM'd + AM'd by a bent square at an odd ratio – the metallic body 4 - 12 kHz –
+# with HIGH noise as the sizzle; a short GATE vactrol
+sound 606 HAT
+  tune 0.5417
+  h1 0.557
+  h2 1
+  h3 0.065
+  h4 0.062
+  h5 0.496
+  h6 0.082
+  h7 0.286
+  h8 0.827
+  scan_tilt 0.76
+  fold 0.687
+  sym 0.603
+  wood 0.313
+  wood_tone 0.221
+  mod_rate 0.754
+  mod_shape 0.862
+  fm 0.283
+  am 0.202
+  lpg_mode GATE
+  lpg_decay 0.41
+  lpg_vel 1
+  env_dec 0.196
+  level 1
+  send 0
+  series 1
+  noise 0.894
+  noise_color HIGH
+  fg_dec 0.522
+  fg_noise 0.272
+  route ENV LPG 100
+  route PRESS FM 30
+
+# full sliders under heavy sine FM (index 8) + AM: a peak near 5.8 kHz with skirts, longer
+sound 606 OPENHAT
+  tune 0.479
+  h1 0.898
+  h2 0.334
+  h3 0.634
+  h4 0.533
+  h5 0.83
+  h6 0.118
+  h7 0.119
+  h8 0.717
+  scan_tilt 0.525
+  fold 0.101
+  sym 0.7
+  wood 0.016
+  wood_tone 0.905
+  mod_rate 0.53
+  fm 1
+  am 0.55
+  lpg_mode GATE
+  lpg_decay 0.73
+  lpg_vel 1
+  env_dec 0.344
+  level 1
+  send 0
+  route ENV LPG 50
+  route PRESS FM 30
+
+# the series an octave up (TUNE +12 st), folded, FM'd + AM'd by a near-square at a non-integer ratio – line
+# clusters 4.5 - 14 kHz – over HIGH noise the FG lifts
+sound 606 CYMBAL
+  tune 0.75
+  h1 0
+  h2 0.266
+  h3 0.315
+  h4 0.544
+  h5 0.409
+  h6 0.188
+  h7 0.921
+  h8 0.72
+  fold 0.43
+  sym 0.497
+  wood 0.083
+  wood_tone 0.571
+  mod_rate 0.89
+  mod_shape 0.728
+  fm 0.335
+  am 0.482
+  lpg_mode GATE
+  lpg_decay 0.7
+  lpg_reso 0.3
+  lpg_vel 1
+  env_dec 0.303
+  level 1
+  send 0
+  series 1
+  noise 0.732
+  noise_color HIGH
+  fg_dec 0.536
+  fg_noise 0.205
+  route ENV LPG 50
+  route PRESS FM 30
+
+# the kick's recipe a fifth higher: the FG pulls 14 semitones in ~100 ms, a little body
+sound 606 TOM
+  h2 0
+  h3 0
+  h4 0
+  h5 0
+  h6 0
+  fold 0
+  wood 0.2
+  wood_tone 0.3
+  mod_rate 0.865
+  lpg_mode GATE
+  lpg_decay 0.6
+  lpg_reso 0
+  lpg_vel 1
+  env_dec 0.3
+  level 0.85
+  send 0.05
+  fg_pitch 0.77
+  route ENV FM 18
+  route ENV LPG 50
