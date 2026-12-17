@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
+#include <stdlib.h>
 #include "rp.h"
 #include "rp_map.h"
 
@@ -225,9 +226,12 @@ static int seen_pat[RP_PATTERNS];                     /* play(): the patterns he
 static double win_min;                                /* play(): the quietest 250 ms while the sequencer ran (dBFS) */
 static long played;                                   /* play(): frames until the sequencer stopped */
 
+static float *cap; static long cap_n;                 /* play(): if set, the output (left) is kept here */
+static void (*pre_play)(void);                        /* play(): if set, runs after boot() */
 static void play(int pattern, int solo, float seconds, mixres *m)
 {
   boot();
+  if (pre_play) pre_play();
   RP.song_mode = (uint8_t)song_on;
   RP.tempo_per_pattern = (uint8_t)tempo_pp;
   memset(seen_pat, 0, sizeof seen_pat); win_min = 0.0; played = 0;
@@ -272,6 +276,7 @@ static void play(int pattern, int solo, float seconds, mixres *m)
             if (++wn == (long)(0.25f * SR)) { double w = dB(sqrt(we / (double)wn)); if (w < win_min) win_min = w; we = 0; wn = 0; }
           }
           if (pos + p + done + k >= skip) m->e_skip += e;
+          if (cap && pos + p + done + k < cap_n) cap[pos + p + done + k] = cl[k];
           float a = fabsf(cl[k]) > fabsf(cr[k]) ? fabsf(cl[k]) : fabsf(cr[k]);
           if (a > m->out_peak) m->out_peak = a;
         }
@@ -498,7 +503,10 @@ static void test_motm(void)
   CHECK(!strcmp(rp_factory_sound_name(22), "MOTM ACID"), "sound 22 is MOTM ACID (ids are permanent)");
   rp_sound m; rp_factory_sound(22, &m);
   CHECK(rp_param_choice(RP_LPG_MODE, m.p[RP_LPG_MODE]) == 0 && fabsf(m.p[RP_LPG_RESO] - 0.70f) < 1e-6f && m.p[RP_SERIES] == 1.0f &&
-        m.p[RP_FOLD] == 0.0f && m.p[RP_LPG_LEVEL] == 0.0f, "MOTM ACID: LOWPASS, RESO 0.70, SERIES on, no folder, GATE LEVEL 0");
+        m.p[RP_FOLD] == 0.0f && m.p[RP_LPG_LEVEL] > 0.01f && m.p[RP_LPG_LEVEL] < 0.04f,
+        "MOTM ACID: LOWPASS, RESO 0.70, SERIES on, no folder, a small GATE LEVEL floor (%.3f)", m.p[RP_LPG_LEVEL]);
+  CHECK(rp_param_choice(RP_ENV_MODE, m.p[RP_ENV_MODE]) == 1 && m.p[RP_ENV_DEC] == 0.0f && fabsf(m.p[RP_LPG_DECAY] - 0.66f) < 1e-6f,
+        "MOTM ACID: a bare gate (SUSTAINED, E.DECAY 0: no strike), DECAY 0.66 (notes/acid-tuning.md s. 9)");
   CHECK(fabsf(rp_map_fine_st(m.p[RP_FINE]) + 0.25f) < 0.02f, "MOTM ACID: 25 cents flat (FINE %.3f st)", rp_map_fine_st(m.p[RP_FINE]));
   int amt = m.mtx_amt[RP_SRC_ENV][RP_DST_LPG];
   CHECK(((m.mtx_on[RP_SRC_ENV] >> RP_DST_LPG) & 1) && amt >= 20 && amt <= 45, "MOTM ACID: the sweep knob ENV -> LPG sits mid-way (%d)", amt);
@@ -545,6 +553,44 @@ static void test_motm(void)
   CHECK(rms >= -24.0 && rms <= -14.0 && dB(mr.pre_peak) < -1.0, "A04: RMS %.1f dBFS (-24 .. -14), peak %.1f (< -1)", rms, dB(mr.pre_peak));
   CHECK(win_min > -40.0, "A04: a gap (%.1f dBFS over 250 ms)", win_min);
   tempo_pp = 0;
+}
+
+/* A04 in the dark, through the whole voice: the sweep knob at 7 (the middle of the dark passage), T1 alone. The reference's dark passage (notes/acid-tuning.md
+   s. 9, notes/reference-analysis.md): rests close 20 .. 35 dB, -20 dB in ~57 ms; the gates swell ~9.5 dB after the first
+   10 ms (the cell's own turn-on: a bare gate does not strike). Measured as tools/render's dark metrics: an 11 ms RMS. */
+#define DK_N ((long)(10.5 * SR))
+static float dk[DK_N];
+static void dark_knob(void) { RP.pat[3].sound[0].mtx_amt[RP_SRC_ENV][RP_DST_LPG] = 7; }
+static double dk_lev(long a) { const int w = 528; double e = 0; for (int i = -w / 2; i < w / 2; i++) e += (double)dk[a + i] * dk[a + i]; return 10 * log10(e / w + 1e-30); }
+static int dk_cmp(const void *a, const void *b) { double x = *(const double *)a, y = *(const double *)b; return x < y ? -1 : x > y; }
+static double dk_median(double *v, int n) { qsort(v, n, sizeof *v, dk_cmp); return n ? (n & 1 ? v[n / 2] : 0.5 * (v[n / 2 - 1] + v[n / 2])) : 0; }
+static void test_motm_dark(void)
+{
+  static const char G[] = "O.O.OH.OHH.O.OH.";
+  mixres mr; tempo_pp = 1; cap = dk; cap_n = DK_N; pre_play = dark_knob;
+  play(3, 0, 10.5f, &mr);
+  cap = 0; pre_play = 0; tempo_pp = 0;
+  const double stp = 0.15645 * SR; const long ms = (long)(SR / 1000);
+  double dep[64], t20[64], sw[64]; int nr = 0, ns = 0;
+  for (int k = 16; k < 60; k++) {
+    long T = (long)(k * stp + 0.5); char g = G[k % 16], gp = G[(k + 15) % 16];
+    double pre = 0; for (int j = 3; j < 20; j++) pre += dk_lev(T - j * ms); pre /= 17;
+    if (g == '.' && gp != '.') {
+      double mn = 0, t = 999;
+      for (int j = 0; j < (int)(stp / ms); j++) { double d = dk_lev(T + j * ms) - pre; if (d < mn) mn = d; if (d < -20 && t > 998) t = j; }
+      dep[nr] = -mn; t20[nr++] = t;
+    }
+    if (g == 'O' && gp == '.') {
+      int len = 1; while (G[(k + len) % 16] == 'H') len++;
+      double mx = -999; for (int j = 10; j < (int)(len * stp / ms) - 4; j++) { double d = dk_lev(T + j * ms); if (d > mx) mx = d; }
+      sw[ns++] = mx - dk_lev(T + 10 * ms);
+    }
+  }
+  double D = dk_median(dep, nr), T20 = dk_median(t20, nr), S = dk_median(sw, ns);
+  printf("  A04 dark (sweep 7): %d rests %.1f dB deep, -20 dB after %.0f ms; %d gates swell %.1f dB after 10 ms\n", nr, D, T20, ns, S);
+  CHECK(!mr.bad && D >= 20.0 && D <= 35.0, "A04 dark: rests close %.1f dB (the reference 21.9; 20 .. 35)", D);
+  CHECK(T20 >= 45 && T20 <= 75, "A04 dark: -20 dB after %.0f ms (the reference 54; 45 .. 75)", T20);
+  CHECK(S >= 7.0 && S <= 12.0, "A04 dark: the gates swell %.1f dB after the first 10 ms (the reference 9.5; 7 .. 12)", S);
 }
 
 static void test_acid_pattern(void)
@@ -634,7 +680,7 @@ int main(void)
   test_lpg_acid_law();
   test_acid_sounds();
   test_acid_pattern();
-  test_motm();
+  test_motm(); test_motm_dark();
   if (fails) { printf("FAIL: %d of %d checks\n", fails, checks); return 1; }
   printf("PASS (%d checks)\n", checks);
   return 0;

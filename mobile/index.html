@@ -353,6 +353,7 @@ function diag() {
     'WebAssembly: ' + (typeof WebAssembly), 'SharedArrayBuffer: ' + (typeof SharedArrayBuffer),
     'crossOriginIsolated: ' + (typeof crossOriginIsolated === 'undefined' ? 'n/a' : crossOriginIsolated),
     'AudioContext: ' + (typeof (window.AudioContext || window.webkitAudioContext)),
+    'audio state: ' + (actx ? actx.state : 'none') + ', running: ' + running + ', ready: ' + ready + ', faulted: ' + faulted,
     'sampleRate: ' + meter.sampleRate, 'buffer: ' + meter.bufferSize, 'storage: ' + meter.storage,
     'screen: ' + innerWidth + 'x' + innerHeight + ' @' + devicePixelRatio,
     'error: ' + (lastError ? (lastError.name + ': ' + lastError.message) : 'none'),
@@ -849,6 +850,8 @@ document.addEventListener('touchstart', function (e) { if (e.touches.length > 1 
 
 /* ---------- keeping the project ---------- */
 function saveNow() { if (ready && !faulted && !blockWrites) send(EV_SAVE, 0, 0, 0); }
+/* iOS can leave the audio 'suspended' or 'interrupted' (a call, another tab, the app switcher): any touch wakes it */
+document.addEventListener('pointerdown', function () { if (actx && actx.state !== 'running') { try { actx.resume(); } catch (e) { } } }, true);
 document.addEventListener('visibilitychange', function () {
   if (document.visibilityState === 'hidden') { releaseAll(); saveNow(); }
   else { wake(); if (actx && actx.state !== 'running') { try { actx.resume(); } catch (e) { } } }

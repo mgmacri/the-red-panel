@@ -218,3 +218,134 @@ Tests added:
   loudness-matched, the knob positions above).
 * motm-sweep.wav: A04 with ENV → LPG moved 8 → 70 → 8 over 40 s (default effects, mono).
 * motm-a04.wav: A04 as the instrument plays it (default effects, stereo, 24 s).
+
+## 9. Dark-section pass
+
+Traceability: SRS OI-01 and §6 above. The target was to close the dark / gated range (224–231.5 s) and the
+in-sequence attack without losing what already matched. All of it was done by measurement:
+`tools/render/motm.py excerpt|listen|cmpgolden`, plus the dark gating metrics below. Those metrics are an 11 ms RMS
+on the 16-step grid:
+* rests after a gate: the depth, and the time to −20 dB;
+* gates after a rest: the swell, the maximum over the gate minus the level 10 ms in.
+
+### What the reference actually does (checked before believing §6)
+
+* **The release is faster where the light is low, in octaves.** From 200–500 Hz, the reference's tails fall at
+  −18…−27 oct/s; ours fell at −12…−19. The probe falls −1.3 oct in the first 20 ms. Dark rests lose 10 dB in
+  5–16 ms. So §6's diagnosis holds: the release needs a fast low-light component, and the skirt slope alone does not
+  explain it. The skirt slope is right: −16.6 dB/oct, unchanged.
+* **The dark ON steps are far lower than our old knob put them.** Fitting H2..H4/H1 with the Q 4.76 + skirt model
+  gives these gate ends:
+
+  | gate | cutoff at the end |
+  |---|---|
+  | 1-step F#1 | 63–74 Hz |
+  | 2-step | ~116 Hz |
+  | 3-step | ~160 Hz |
+
+  The first 2 s run at ~250–300 Hz. The cutoff keeps rising for the whole gate, so the turn-on is slow and large in
+  dim light. That rise is the 9 dB swell. Our strike flash had swamped it: the gate jumped open, then fell.
+* **The rests level onto a floor and do not keep falling.** The −20 to −35 dB depth is an offset, not a release that
+  never ends.
+* **After a pitch change the old note dies fast in the reference.** Ours rang on, because the 2-pole at ~60 Hz has
+  τ = Q/(π fc) ≈ 26 ms.
+* **Above ~1.5 kHz the dark reference is its recording floor.** It is stationary noise (AAC / interface hiss) at
+  −13…−16 dB, flat across the step phase. A clean render cannot match it. This is why the scorer's full-band dark
+  LTAS rose from 6.9 to 23.7 dB: the old 6.9 came from the strike flashes.
+
+  For that reason the harness now also prints the LTAS with the reference's floor added to ours. The floor comes from
+  minimum statistics: the 10th percentile divided by 0.105, which is −ln 0.9 for a noise periodogram. It also prints
+  the 40 Hz–1 kHz part.
+* **The in-sequence attack.** Three things made ours open too slowly:
+  * the strike flash, then sag: the strike was reduced at low amounts;
+  * the 15 ms ENV ramp;
+  * a harness artefact. `motm_knobs` ramped the knob linearly across held gates, which added a rise the reference
+    does not have. The knob is now held through each gate and moved 30 ms before the next ON step.
+
+### The change
+
+**rp_lpg.c: the "reference-matched cell"**
+* The new parts are weighted by `wn`, which is wa (RESO 0.6–0.7) faded out again over RESO 0.72–0.9.
+* Below RESO 0.6, and in COMBO and GATE, everything is bit-identical.
+
+The cell has five parts:
+1. **Fast pool:** 22 % of the light sits in a pool that lets go with 10 ms (shallow centres). This gives the first,
+   fast part of every release, and it dominates in the dark. The rest of the light is the old hyperbolic release.
+2. **Dim-light creep:** below cv ≈ 0.10, the turn-on creep takes 45 % of a rise, and its rate falls as
+   (cv/0.10)^4. CdS turns on slowly in dim light, and this is the swell.
+3. **Linear cutoff term:** the 1 kHz·x term fades out below x = 0.08. The bass closes at the x³ law's pace.
+4. **AC-coupled feedback:** the resonance fades below fc ≈ 70 Hz, so the old note does not ring on after a pitch
+   change.
+5. DECAY 0.66: one setting for dark, mid and open.
+
+**rp_voice.c**, needed because no amount-only rule can remove the strike where the open passage needs amounts above
+50:
+* A bare gate (SUSTAINED, E.DECAY < 0.1) fades the strike out. At E.DECAY 0 there is none.
+* Only MOTM ACID has E.DECAY 0.
+
+**MOTM ACID:** DECAY 0.66, ENV ATK 0.2 (4.6 ms), GATE LEVEL 0.024.
+
+**The knob curves** in tools/render/motm_knobs.py were recalibrated:
+* dark: about 12 → 6.3 → 9.6;
+* open and tail: from the reference's ON-step peaks.
+
+### Before → after (reference)
+
+| measure | before | after | reference |
+|---|---|---|---|
+| dark rests: depth | 14.7 dB | 23.2 dB | 21.9 |
+| dark rests: −20 dB after | 126 ms | 68.5 ms | 54 |
+| dark ON swell | 2.1 dB | 10.9 dB | 9.5 |
+| dark swell, t90 | – | 112 ms | 85 |
+| dark LTAS, scorer full band | 6.9 dB | 23.7 dB | – |
+| dark LTAS, floor added | 2.0 dB | 1.9 dB | – |
+| dark LTAS, 40 Hz–1 kHz | 2.6 dB | 2.3 dB | – |
+| dark crest | 7.7 dB | 10.7 dB | 11.9 |
+| dark H1/oct | −0.73 | 3.08 | 5.45 |
+| open: attack at 20 ms | −1.78 oct | −0.78 oct | −0.94 |
+| tail: attack at 20 ms | −1.29 oct | −0.73 oct | −0.84 |
+| open p95 | 6842 Hz | 8621 Hz | 9133 |
+| open p99 | 8826 Hz | 10861 Hz | 10252 |
+| open LTAS | 1.6 dB | 1.8 dB | – |
+| tail LTAS | 3.0 dB | 3.2 dB | – |
+| open release | −28.2 oct/s | −23.9 oct/s | −24.4 |
+| tail release | −19.7 oct/s | −18.9 oct/s | −23.0 |
+| probe release, 20–120 ms | −29.4 oct/s | −23.3 oct/s | – |
+
+Measurement notes:
+* The dark-swell row is the time to 90 % of the swell, by the same metric for both.
+* The probe release is measured with the true lamp law; its error is 0.10 and its attack error is 0.07.
+* The attack is the median of very few scorer events: one to three per excerpt.
+
+Unchanged: Q 4.76, roll-off −16.6, open H1/oct 0.00.
+
+### Regression (motm.py cmpgolden against the pre-pass snapshot)
+
+* Bit-identical: sounds 0–18, ACID COMBO, A01 and A02.
+* ACID 292 and ACID SLOW: ≤ 0.09 dB peak, ≤ 0.05 dB RMS.
+* A03: +0.60 dB peak, ≤ 0.1 dB RMS.
+* MOTM ACID itself moves, as intended.
+
+### Tests
+
+* test_lpg `test_motm`: the release from 2 kHz now has its own window: −1.0…−1.8 oct in 20 ms, then −22…−27 oct/s
+  (measured −1.41 and −25.5).
+* test_lpg `test_motm_edge`: the bare gate's edge has no more HF energy than the struck onset it replaced (−35.5
+  against −34.2 dB).
+* test_factory `test_motm_dark`: A04 through the whole voice at sweep 7. Rests are 20–35 dB deep (32.7), reach
+  −20 dB in 45–75 ms (68) and swell 7–12 dB (11.4).
+* MOTM ACID settings checks updated.
+
+`sh tools/test.sh` gives ALL PASSED; `sh tools/build.sh check` gives PASSED.
+
+### What still differs
+
+* **The dark character lives in a narrow knob range, sweep about 5–8.** The dim-light creep is a 4th-power threshold
+  at cv 0.10: at sweep 10 the swell is down to 3.5 dB. The reference's player stayed in that range, but a hand on
+  our knob may not.
+* **The dark tests' depth (32.7 dB) is deeper than the excerpt's (23.2 dB).** The excerpt's knob moves between
+  steps.
+* **The tail still releases more slowly than the reference** (−18.9 against −23.0 oct/s), and its p95/p99 are low
+  (2563/4310 against 4068/8068). The tail knob has few points.
+* **Dark H1/oct is 3.1 against 5.45.**
+* **The full-band dark LTAS cannot be met by a clean render** (the reference's hiss, above).

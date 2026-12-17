@@ -348,7 +348,7 @@ static void bench(void)
 /* ---------- MOTM ACID's setting (LOWPASS, RESO 0.70: the measured reference, notes/acid-tuning.md) ---------- */
 static float g_cvf;
 static void ctl_cvfix(int n, double sr, rp_lpg_in *in)    /* a fixed cv, no strike */
-{ in->mode = 0; in->decay = 0.56f; in->reso = 0.70f; in->cv = g_cvf; in->strike = 0; (void)n; (void)sr; }
+{ in->mode = 0; in->decay = 0.66f; in->reso = 0.70f; in->cv = g_cvf; in->strike = 0; (void)n; (void)sr; }
 static double bin1(int at, int n, double f, double sr)   /* Hann single-bin amplitude */
 {
   double re = 0, im = 0, ws = 0;
@@ -398,7 +398,7 @@ static void test_motm(void)
   }
   CHECK(h1hi - h1lo <= 2.0, "the fundamental at cv 0.12 .. 0.62 (cutoff ~0.25 .. 15 kHz) stays within %.2f dB  (the reference +-0.75; <= 2)", h1hi - h1lo);
   /* the release from a gate: the cutoff (through the lamp) falls fast, then ~ -24 oct/s */
-  fresh(sr); g_mode = 0; g_decay = 0.56f; g_reso = 0.70f; g_hold_s = 0.15f;
+  fresh(sr); g_mode = 0; g_decay = 0.66f; g_reso = 0.70f; g_hold_s = 0.15f;
   {
     double x0 = 0, x20 = 0, x120 = 0;
     rp_lpg_in in;
@@ -412,17 +412,46 @@ static void test_motm(void)
       if (t <= 0.020) x20 = x;
       if (t <= 0.120) x120 = x;
     }
-    /* the lamp -> cutoff law of LOWPASS at RESO 0.70 (rp_lpg.c: 60 kHz x^3 in series with 40 kHz, + 1 kHz x) */
-#define FC_OF(x) (60000.0 * (x) * (x) * (x) * 40000.0 / (60000.0 * (x) * (x) * (x) + 40000.0) + 1000.0 * (x))
+    /* the lamp -> cutoff law of LOWPASS at RESO 0.70 (rp_lpg.c: 60 kHz x^3 in series with 40 kHz, + 1 kHz x faded out
+       below x = 0.08); the glow is the light the LDR sees (both pools) */
+#define FC_OF(x) (60000.0 * (x) * (x) * (x) * 40000.0 / (60000.0 * (x) * (x) * (x) + 40000.0) + 1000.0 * (x) * (x) * (x) / ((x) * (x) + 0.0064))
     double o20 = log2(FC_OF(x20) / FC_OF(x0)), o120 = log2(FC_OF(x120) / FC_OF(x0)), rate = (o120 - o20) / 0.1;
-    CHECK(o20 <= -0.8 && o20 >= -2.0 && rate <= -17 && rate >= -34, "release from 2 kHz: %.2f oct in 20 ms (the reference -1.3), then %.0f oct/s (the reference -24; -17 .. -34)", o20, rate);
+    CHECK(o20 <= -1.0 && o20 >= -1.8, "release from 2 kHz: %.2f oct in 20 ms (the reference -1.3; -1.0 .. -1.8)", o20);
+    CHECK(rate <= -22 && rate >= -27, "... then %.1f oct/s from 20 to 120 ms (the reference -24.4; -22 .. -27, unchanged by the dark pass)", rate);
   }
+}
+
+/* MOTM ACID's gate edge (notes/acid-tuning.md s. 9): a bare gate (the ENV's 4.6 ms ramp from GATE LEVEL to the sweep,
+   no strike) must not click more than the struck onset it replaced (a 17 ms ramp + the reduced strike). The measure is
+   the energy of the second difference (~ the spectrum above a few kHz) over the first 30 ms, on a 46 Hz sine. */
+static double edge_hf(float ramp_s, float strike)
+{
+  const double sr = 48000; fresh(sr);
+  double ph = 0, prev = 0, prev2 = 0, e = 0;
+  for (int p = 0; p < 48000; p += 32) {
+    float t = (float)(p - 24000) / (float)sr, u = t < 0 ? 0 : (t > ramp_s ? 1 : t / ramp_s);
+    rp_lpg_in in = { 0, 0.024f + 0.40f * u, p == 24000 ? strike : 0.0f, 0.66f, 0.70f };
+    float b[32];
+    for (int i = 0; i < 32; i++) { b[i] = (float)(0.3 * sin(2 * M_PI * ph)); ph += 45.43 / sr; }
+    rp_lpg_render(0, &in, b, 32);
+    for (int i = 0; i < 32; i++) {
+      double d2 = b[i] - 2 * prev + prev2; prev2 = prev; prev = b[i];
+      if (p + i >= 24000 && p + i < 24000 + 1440) e += d2 * d2;
+    }
+  }
+  return 10 * log10(e + 1e-30);
+}
+static void test_motm_edge(void)
+{
+  printf("MOTM ACID: the bare gate's edge\n");
+  double bare = edge_hf(0.0046f, 0.0f), struck = edge_hf(0.017f, 0.005f / 0.017f * 0.8f);
+  CHECK(bare <= struck + 1.0, "no added click: HF energy of the edge %.1f dB, the old struck onset %.1f dB", bare, struck);
 }
 
 int main(int argc, char **argv)
 {
   if (argc > 1) { bench(); return 0; }
-  test_closed(); test_attack(); test_t60(); test_bongo(); test_memory(); test_modes(); test_reso(); test_rates(); test_chunks(); test_torture(); test_motm();
+  test_closed(); test_attack(); test_t60(); test_bongo(); test_memory(); test_modes(); test_reso(); test_rates(); test_chunks(); test_torture(); test_motm(); test_motm_edge();
   bench();
   if (fails) { printf("FAIL %d check(s)\n", fails); return 1; }
   printf("PASS\n"); return 0;

@@ -216,6 +216,9 @@ void rp_voice_render(float *l, float *r, float *send, int frames, float bpm)
            that the route is the gate's one depth control (a gate pattern into the CV input: MOTM ACID, notes/acid-tuning.md).
            At +50 and above nothing changes. */
         if (env_amt < 50) strike *= (float)env_amt * 0.02f;
+        /* A bare gate (SUSTAINED, E.DECAY at 0) is a gate pattern into the CV input: it does not flash the LED at all.
+           The strike fades in over E.DECAY 0 .. 0.1, so no other patch changes (MOTM ACID, notes/acid-tuning.md s. 9). */
+        if (rp_param_choice(RP_ENV_MODE, p[RP_ENV_MODE]) == 1 && p[RP_ENV_DEC] < 0.1f) strike *= p[RP_ENV_DEC] * 10.0f;
       } else if (env_on && env_amt == 0) strike = 0.0f;   /* ... and the knob's bottom end is no strike at all */
       v->strike = 0;
     }

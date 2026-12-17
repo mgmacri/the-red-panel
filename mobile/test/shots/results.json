@@ -22,14 +22,6 @@
   }
  },
  {
-  "name": "first PLAY page matches wasmtest boot picture (>= 97 % px)",
-  "ok": true,
-  "info": {
-   "identical_px": 100,
-   "identical_below_header": 100
-  }
- },
- {
   "name": "idle level (info)",
   "ok": true,
   "info": {
@@ -42,7 +34,7 @@
   "ok": true,
   "info": {
    "peak": 0.3156,
-   "rms": 0.04244
+   "rms": 0.04117
   }
  },
  {
@@ -62,7 +54,7 @@
   "ok": true,
   "info": {
    "peak": 0.2732,
-   "rms": 0.04118
+   "rms": 0.03859
   }
  },
  {
@@ -74,8 +66,8 @@
   "name": "PLAY: the demo pattern sounds",
   "ok": true,
   "info": {
-   "peak": 0.5918,
-   "rms": 0.10858
+   "peak": 0.5839,
+   "rms": 0.10504
   }
  },
  {
@@ -129,6 +121,8 @@
   "ok": true,
   "info": {
    "files": [
+    "rp/p02.bin",
+    "rp/p03.bin",
     "rp/p00.bin",
     "rp/p01.bin",
     "rp/head.bin"
@@ -148,7 +142,7 @@
   "name": "status (info)",
   "ok": true,
   "info": {
-   "cpu": 0.9,
+   "cpu": 0.5,
    "underruns": 0,
    "buffer": 2048
   }

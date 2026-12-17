@@ -205,10 +205,28 @@ def excerpt(name, extra=None, quiet=False):
     o, r = analyse_wav(ours), analyse_wav(ref)
     lines = []
     lt = compare(o, r, out=lines.append)
+    sc = score_mod(); cent = np.array(sc.CENT); sel = (cent >= 40) & (cent <= 12000)
+    lf = np.array(sc.ltas(add_floor(ours, floor_psd(ref)))) - np.array(r["ltas"])
+    lo = np.array(o["ltas"]) - np.array(r["ltas"])
+    lines.append(f"LTAS rms with the reference's recording floor added to ours: {np.sqrt(np.mean(lf[sel] ** 2)):.1f} dB"
+                 f"   | 40 Hz - 1 kHz alone: {np.sqrt(np.mean(lo[sel & (cent <= 1000)] ** 2)):.1f} dB")
     so, sr_ = step_summary(step_table(ours, st, True)), step_summary(step_table(ref, st, True))
     lines.append("gate grid: " + "  ".join(f"{k} {so[k]:.0f}/{sr_[k]:.0f}" if "oct" not in k else f"{k} {so[k]:.2f}/{sr_[k]:.2f}" for k in so) + "   (ours/ref)")
     if not quiet: print("\n".join(lines))
     return o, r, so, sr_, lines
+
+# The reference's stationary recording floor (AAC / interface hiss): in the dark passage it IS the reference above ~1.5 kHz,
+# which a clean render cannot match. Minimum statistics: the 10th percentile of a noise periodogram is -ln(0.9) = 0.105 x
+# its mean. add_floor() adds noise of that spectrum to ours, so the LTAS compares like with like (notes/acid-tuning.md s. 9).
+def floor_psd(ref, n=4096):
+    w = np.hanning(n)
+    fr = np.array([np.abs(np.fft.rfft(ref[i:i + n] * w)) ** 2 for i in range(0, len(ref) - n, n // 2)])
+    return np.percentile(fr, 10, axis=0) / 0.10536 / (w ** 2).sum()
+def add_floor(ours, psd, n=4096, seed=1):
+    rng = np.random.default_rng(seed)
+    N = len(ours); F = np.fft.rfftfreq(N, 1 / SR)
+    P = np.interp(F, np.fft.rfftfreq(n, 1 / SR), psd)
+    return ours + np.fft.irfft(np.sqrt(P * N) * np.exp(2j * np.pi * rng.random(len(F))), N)
 
 # the knob positions used for each excerpt (filled in by the tuning; see notes/acid-tuning.md)
 EXC_ENV = {}
@@ -220,9 +238,11 @@ except ImportError:
 # ---- the vactrol probe: the lamp (glow) per chunk -> LOWPASS cutoff, against the reference's attack / decay tables --
 REF_ATT = ([12, 20, 30, 50, 75, 100, 150, 200], [-1.13, -0.87, -0.59, -0.37, -0.19, -0.17, -0.08, 0.0])
 REF_DEC = ([5, 10, 20, 30, 40, 60, 80, 100, 120], [-0.63, -0.84, -1.29, -1.65, -1.93, -2.43, -3.00, -3.39, -3.73])
+LP_F1_ACID = float(os.environ.get("MOTM_F1", "1000"))   # rp_lpg.c's acid law in force at RESO 0.70: the linear term ...
+LP_XK = float(os.environ.get("MOTM_XK", "0.08"))        # ... faded out below this lamp level
 def fc_lowpass(x, sr=48000.0):
     raw = 60000.0 * x ** 3; ser = raw * 40000.0 / (raw + 40000.0)
-    return np.minimum(ser + 1500.0 * x, 0.46 * sr)
+    return np.minimum(ser + LP_F1_ACID * x * x * x / (x * x + LP_XK * LP_XK + 1e-12), 0.46 * sr)
 def probe(extra=None, cycles=3, quiet=False):
     gp = os.path.join(OUT, "probe.glow")
     env = dict(extra or {}); env["GLOW"] = gp

@@ -190,10 +190,12 @@ static const fsound SOUNDS[] = {
 
   /* ---- matched to the measured reference recording (notes/acid-tuning.md) ---- */
   { "MOTM ACID",                /* the reference: an additive 1/k saw (SERIES on, H1 +4.5 dB) into LOWPASS at Q ~4.8; the sweep
-                                   knob is the ENV -> LPG amount (8 dark/gated .. 32 mid .. 70 wide open), DECAY the release */
+                                   knob is the ENV -> LPG amount (6..13 dark/gated .. 32 mid .. 60 wide open), DECAY the release; GATE
+                                   LEVEL a small floor (the dark rests sit ~22 dB down, as the reference's); the gate is a bare
+                                   gate (E.DECAY 0): no strike, the cell's own turn-on (notes/acid-tuning.md s. 9) */
     { HARM(1.0f, 0.509f, 0.3925f, 0.2823f, 0.25f, 0.2074f, 0.1993f, 0.1824f), { RP_SERIES, 1.0f }, { RP_FINE, 0.375f },
-      { RP_FOLD, 0.0f }, { RP_WOOD, 0.0f }, { RP_LPG_MODE, 0.0f }, { RP_LPG_LEVEL, 0.0f },
-      { RP_LPG_DECAY, 0.56f }, { RP_LPG_RESO, 0.70f }, { RP_LPG_VEL, 0.0f }, { RP_ENV_ATK, 0.375f }, { RP_ENV_DEC, 0.0f },
+      { RP_FOLD, 0.0f }, { RP_WOOD, 0.0f }, { RP_LPG_MODE, 0.0f }, { RP_LPG_LEVEL, 0.024f },
+      { RP_LPG_DECAY, 0.66f }, { RP_LPG_RESO, 0.70f }, { RP_LPG_VEL, 0.0f }, { RP_ENV_ATK, 0.2f }, { RP_ENV_DEC, 0.0f },
       { RP_ENV_MODE, 0.5f }, { RP_SEND, 0.08f }, { RP_LEVEL, 0.85f }, END },
     { { ENV, RP_DST_LPG, 32 }, { PRS, RP_DST_LPG, 40 } } },
 };

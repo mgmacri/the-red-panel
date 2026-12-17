@@ -18,6 +18,10 @@
  *                     fast at first; C * x is the trap-limited exponential end. The time constant grows from T
  *                     (bright) to T / C = 17 T (dark): a fast initial drop and a long, soft tail.
  *        memory:   m (slow traps) fills in ~250 ms while lit, empties in ~1.5 s, and slows the release up to 2.5x.
+ *        acid range (LOWPASS, RESO 0.6 .. 0.7, out again by 0.9; the measured reference, notes/acid-tuning.md s. 9):
+ *                  22 % of the light sits in a fast pool f that lets go with 10 ms (the fast first part of a release,
+ *                  which rules in the dark); in dim light (cv < ~0.1) the creep grows to 45 % and slows as cv^4 (the
+ *                  cell's slow turn-on: a gate's swell); the feedback is AC-coupled (resonance gone below ~70 Hz).
  *   2. x maps through power laws (the LDR's R ~ light^-p) to cutoff and level, one table pair per mode, built at init:
  *        cutoff ~ x^3 + a little x (sub-audio .. > 20 kHz), level ~ x^2 / (x^2 + a^2) with a = 0.03 (LOWPASS: only
  *        to close for good), 0.45 (COMBO) and 1 (GATE, whose cutoff stays above 10 kHz). LOWPASS above RESO 0.72 fades
@@ -53,6 +57,11 @@
 #define T_REL0     0.0016f   /* T at decay = 0 */
 #define T_REL_OCT  6.00f     /* octaves of T across the decay knob: T = T_REL0 * 2^(T_REL_OCT * decay) */
 #define REL_C      0.06f     /* share of plain exponential decay: the dark time constant is T / C */
+/* the acid range only (LOWPASS, scaled by the RESO blend wa; notes/acid-tuning.md section 9): */
+#define FAST_PHI   0.22f     /* this share of the light sits in a fast pool (shallow centres) that lets go with ... */
+#define T_FAST     0.010f    /* ... this time constant: the first, fast part of a release, which dominates in the dark */
+#define CREEP_XL   0.10f     /* below this light the turn-on slows down (dim light fills the traps slowly): the creep ... */
+#define CREEP_KD   0.45f     /* ... takes this share of a rise, and its rate falls as (cv / CREEP_XL)^4 */
 #define MEM_B      0.60f     /* a full memory slows the release by 1 / (1 - B) = 2.5x */
 #define T_MEM_UP   0.250f    /* the slow traps fill ... */
 #define T_MEM_DOWN 1.500f    /* ... and empty */
@@ -64,6 +73,7 @@
 #define COMBO_A    0.45f     /* COMBO: level = x^2 / (x^2 + a^2), normalised: the divider against the LDR */
 #define COMBO_F1   5000.0f   /* ... + F1 * x: near closed the cutoff falls gently, so a note's fundamental fades softly (by the */
 #define LP_F1      1500.0f   /*     level law in COMBO) instead of being chopped off by the 12 dB slope */
+#define LP_XK      0.08f     /* ... whose linear term fades out below this light (the bass closes at the x^3 law's pace) */
 #define LP_F1_ACID 1000.0f   /* LOWPASS in the acid range (RESO LP_AC_R0 .. LP_AC_R1, smoothstep): a smaller linear term, so the */
 #define LP_AC_R0   0.60f     /*     closing keeps its pace down through the bass and the gate can shut on the fundamental (the */
 #define LP_AC_R1   0.70f     /*     measured reference: notes/acid-tuning.md). RESO <= 0.6: as before */
@@ -76,15 +86,18 @@
 #define SAT_C      0.25f     /* feedback saturation: at |bp| = 2 half the resonance is gone */
 #define T_XFADE    0.005f    /* a mode change crossfades for this long */
 #define SKIRT_C    2.5f      /* LOWPASS: a 1-pole at this multiple of the cutoff steepens the skirt (notes/acid-tuning.md) */
+#define RES_AC_F   70.0f     /* acid range: the feedback is AC-coupled, so the resonance fades out as the cutoff falls below this */
 
 #define TN 512               /* table intervals over x = 0 .. X_MAX */
 static float tab_g[3][TN + 2];   /* tan(pi * fc / sr) per mode */
 static float tab_a[3][TN + 2];   /* level per mode */
 static float tab_s[2][TN + 2];   /* LOWPASS's skirt pole: G = g / (1 + g) at SKIRT_C x the cutoff ([1]: the acid law) */
 static float tab_ga[TN + 2];     /* LOWPASS's tan(pi fc / sr) with the acid law's linear term */
+static float tab_h[TN + 2];      /* acid law: the share of the resonance kept, fc^2 / (fc^2 + RES_AC_F^2) */
 
 typedef struct {
   float x, q, m;             /* vactrol: carrier density, strike charge still to pour in, memory */
+  float f;                   /* the fast pool (acid range): light that lets go with T_FAST */
   float cv;                  /* the control voltage, smoothed */
   float cr;                  /* the creep: follows cv up slowly, down at once */
   float sk;                  /* the skirt pole's state */
@@ -92,6 +105,7 @@ typedef struct {
   float k;                   /* damping in force (smoothed) */
   float k_target, reso_in;   /* cached per-chunk maths */
   float wa;                  /* LOWPASS: how far the acid cutoff law is in (by RESO) */
+  float wn;                  /* ... and the reference-matched cell (fast pool, dim creep, AC feedback): wa, out again by RESO 0.9 */
   float ra, ra_t;            /* LOWPASS at high RESO: the level law's knee squared, smoothed / its target (0 = off) */
   float kr, decay_in, creep, k_creep;
   float xf;                  /* mode crossfade 1 -> 0 */
@@ -100,7 +114,7 @@ typedef struct {
 } lpg;
 
 static lpg L[RP_TRACKS];
-static float sr_lpg, k_cv, k_reso, ka_cv, ka_strike, k_mem_up, k_mem_down, xf_step, kr0;
+static float sr_lpg, k_fast, k_cv, k_reso, ka_cv, ka_strike, k_mem_up, k_mem_down, xf_step, kr0;
 
 /* init-only tan(x) for 0 <= x < pi/2 from the series of sin and cos (vd_sin is too coarse for a filter table) */
 static float tan_init(float x)
@@ -125,6 +139,7 @@ void rp_lpg_init(float sr)
   k_mem_down = 1.0f - vd_coef(T_MEM_DOWN, sr);
   xf_step    = 1.0f / (T_XFADE * sr);
   kr0        = 1.0f / (T_REL0 * sr);
+  k_fast     = 1.0f - vd_coef(T_FAST, sr);
   float fmax = 0.46f * sr;                         /* keep tan() tame; above ~20 kHz it does not matter */
   for (int i = 0; i <= TN + 1; i++) {
     float x = (float)i * (X_MAX / (float)TN), x2 = x * x;
@@ -134,8 +149,9 @@ void rp_lpg_init(float sr)
     if (fg > fmax) fg = fmax;
     if (fc > fmax) fc = fmax;
     tab_g[0][i] = tan_init(VD_PI * f / sr);
-    float fa = ser + LP_F1_ACID * x; if (fa > fmax) fa = fmax;
+    float fa = ser + LP_F1_ACID * x * x2 / (x2 + LP_XK * LP_XK + 1e-12f); if (fa > fmax) fa = fmax;
     tab_ga[i] = tan_init(VD_PI * fa / sr);
+    tab_h[i] = fa * fa / (fa * fa + RES_AC_F * RES_AC_F);
     for (int j = 0; j < 2; j++) {
       float fs_ = SKIRT_C * (j ? fa : f); if (fs_ > fmax) fs_ = fmax;
       float gs = tan_init(VD_PI * fs_ / sr); tab_s[j][i] = gs / (1.0f + gs);
@@ -191,9 +207,11 @@ void rp_lpg_render(int track, const rp_lpg_in *in, float *io, int frames)
     u = u < 0.0f ? 0.0f : (u > 1.0f ? 1.0f : u);
     u = u * u * (3.0f - 2.0f * u) * LP_RES_A;      /* smoothstep: the knee fades in without a corner */
     l->ra_t = u * u;
+    float un = u * (1.0f / LP_RES_A);              /* 0 .. 1 over RESO 0.72 .. 0.9 */
     u = (reso - LP_AC_R0) * (1.0f / (LP_AC_R1 - LP_AC_R0));
     u = u < 0.0f ? 0.0f : (u > 1.0f ? 1.0f : u);
     l->wa = u * u * (3.0f - 2.0f * u);
+    l->wn = l->wa * (1.0f - un);
   }
   if (mode != l->mode) {
     if (l->mode >= 0) { l->old_mode = l->mode; l->xf = 1.0f; }
@@ -203,10 +221,18 @@ void rp_lpg_render(int track, const rp_lpg_in *in, float *io, int frames)
   if (l->q > X_MAX) l->q = X_MAX;
 
   float sk = l->sk;
-  const float wa = mode == 0 ? l->wa : 0.0f;
+  const float wa = mode == 0 ? l->wa : 0.0f, wn = mode == 0 ? l->wn : 0.0f;
   const int sk_new = mode == 0, sk_old = (l->old_mode < 0 ? mode : l->old_mode) == 0;
+  float f = l->f;
   float x = l->x, q = l->q, m = l->m, cv = l->cv, cr = l->cr, k = l->k, ic1 = l->ic1, ic2 = l->ic2, bp = l->bp, xf = l->xf;
-  const float k_t = l->k_target, kr = l->kr, creep = l->creep, k_creep = l->k_creep, ra_t = mode == 0 ? l->ra_t : 0.0f;
+  float k_creep = l->k_creep, creep = l->creep;
+  if (wn > 0.0f) {                                 /* acid range, dim light: a larger, slower creep (per chunk, by the target) */
+    float c2 = cv_t * cv_t, c4 = c2 * c2, xl2 = CREEP_XL * CREEP_XL, u = wn * xl2 * xl2 / (c4 + xl2 * xl2);
+    k_creep *= 1.0f - u;
+    creep += (CREEP_KD - creep) * u;
+  }
+  const float phw = FAST_PHI * wn;                 /* the fast pool's share */
+  const float k_t = l->k_target, kr = l->kr, ra_t = mode == 0 ? l->ra_t : 0.0f;
   float ra = l->ra;
   const float *tg = tab_g[mode], *ta = tab_a[mode];
   const float *og = tab_g[l->old_mode < 0 ? mode : l->old_mode], *oa = tab_a[l->old_mode < 0 ? mode : l->old_mode];
@@ -218,6 +244,11 @@ void rp_lpg_render(int track, const rp_lpg_in *in, float *io, int frames)
     if (cv < cr) cr = cv; else cr += (cv - cr) * k_creep;
     float cva = cv - creep * (cv - cr);          /* where the fast part of the cell is heading */
     float d = x - cv;
+    if (phw > 0.0f || f > 0.0f) {                /* the fast pool takes its share of the light, and gives it back in T_FAST */
+      float ft = phw * cva;
+      if (f < ft) f += (ft - f) * ka_cv; else f += (phw * cv - f) * k_fast;
+      cva -= ft; d = x - cv * (1.0f - phw);
+    }
     if (x < cva) x += (cva - x) * ka_cv;
     else if (d >= 0.0f) {
       float hold = 1.0f - 4.0f * q;                /* the LED is still flashing: the LDR cannot let go yet */
@@ -228,7 +259,8 @@ void rp_lpg_render(int track, const rp_lpg_in *in, float *io, int frames)
     m += (xm - m) * (xm > m ? k_mem_up : k_mem_down);
 
     /* --- conductance -> cutoff and level --- */
-    float fi = x * ((float)TN / X_MAX);
+    float xe = x + f; if (xe > X_MAX) xe = X_MAX;   /* the light the LDR sees: both pools */
+    float fi = xe * ((float)TN / X_MAX);
     int   n = (int)fi; float fr = fi - (float)n;
     float g = tg[n] + (tg[n + 1] - tg[n]) * fr, a = ta[n] + (ta[n + 1] - ta[n]) * fr;
     if (wa > 0.0f) g += (tab_ga[n] + (tab_ga[n + 1] - tab_ga[n]) * fr - g) * wa;
@@ -239,13 +271,15 @@ void rp_lpg_render(int track, const rp_lpg_in *in, float *io, int frames)
     }
     if (ra_t > 0.0f || ra > 1e-9f) {               /* LOWPASS, high RESO: the level follows the light (smoothed like k) */
       ra += (ra_t - ra) * k_reso;
-      float x2 = x * x, al = x2 * (1.0f + ra) / (x2 + ra + 1e-30f);
+      float x2 = xe * xe, al = x2 * (1.0f + ra) / (x2 + ra + 1e-30f);
       if (al < a) a = al;
     }
 
     /* --- the 2-pole (TPT), feedback saturated by the band-pass level --- */
+    float kk = k;                                  /* acid range: the AC-coupled feedback lets the resonance go in the bass */
+    if (wn > 0.0f) kk += (2.0f - k) * (1.0f - (tab_h[n] + (tab_h[n + 1] - tab_h[n]) * fr)) * wn;
     float e1 = 1.0f + bp * bp * SAT_C;
-    float a1 = e1 / (e1 * (1.0f + g * (g + 2.0f)) - g * (2.0f - k));   /* = 1 / (1 + g (g + k_eff)) */
+    float a1 = e1 / (e1 * (1.0f + g * (g + 2.0f)) - g * (2.0f - kk));   /* = 1 / (1 + g (g + k_eff)) */
     float a2 = g * a1;
     float v3 = io[i] - ic2;
     float v1 = a1 * ic1 + a2 * v3;
@@ -280,6 +314,7 @@ void rp_lpg_render(int track, const rp_lpg_in *in, float *io, int frames)
   if (!finite_f(ic1) || !finite_f(ic2) || !finite_f(bp)) ic1 = ic2 = bp = 0.0f;              /* inf / NaN input */
   if (!finite_f(x) || !finite_f(m) || !finite_f(q) || !finite_f(cv) || !finite_f(cr)) x = m = q = cv = cr = 0.0f;
   if (ra < 1e-9f && ra_t <= 0.0f) ra = 0.0f;
-  l->x = x; l->q = q; l->m = m; l->cv = cv; l->cr = cr; l->k = k; l->ic1 = ic1; l->ic2 = ic2; l->bp = bp; l->xf = xf; l->ra = ra;
-  l->glow = x < 1.0f ? x : 1.0f;
+  if (!finite_f(f) || f < 1e-7f) f = 0.0f;
+  l->f = f;  l->x = x; l->q = q; l->m = m; l->cv = cv; l->cr = cr; l->k = k; l->ic1 = ic1; l->ic2 = ic2; l->bp = bp; l->xf = xf; l->ra = ra;
+  l->glow = x + f < 1.0f ? x + f : 1.0f;
 }
