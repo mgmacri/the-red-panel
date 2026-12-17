@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * THE RED PANEL – rp_factory.c: the factory sounds, the default kit, the two demo patterns and the factory song.
+ * THE RED PANEL – rp_factory.c: the factory sounds, the default kit, the demo patterns (bank A) and the factory song
+ * (bank B).
  *
  * A sound is written as a short list of differences from the INIT sound (the defaults of RP_PARAM[]) plus its
  * matrix routes – the same way you would describe a patch on a West Coast instrument: "sliders like so, a little
@@ -28,8 +29,9 @@
  * The demo (pattern A01, 32 steps) is a D dorian groove: a son clave on the woodblock, two interlocking vactrol bongos,
  * a log bass, a marimba figure whose harmonic window climbs through the bar (SCAN CENTER locks), kalimba answers,
  * a folded lead that only speaks every second pass (2:2) and a breathing drone. It has to sound good the moment PLAY
- * is pressed (house rule 1). A02 is its breakdown; the song (A01 x2, A02 x1 with two mutes, A01 x2, END) is there for
- * the SONG page's switch – song mode itself stays off, PLAY loops A01.
+ * is pressed (house rule 1). A02 is its breakdown. The factory song is "LANTERN" (bank B, B01 .. B07, 3 min 49 s of
+ * slow drone, its own seven sounds 23 .. 29; notes/demo-song.md) – it is there for the SONG page's switch: song mode
+ * itself stays off, PLAY loops A01.
  */
 #include "rp.h"
 
@@ -198,12 +200,66 @@ static const fsound SOUNDS[] = {
       { RP_LPG_DECAY, 0.66f }, { RP_LPG_RESO, 0.70f }, { RP_LPG_VEL, 0.0f }, { RP_ENV_ATK, 0.2f }, { RP_ENV_DEC, 0.0f },
       { RP_ENV_MODE, 0.5f }, { RP_SEND, 0.08f }, { RP_LEVEL, 0.85f }, END },
     { { ENV, RP_DST_LPG, 32 }, { PRS, RP_DST_LPG, 40 } } },
+
+  /* ---- the slow voices of the factory song "LANTERN" (bank B, notes/demo-song.md) ---- */
+  { "ROOT",                     /* the bass under everything: a near-sine log (H1 + a little H2 / H3) in a dark LOWPASS
+                                   gate that swells in over ~0.1 s and lets go over ~2 s; the big dark body adds the wood */
+    { HARM(1.0f, 0.38f, 0.22f, 0.08f, 0.04f, 0.0f, 0.0f, 0.0f), { RP_FOLD, 0.0f }, { RP_WOOD, 0.45f }, { RP_WOOD_TONE, 0.05f },
+      { RP_LPG_MODE, 0.0f }, { RP_LPG_DECAY, 0.8f }, { RP_LPG_RESO, 0.15f }, { RP_LPG_VEL, 0.8f }, { RP_ENV_ATK, 0.6f },
+      { RP_ENV_DEC, 0.8f }, { RP_ENV_MODE, 0.5f }, { RP_SEND, 0.08f }, { RP_LEVEL, 0.85f }, END },
+    { { ENV, RP_DST_LPG, 50 }, { PRS, RP_DST_FOLD, 40 } } },
+  { "PEDAL",                    /* the held tone: all eight harmonics behind a narrow scan window that a 0.1 Hz triangle
+                                   and a smooth random walk move; a 2 s swell in, ~3 s out. Two of them a few cents apart beat */
+    { HARM(0.8f, 0.65f, 0.55f, 0.5f, 0.45f, 0.4f, 0.35f, 0.3f), { RP_SCAN_MIX, 0.75f }, { RP_SCAN_CENTER, 0.1f },
+      { RP_SCAN_TILT, 0.4f }, { RP_FOLD, 0.0f }, { RP_WOOD, 0.25f }, { RP_WOOD_TONE, 0.3f },
+      { RP_MOD_RANGE, 0.0f }, { RP_MOD_RATE, 0.11f }, { RP_MOD_SHAPE, 0.33f }, { RP_LPG_MODE, 0.0f }, { RP_LPG_DECAY, 0.85f },
+      { RP_LPG_VEL, 0.3f }, { RP_ENV_ATK, 1.0f }, { RP_ENV_DEC, 0.85f }, { RP_ENV_MODE, 0.5f }, { RP_RND_RATE, 0.15f },
+      { RP_RND_SMOOTH, 1.0f }, { RP_SEND, 0.4f }, { RP_LEVEL, 0.6f }, END },
+    { { ENV, RP_DST_LPG, 55 }, { MOD, RP_DST_SCAN, 12 }, { RND, RP_DST_WIDTH, 18 }, { PRS, RP_DST_FOLD, 40 } } },
+  { "BLOOM",                    /* a harmonic swell: the envelope walks a narrow window up the series as the note opens */
+    { HARM(1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f), { RP_SCAN_MIX, 1.0f }, { RP_SCAN_CENTER, 0.0f }, { RP_SCAN_WIDTH, 0.22f },
+      { RP_SCAN_TILT, 0.45f }, { RP_FOLD, 0.0f }, { RP_WOOD, 0.2f }, { RP_WOOD_TONE, 0.5f }, { RP_MOD_RANGE, 0.0f },
+      { RP_MOD_RATE, 0.2f }, { RP_LPG_MODE, 0.0f }, { RP_LPG_DECAY, 0.85f }, { RP_LPG_VEL, 0.5f }, { RP_ENV_ATK, 0.95f },
+      { RP_ENV_DEC, 0.88f }, { RP_ENV_MODE, 0.5f }, { RP_SEND, 0.45f }, { RP_LEVEL, 0.6f }, END },
+    { { ENV, RP_DST_LPG, 65 }, { ENV, RP_DST_SCAN, 55 }, { MOD, RP_DST_WIDTH, 12 }, { KEY, RP_DST_SCAN, -15 }, { PRS, RP_DST_WIDTH, 50 } } },
+  { "GLASS",                    /* a soft bell: a touch of FM at the 2.76 bar mode on the strike over a long, slow vactrol */
+    { HARM(1.0f, 0.0f, 0.3f, 0.0f, 0.12f, 0.15f, 0.0f, 0.08f), { RP_FOLD, 0.0f }, { RP_WOOD, 0.2f }, { RP_WOOD_TONE, 0.8f },
+      { RP_MOD_RATE, 0.5775f }, { RP_FM, 0.06f }, { RP_LPG_MODE, 0.5f }, { RP_LPG_DECAY, 0.9f }, { RP_LPG_RESO, 0.25f },
+      { RP_LPG_VEL, 1.0f }, { RP_ENV_ATK, 0.35f }, { RP_ENV_DEC, 0.5f }, { RP_SEND, 0.5f }, { RP_LEVEL, 0.9f }, END },
+    { { ENV, RP_DST_LPG, 50 }, { ENV, RP_DST_FM, 22 }, { RND, RP_DST_PAN, 30 }, { PRS, RP_DST_FM, 30 } } },
+  { "HOLLOW",                   /* a low wooden pluck, soft-edged: odd-leaning sliders in a mid-size body, a slow gate */
+    { HARM(1.0f, 0.2f, 0.45f, 0.0f, 0.12f, 0.0f, 0.04f, 0.0f), { RP_FOLD, 0.05f }, { RP_WOOD, 0.85f }, { RP_WOOD_TONE, 0.35f },
+      { RP_MOD_RATE, 0.333f }, { RP_LPG_MODE, 0.5f }, { RP_LPG_DECAY, 0.8f }, { RP_LPG_RESO, 0.3f }, { RP_LPG_VEL, 1.0f },
+      { RP_ENV_ATK, 0.3f }, { RP_ENV_DEC, 0.45f }, { RP_SEND, 0.35f }, { RP_LEVEL, 0.9f }, END },
+    { { ENV, RP_DST_LPG, 50 }, { ENV, RP_DST_FM, 30 }, { RND, RP_DST_PAN, 25 }, { PRS, RP_DST_FOLD, 40 } } },
+  { "AIR",                      /* breath: a full series folded and frequency-modulated at an inharmonic ratio that the
+                                   random source throws ~35 times a second (stepped) – a band of noise with a pitch somewhere in it */
+    { HARM(1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f), { RP_SERIES, 1.0f }, { RP_FOLD, 0.45f }, { RP_WOOD, 0.0f },
+      { RP_MOD_RATE, 0.61f }, { RP_FM, 0.75f }, { RP_AM, 0.3f }, { RP_LPG_MODE, 0.5f },
+      { RP_LPG_DECAY, 0.85f }, { RP_LPG_VEL, 0.3f }, { RP_ENV_ATK, 1.0f }, { RP_ENV_DEC, 0.85f }, { RP_ENV_MODE, 0.5f },
+      { RP_RND_RATE, 0.95f }, { RP_RND_SMOOTH, 0.0f }, { RP_SEND, 0.6f }, { RP_LEVEL, 0.85f }, END },
+    { { ENV, RP_DST_LPG, 50 }, { RND, RP_DST_MODRATE, 45 }, { RND, RP_DST_FM, 25 }, { RND, RP_DST_PAN, 35 } } },
+  { "FULL SAW",                 /* the additive saw with the series continued (SERIES) behind a slow resonant LOWPASS gate;
+                                   GATE LEVEL opens it further (the song does it with locks), a 0.08 Hz triangle walks it across
+                                   the stereo field. No LFO / random into the gate: those would open it with no note held */
+    { SAW, { RP_SERIES, 1.0f }, { RP_FOLD, 0.0f }, { RP_WOOD, 0.2f }, { RP_WOOD_TONE, 0.2f }, { RP_MOD_RANGE, 0.0f },
+      { RP_MOD_RATE, 0.09f }, { RP_MOD_SHAPE, 0.33f }, { RP_LPG_MODE, 0.0f }, { RP_LPG_DECAY, 0.85f }, { RP_LPG_RESO, 0.4f },
+      { RP_LPG_VEL, 1.0f }, { RP_ENV_ATK, 1.0f }, { RP_ENV_DEC, 0.85f }, { RP_ENV_MODE, 0.5f }, { RP_RND_RATE, 0.2f },
+      { RP_RND_SMOOTH, 1.0f }, { RP_FINE, 0.515f }, { RP_SEND, 0.35f }, { RP_LEVEL, 0.5f }, END },
+    { { ENV, RP_DST_LPG, 50 }, { MOD, RP_DST_PAN, 25 }, { PRS, RP_DST_LPG, 40 } } },
 };
 #define NSOUNDS ((int)(sizeof SOUNDS / sizeof SOUNDS[0]))
 #define SND_ACID292   19      /* the pool's order is permanent: append only */
 #define SND_ACIDCOMBO 20
 #define SND_ACIDSLOW  21
 #define SND_MOTM      22
+#define SND_ROOT      23      /* the song's voices (notes/demo-song.md) */
+#define SND_PEDAL     24
+#define SND_BLOOM     25
+#define SND_GLASS     26
+#define SND_HOLLOW    27
+#define SND_AIR       28
+#define SND_FULLSAW   29
 
 int rp_factory_sound_count(void) { return NSOUNDS; }
 
@@ -510,21 +566,186 @@ static void motm(rp_pattern *p)
   for (int st = 0; st < 16; st += 4) trig(s, st, 91, 34, 1, 0, RP_C_FILL, 0);
 }
 
-/* The factory song (RP.song_mode stays OFF: PLAY loops A01; the SONG page's switch runs this):
- *   1  A01 x2  everything (the lead speaks in the second pass)
- *   2  A02 x1  the breakdown, WOODBLOCK and KALIMBA muted on top: bongos, bass, marimba and drone only
- *   3  A01 x2  END: the song stops after it (song_loop off) */
+/* ---- the factory song: "LANTERN" (bank B, B01 .. B07; notes/demo-song.md) ---------------------------------------
+ * About 3 min 49 s of slow West Coast drone at the project's 108 bpm – nothing to switch on but the song itself: the
+ * slowness is in the per-track speeds (1/4x: a step is a beat, 0.56 s; 1/2x: 0.28 s), the long notes and the vactrols,
+ * not in the tempo. Every pattern is 64 master steps at 1/4x (35.6 s; B07 28 steps, 15.6 s), per-track lengths.
+ * A aeolian / dorian: the bass walks A (12 beats) F (10) C (10) G (8) A (8) D (8) G (8) once per pattern; everything
+ * above it is drawn from A C D E G only, so the free-running tracks (lengths 20, 23, 29 against 64) can never clash.
+ *   T1 ROOT      the bass cycle                   T2 / T3 PEDAL  A2 held, 8 cents flat / sharp, panned apart: they beat
+ *   T4 BLOOM     slow harmonic swells E4 A4 G4    T5 GLASS       the motif, 23 steps at 1/2x, thinned by probability
+ *   T6 HOLLOW    a low wooden answer, 29 steps    T7 AIR         a breath of folded, shaken FM up high (peak only)
+ *   T8 FULL SAW  the roots an octave up, a saw behind a slow resonant gate
+ * The long arc (dark -> bright -> dark) is drawn with trigless lock trigs: every second beat the PEDALs' SCAN CENTER /
+ * TILT / FOLD move a little, ramps run on across the pattern changes (each pattern starts where the last one ended), and
+ * LEVEL ramps fade tracks in and out. A lock trig replaces all of a track's locks, so every lock step carries every lane
+ * in use (hold_lanes). */
+#define LAN_PAT  16                                   /* B01 */
+#define LAN_N    7
+enum { LT_ROOT, LT_PL, LT_PR, LT_BLOOM, LT_GLASS, LT_HOLLOW, LT_AIR, LT_SAW };
+static const char *const LAN_NAME[LAN_N] = { "EMBER", "KINDLE", "GLOW", "BLAZE", "BLAZE II", "SMOULDER", "ASH" };
+
+/* a lock ramp on lane `lane`: steps a .. b every `every` steps, v0 -> v1; a step without a trig becomes a lock trig */
+static void ramp(rp_track_seq *s, int lane, int param, int a, int b, int every, float v0, float v1)
+{
+  for (int st = a; st <= b && st < RP_STEPS; st += every) {
+    float u = b > a ? (float)(st - a) / (float)(b - a) : 1.0f;
+    if (!(s->step[st].flags & RP_ST_TRIG)) s->step[st].flags = RP_ST_LOCK;
+    lock(s, lane, param, st, v0 + (v1 - v0) * u);
+  }
+}
+
+/* a lock trig replaces all locks: give every lock / note step of the track the last value of every lane in use */
+static void hold_lanes(rp_track_seq *s)
+{
+  uint8_t last[RP_LOCK_LANES] = { 0 };
+  for (int st = 0; st < s->length; st++) {
+    if (!(s->step[st].flags & (RP_ST_TRIG | RP_ST_LOCK))) continue;
+    for (int k = 0; k < RP_LOCK_LANES; k++) {
+      if (s->lock_param[k] >= RP_P_COUNT) continue;
+      if (s->lock_val[k][st]) last[k] = s->lock_val[k][st];
+      else s->lock_val[k][st] = last[k];
+    }
+  }
+}
+
+static void lantern(rp_pattern *p, int sec)
+{
+  /* the bass cycle: step (beat), note, beats */
+  static const uint8_t RS[7] = { 0, 12, 22, 32, 40, 48, 56 }, RN[7] = { 33, 29, 36, 31, 33, 38, 31 }, RD[7] = { 12, 10, 10, 8, 8, 8, 8 };
+  /* the arc, per section: the PEDALs' window centre and tilt, their folder, start -> end of the pattern */
+  static const float PC[LAN_N][2] = { { 0.02f, 0.08f }, { 0.08f, 0.18f }, { 0.18f, 0.32f }, { 0.32f, 0.46f }, { 0.46f, 0.44f },
+                                      { 0.42f, 0.12f }, { 0.12f, 0.04f } };
+  static const float PT[LAN_N][2] = { { 0.30f, 0.34f }, { 0.34f, 0.40f }, { 0.40f, 0.50f }, { 0.50f, 0.60f }, { 0.60f, 0.58f },
+                                      { 0.56f, 0.38f }, { 0.38f, 0.30f } };
+  static const float PF[LAN_N][2] = { { 0.0f, 0.0f }, { 0.0f, 0.0f }, { 0.0f, 0.08f }, { 0.08f, 0.22f }, { 0.22f, 0.2f },
+                                      { 0.18f, 0.0f }, { 0.0f, 0.0f } };
+  static const float PL[LAN_N][2] = { { 0.25f, 0.46f }, { 0.46f, 0.52f }, { 0.52f, 0.6f }, { 0.6f, 0.72f }, { 0.72f, 0.68f },
+                                      { 0.64f, 0.46f }, { 0.46f, 0.42f } };             /* their LEVEL: the dynamic arc */
+  static const float BLV[LAN_N] = { 0.45f, 0.5f, 0.56f, 0.68f, 0.7f, 0.54f, 0.45f };  /* BLOOM's level per section */
+  static const uint8_t RV[LAN_N] = { 84, 92, 100, 108, 108, 96, 86 };
+  /* GLASS: the motif – step (1/2x), note, velocity, micro */
+  static const uint8_t GS[8] = { 0, 3, 5, 9, 12, 14, 18, 20 }, GN[8] = { 76, 81, 79, 74, 76, 72, 67, 69 };
+  static const uint8_t GV[8] = { 74, 60, 66, 70, 56, 62, 58, 52 };
+  static const int8_t  GM[8] = { 0, 5, -3, 7, 2, 9, -4, 6 };
+  /* its density per section: the condition of each note */
+  static const uint8_t GC[LAN_N][8] = {
+    { RP_C_P13, RP_C_P13, RP_C_P13, RP_C_P13, RP_C_P13, RP_C_P13, RP_C_P13, RP_C_P13 },
+    { RP_C_NONE, RP_C_P50, RP_C_P50, RP_C_P67, RP_C_P33, RP_C_P50, RP_C_P33, RP_C_P25 },
+    { RP_C_NONE, RP_C_P75, RP_C_NONE, RP_C_P75, RP_C_P50, RP_C_P75, RP_C_P50, RP_C_P50 },
+    { RP_C_NONE, RP_C_NONE, RP_C_NONE, RP_C_NONE, AB(1, 2), RP_C_P87, AB(2, 2), RP_C_P67 },
+    { RP_C_NONE, RP_C_P87, RP_C_NONE, RP_C_NONE, AB(2, 2), RP_C_NONE, AB(1, 2), RP_C_P75 },
+    { RP_C_P50, RP_C_P25, RP_C_P33, RP_C_P50, RP_C_P25, RP_C_P33, RP_C_P13, RP_C_P13 },
+    { 0 } };
+  /* HOLLOW: the low answer – step (1/2x), note, velocity, condition */
+  static const uint8_t HS[7] = { 0, 4, 9, 13, 17, 22, 25 }, HN[7] = { 57, 64, 55, 62, 60, 52, 57 }, HV[7] = { 80, 62, 72, 58, 70, 64, 54 };
+  static const uint8_t HC[7] = { RP_C_NONE, RP_C_P75, RP_C_NONE, RP_C_P50, RP_C_P87, RP_C_P67, AB(2, 2) };
+  rp_track_seq *s;
+  int last = sec == LAN_N - 1, mlen = last ? 28 : 64;
+
+  p->used = 1; p->length = (uint8_t)mlen; p->swing = 50; p->scale = 1; p->per_track = 1; p->bpm = 108.0f;
+  strcpy(p->name, LAN_NAME[sec]);
+  tracks_clear(p, mlen);
+  static const uint8_t KIT[RP_TRACKS] = { SND_ROOT, SND_PEDAL, SND_PEDAL, SND_BLOOM, SND_GLASS, SND_HOLLOW, SND_AIR, SND_FULLSAW };
+  for (int t = 0; t < RP_TRACKS; t++) { rp_factory_sound(KIT[t], &p->sound[t]); p->seq[t].scale = 1; }
+  p->sound[LT_PL].p[RP_FINE] = 0.485f; p->sound[LT_PL].p[RP_PAN] = 0.36f;        /* -3 / +3 cents: a slow beat, 0.4 Hz at A2 */
+  p->sound[LT_PR].p[RP_FINE] = 0.515f; p->sound[LT_PR].p[RP_PAN] = 0.64f;
+  { static const float RL[LAN_N] = { 0.5f, 0.48f, 0.46f, 0.45f, 0.45f, 0.46f, 0.48f };   /* the bass gives way as it opens */
+    p->sound[LT_ROOT].p[RP_LEVEL] = RL[sec]; }
+  p->sound[LT_PR].p[RP_MOD_RATE] = 0.125f;                                       /* the two windows drift apart */
+  p->sound[LT_GLASS].p[RP_PAN] = 0.6f; p->sound[LT_HOLLOW].p[RP_PAN] = 0.4f;
+  p->sound[LT_BLOOM].p[RP_LEVEL] = BLV[sec];
+
+  /* T1 ROOT – the cycle; the first pattern lets the PEDALs speak first and fades the bass in */
+  s = &p->seq[LT_ROOT];
+  if (last) trig(s, 0, 33, RV[sec], 64, 0, RP_C_NONE, 0);                       /* A, 16 beats, then let go */
+  else for (int i = 0; i < 7; i++) {
+    if (sec == 0 && i == 0) { trig(s, 4, RN[0], RV[sec], (RD[0] - 4) * 4, 0, RP_C_NONE, 0); continue; }
+    trig(s, RS[i], RN[i], RV[sec], RD[i] * 4, 0, RP_C_NONE, 0);
+  }
+  if (sec == 0) { ramp(s, 0, RP_LEVEL, 4, 16, 1, 0.25f, 0.5f); hold_lanes(s); }
+  if (last) { ramp(s, 0, RP_LEVEL, 0, 15, 1, 0.48f, 0.3f); hold_lanes(s); }      /* ASH: the bass sinks away */
+
+  /* T2 / T3 PEDAL – A2 the whole time (INF; B07: 20 beats), the arc in lock ramps every second beat */
+  for (int t = LT_PL; t <= LT_PR; t++) {
+    s = &p->seq[t];
+    int at = (sec == 0 && t == LT_PR) ? 6 : 0;
+    trig(s, at, 45, t == LT_PL ? 86 : 80, last ? 88 : 255, 0, RP_C_NONE, 0);    /* ASH: 22 beats, then let go */
+    ramp(s, 0, RP_SCAN_CENTER, 0, mlen - 2, 2, PC[sec][0], PC[sec][1]);
+    ramp(s, 1, RP_SCAN_TILT, 0, mlen - 2, 2, PT[sec][0], PT[sec][1]);
+    if (PF[sec][0] > 0.0f || PF[sec][1] > 0.0f) ramp(s, 2, RP_FOLD, 0, mlen - 2, 2, PF[sec][0], PF[sec][1]);
+    if (sec == 0) { ramp(s, 3, RP_LEVEL, at, at + 20, 1, 0.25f, 0.42f); ramp(s, 3, RP_LEVEL, at + 22, mlen - 2, 2, 0.42f, PL[0][1]); }
+    else if (last) { ramp(s, 3, RP_LEVEL, 0, 8, 2, PL[sec][0], PL[sec][1]); ramp(s, 3, RP_LEVEL, 9, 21, 1, PL[sec][1], 0.12f); }
+    else ramp(s, 3, RP_LEVEL, 0, mlen - 2, 2, PL[sec][0], PL[sec][1]);
+    if (at) { s->step[at].flags = (uint8_t)(s->step[at].flags & ~RP_ST_LOCK); }
+    hold_lanes(s);
+  }
+
+  /* T4 BLOOM – three swells in a 20-beat loop that drifts against the bass; its window sits higher as the song opens */
+  s = &p->seq[LT_BLOOM];
+  {
+    static const float BC[LAN_N] = { 0.0f, 0.04f, 0.1f, 0.18f, 0.2f, 0.1f, 0.0f };
+    if (last) { s->length = (uint8_t)mlen; trig(s, 0, 64, 70, 40, 0, RP_C_NONE, 0); lock(s, 0, RP_SCAN_CENTER, 0, 0.0f); }
+    else {
+      static const uint8_t BS[3] = { 0, 7, 13 }, BN[3] = { 64, 69, 67 }, BL[3] = { 24, 20, 24 }, BVv[3] = { 82, 70, 76 };
+      s->length = 20;
+      for (int i = 0; i < 3; i++) {
+        int c = RP_C_NONE;
+        if (sec == 0) c = i == 0 ? AB(3, 4) : (i == 1 ? AB(3, 4) : AB(4, 4));
+        else if (sec == 1) c = i == 1 ? RP_C_P50 : RP_C_NONE;
+        else if (sec == 5) c = i == 0 ? RP_C_NONE : (i == 1 ? AB(1, 2) : RP_C_P50);
+        trig(s, BS[i], BN[i] - (sec <= 1 ? 12 : 0), BVv[i], BL[i], 0, c, 0);     /* an octave down until GLOW */
+        lock(s, 0, RP_SCAN_CENTER, BS[i], BC[sec]);
+      }
+    }
+  }
+
+  /* T5 GLASS – the motif over 23 half-beats, thinned by probability; B07: one last E5 on a very slow vactrol */
+  s = &p->seq[LT_GLASS];
+  s->scale = 2;
+  if (last) { s->length = (uint8_t)(2 * mlen); trig(s, 18, 76, 64, 16, 0, RP_C_NONE, 0); lock(s, 0, RP_LPG_DECAY, 18, 0.95f); }
+  else {
+    s->length = 23;
+    for (int i = 0; i < 8; i++) trig(s, GS[i], GN[i], GV[i], 6, GM[i], GC[sec][i], 0);
+    if (sec >= 3 && sec <= 4) { lock(s, 0, RP_LPG_DECAY, 0, 0.94f); lock(s, 0, RP_LPG_DECAY, 9, 0.93f); hold_lanes(s); }
+  }
+
+  /* T6 HOLLOW – the low answer over 29 half-beats: GLOW .. BLAZE II, a little in SMOULDER */
+  s = &p->seq[LT_HOLLOW];
+  s->scale = 2; s->length = 29;
+  if (sec >= 2 && sec <= 5)
+    for (int i = 0; i < 7; i++) trig(s, HS[i], HN[i], HV[i], 4, (int)GM[i] / 2, sec == 5 ? RP_C_P25 : HC[i], 0);
+
+  /* T7 AIR – a breath high up: fades in late in GLOW, holds through the peak, fades out in SMOULDER */
+  s = &p->seq[LT_AIR];
+  if (sec == 2) { trig(s, 40, 88, 80, 255, 0, RP_C_NONE, 0); ramp(s, 0, RP_LEVEL, 40, 63, 1, 0.1f, 0.3f); }
+  else if (sec == 3 || sec == 4) { trig(s, 0, 88, 80, 255, 0, RP_C_NONE, 0); ramp(s, 0, RP_LEVEL, 0, 62, 2, sec == 3 ? 0.3f : 0.5f, 0.5f); }
+  else if (sec == 5) { trig(s, 0, 88, 80, 128, 0, RP_C_NONE, 0); ramp(s, 0, RP_LEVEL, 0, 30, 1, 0.5f, 0.02f); }
+  hold_lanes(s);
+
+  /* T8 FULL SAW – the roots an octave up; enters half-way through KINDLE, gate opens through the peak, fades in SMOULDER */
+  s = &p->seq[LT_SAW];
+  if (sec >= 1 && sec <= 5) {
+    static const float SL[LAN_N][2] = { { 0, 0 }, { 0.12f, 0.3f }, { 0.3f, 0.45f }, { 0.45f, 0.62f }, { 0.62f, 0.56f }, { 0.52f, 0.0f }, { 0, 0 } };
+    static const float SG[LAN_N][2] = { { 0, 0 }, { 0.0f, 0.0f }, { 0.0f, 0.04f }, { 0.04f, 0.12f }, { 0.12f, 0.08f }, { 0.06f, 0.0f }, { 0, 0 } };
+    int from = sec == 1 ? 32 : 0, to = sec == 5 ? 40 : 63;
+    for (int i = 0; i < 7; i++) if (RS[i] >= from && RS[i] < to) trig(s, RS[i], RN[i] + 12, 64, RD[i] * 4, 0, RP_C_NONE, 0);   /* soft: half-open */
+    ramp(s, 0, RP_LEVEL, from, to, 1, SL[sec][0], SL[sec][1]);
+    ramp(s, 1, RP_LPG_LEVEL, from, to, 2, SG[sec][0], SG[sec][1]);
+    hold_lanes(s);
+  }
+}
+
+/* The factory song (RP.song_mode stays OFF: PLAY loops A01; SEQ > SONG > F1 SONG, then PLAY, runs it):
+ * "LANTERN", seven rows B01 .. B07, one pass each, END on the last – EMBER (the opening), KINDLE, GLOW (the build),
+ * BLAZE, BLAZE II (the peak), SMOULDER (the dissolve), ASH (the last A fades and rings out, then the song stops). 3 min 49 s. */
 static void song(void)
 {
-  static const rp_song_row ROWS[] = {
-    { 0, 2, 0, 0 },
-    { 1, 1, (uint8_t)((1u << 2) | (1u << 5)), 0 },
-    { 0, 2, 0, 1 },
-  };
   memset(RP.song, 0, sizeof RP.song);
   for (int i = 0; i < RP_SONG_ROWS; i++) RP.song[i].repeats = 1;
-  memcpy(RP.song, ROWS, sizeof ROWS);
-  RP.song_len = (uint8_t)(sizeof ROWS / sizeof ROWS[0]);
+  for (int i = 0; i < LAN_N; i++) { RP.song[i].pattern = (uint8_t)(LAN_PAT + i); RP.song[i].repeats = 1; }
+  RP.song[LAN_N - 1].flags = 1;
+  RP.song_len = LAN_N;
   RP.song_loop = 0; RP.song_mode = 0;
 }
 
@@ -548,6 +769,7 @@ void rp_factory_load(void)
   acid(&RP.pat[ACID_PAT]);
   memcpy(RP.pat[MOTM_PAT].sound, kit, sizeof kit);
   motm(&RP.pat[MOTM_PAT]);
+  for (int i = 0; i < LAN_N; i++) lantern(&RP.pat[LAN_PAT + i], i);
 
   RP.bpm = 108.0f;
   song();

@@ -4,7 +4,10 @@
  * the demo is a real groove (enough tracks, valid conditions and locks, the A:B indices really are 1:2 / 2:2) and its
  * rendered mix sits in the level windows of notes/sound-qa.md; the plucks answer velocity (level and brightness); the
  * breakdown A02 and the factory song are valid, and the rendered song plays through both patterns without a gap or a clip;
- * the acid sounds (an additive 1/n saw, accent, slide, the resonant sweep) and pattern A03 "ACID" (notes/acid.md).
+ * the acid sounds (an additive 1/n saw, accent, slide, the resonant sweep) and pattern A03 "ACID" (notes/acid.md);
+ * the factory song "LANTERN" (bank B, notes/demo-song.md): its patterns and sounds valid, its rows ending, its render
+ * shaped (quiet opening, louder peak, quiet end), without a gap, a clip or a NaN, silent after its END; and the factory
+ * content that came before it (sounds 0-22, patterns A01-A04) bit-identical to what it was.
  *   sh tests/native/run.sh tests/native/test_factory.c firmware/red-panel/rp_factory.c firmware/red-panel/rp_params.c firmware/red-panel/rp_core.c firmware/red-panel/rp_voice.c firmware/red-panel/rp_mod.c firmware/red-panel/rp_keys.c firmware/red-panel/rp_osc.c firmware/red-panel/rp_lpg.c firmware/red-panel/rp_seq.c firmware/red-panel/rp_edit.c firmware/red-panel/rp_spring.c firmware/red-panel/rp_comp.c firmware/red-panel/rp_fx_params.c
  * The measurement tools behind the numbers: tools/render/ (render.c + analyse.py).
  */
@@ -179,18 +182,8 @@ static void test_demo_data(void)
   CHECK(n1 > 0 && n1 < n0 * 2 / 3, "A02 has %d trigs against A01's %d (want a breakdown: < 2/3)", n1, n0);
   CHECK(RP.pat[1].bpm == RP.pat[0].bpm, "A02 keeps A01's tempo");
   for (int t = 0; t < RP_TRACKS; t++) CHECK(!strcmp(RP.pat[1].sound[t].name, RP.pat[0].sound[t].name), "A02 track %d uses the kit", t + 1);
-  /* the song: valid rows on used patterns, both demos in it, an end; song mode itself stays OFF (PLAY loops A01) */
+  /* the song (section 5b checks what it plays); song mode itself stays OFF (PLAY loops A01) */
   CHECK(!RP.song_mode, "song mode is off by default");
-  CHECK(RP.song_len >= 2 && RP.song_len <= RP_SONG_ROWS, "song: %d rows", RP.song_len);
-  int has[2] = { 0, 0 }, end = 0;
-  for (int r = 0; r < RP.song_len; r++) {
-    const rp_song_row *w = &RP.song[r];
-    CHECK(w->pattern < RP_PATTERNS && RP.pat[w->pattern].used, "song row %d: pattern %d is not a used pattern", r + 1, w->pattern);
-    CHECK(w->repeats >= 1 && w->repeats <= 64, "song row %d: %d repeats", r + 1, w->repeats);
-    if (w->pattern < 2) has[w->pattern] = 1;
-    end |= (w->flags & 1) || r == RP.song_len - 1;
-  }
-  CHECK(has[0] && has[1] && end, "the song plays A01 and A02 and ends");
   /* the A:B indices: what the demo means is what rp_seq.c plays */
   const rp_pattern *a = &RP.pat[0];
   CHECK(!strcmp(rp_cond_name(a->seq[6].step[0].cond), "2:2"), "lead step 1: '%s', want 2:2", rp_cond_name(a->seq[6].step[0].cond));
@@ -224,6 +217,9 @@ static int song_on;                                   /* play(): 1 = with song m
 static int tempo_pp;                                  /* play(): 1 = each pattern at its own tempo (A03: 126 bpm) */
 static int seen_pat[RP_PATTERNS];                     /* play(): the patterns heard */
 static double win_min;                                /* play(): the quietest 250 ms while the sequencer ran (dBFS) */
+#define WIN_MAX 1200                                  /* play(): every 250 ms window of the render (5 minutes) */
+static float win_db[WIN_MAX]; static int8_t win_row[WIN_MAX]; static uint8_t win_play[WIN_MAX]; static int win_n;
+static double aw_e; static long aw_n;                 /* play(): the current window over everything, playing or not */
 static long played;                                   /* play(): frames until the sequencer stopped */
 
 static float *cap; static long cap_n;                 /* play(): if set, the output (left) is kept here */
@@ -234,7 +230,7 @@ static void play(int pattern, int solo, float seconds, mixres *m)
   if (pre_play) pre_play();
   RP.song_mode = (uint8_t)song_on;
   RP.tempo_per_pattern = (uint8_t)tempo_pp;
-  memset(seen_pat, 0, sizeof seen_pat); win_min = 0.0; played = 0;
+  memset(seen_pat, 0, sizeof seen_pat); win_min = 0.0; played = 0; win_n = 0; aw_e = 0; aw_n = 0;
   double we = 0; long wn = 0;
   RP.solo = solo >= 0 ? (uint8_t)(1u << solo) : 0;
   if (pattern) rp_send(RP_CMD_PATTERN, 0, pattern, 1, 0.0f);
@@ -275,6 +271,12 @@ static void play(int pattern, int solo, float seconds, mixres *m)
             we += e;
             if (++wn == (long)(0.25f * SR)) { double w = dB(sqrt(we / (double)wn)); if (w < win_min) win_min = w; we = 0; wn = 0; }
           }
+          aw_e += e;
+          if (++aw_n == (long)(0.25f * SR)) {
+            if (win_n < WIN_MAX) { win_db[win_n] = (float)dB(sqrt(aw_e / (double)aw_n)); win_row[win_n] = (int8_t)(ST.playing ? ST.song_row : -1);
+                                   win_play[win_n] = (uint8_t)ST.playing; win_n++; }
+            aw_e = 0; aw_n = 0;
+          }
           if (pos + p + done + k >= skip) m->e_skip += e;
           if (cap && pos + p + done + k < cap_n) cap[pos + p + done + k] = cl[k];
           float a = fabsf(cl[k]) > fabsf(cr[k]) ? fabsf(cl[k]) : fabsf(cr[k]);
@@ -312,26 +314,138 @@ static void test_demo_mix(void)
   CHECK(hi - lo <= 10.0, "demo: per-track RMS spread %.1f dB (> 10: a track is buried)", hi - lo);
 }
 
-/* ---- 5. the factory song, rendered: through both patterns, no gap, no clip, and it stops at its END -------------- */
-static void test_song_mix(void)
+/* ---- 5. the factory song "LANTERN" (bank B, notes/demo-song.md) ------------------------------------------------ */
+#define LAN_FIRST 16                                  /* B01 */
+#define LAN_ROWS  7
+static const char *const LAN_NAMES[LAN_ROWS] = { "EMBER", "KINDLE", "GLOW", "BLAZE", "BLAZE II", "SMOULDER", "ASH" };
+static double speed_of(int scale) { static const double SPEED[7] = { 0.125, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0 }; return SPEED[scale >= 0 && scale < 7 ? scale : 4]; }
+static double pat_secs(const rp_pattern *p)           /* one pass at the project's tempo: master length x master speed */
 {
-  float pass = 4.0f * 60.0f / 108.0f * 2.0f, len = 0.0f;
-  for (int r = 0; r < RP.song_len; r++) len += pass * (float)RP.song[r].repeats;
-  mixres m;
-  song_on = 1;
-  play(0, -1, len + 3.0f, &m);
-  song_on = 0;
-  double rms = dB(sqrt(m.e)), pk = dB(m.pre_peak), secs = (double)played / SR;
-  printf("  song: %.1f s (%d rows), RMS %.1f dBFS, peak before the clipper %.1f dBFS, quietest 250 ms %.1f dBFS\n",
-         secs, RP.song_len, rms, pk, win_min);
-  CHECK(!m.bad, "song: %d NaN samples", m.bad);
-  CHECK(seen_pat[0] && seen_pat[1], "song: played A01 %d, A02 %d", seen_pat[0], seen_pat[1]);
-  CHECK(fabs(secs - len) < 0.5, "song: stopped after %.1f s, want %.1f s (its END)", secs, len);
-  CHECK(win_min > -40.0, "song: a gap (%.1f dBFS over 250 ms)", win_min);
-  CHECK(pk < -1.0, "song: peak %.1f dBFS before the soft clip (want < -1)", pk);
-  CHECK(rms >= -23.0 && rms <= -16.0, "song: RMS %.1f dBFS outside -23 .. -16", rms);
+  return p->length * 0.25 / speed_of(p->scale) * 60.0 / RP.bpm;
 }
 
+/* 5a. the data: every B pattern valid, the song's rows valid and ending, its sounds in place, the old content untouched */
+static uint32_t fnv(const void *d, size_t n, uint32_t h) { const uint8_t *b = d; for (size_t i = 0; i < n; i++) { h ^= b[i]; h *= 16777619u; } return h; }
+static void test_song_data(void)
+{
+  boot();
+  /* the factory content that came before the song is bit-identical (sounds 0-22, A01-A04: hashes taken before it) */
+  uint32_t h = 2166136261u;
+  for (int i = 0; i < 23; i++) { rp_sound o; rp_factory_sound(i, &o); h = fnv(&o, sizeof o, h); }
+  CHECK(h == 0xfff0e51cu, "sounds 0-22 changed (hash %08x)", h);
+  static const uint32_t PH[4] = { 0xc998f207u, 0xfedbda10u, 0x7e9e752du, 0xecc0478fu };
+  for (int i = 0; i < 4; i++) { uint32_t g = fnv(&RP.pat[i], sizeof RP.pat[i], 2166136261u); CHECK(g == PH[i], "A0%d changed (hash %08x)", i + 1, g); }
+  /* the song's sounds, appended after the 23 (ids are permanent) */
+  static const char *const NEW[7] = { "ROOT", "PEDAL", "BLOOM", "GLASS", "HOLLOW", "AIR", "FULL SAW" };
+  CHECK(rp_factory_sound_count() >= 30, "%d factory sounds, want 30", rp_factory_sound_count());
+  for (int i = 0; i < 7; i++) CHECK(!strcmp(rp_factory_sound_name(23 + i), NEW[i]), "sound %d is '%s', want '%s'", 23 + i, rp_factory_sound_name(23 + i), NEW[i]);
+  /* the song: B01 .. B07 once each, the END on the last row, no loop, song mode off; bank A plays no part */
+  CHECK(!RP.song_mode && !RP.song_loop, "song mode and song loop are off by default");
+  CHECK(RP.song_len == LAN_ROWS, "song: %d rows, want %d", RP.song_len, LAN_ROWS);
+  int ends = 0;
+  for (int r = 0; r < RP.song_len && r < RP_SONG_ROWS; r++) {
+    const rp_song_row *w = &RP.song[r];
+    CHECK(w->pattern == LAN_FIRST + r && w->repeats == 1 && !w->mutes, "song row %d: pattern %d x%d mutes %02x", r + 1, w->pattern, w->repeats, w->mutes);
+    ends += w->flags & 1;
+    if (r < RP.song_len - 1) CHECK(!(w->flags & 1), "song row %d ends the song early", r + 1);
+  }
+  CHECK(ends == 1 && (RP.song[RP.song_len - 1].flags & 1), "the song has one END, on its last row");
+  for (int r = RP.song_len; r < RP_SONG_ROWS; r++) CHECK(RP.song[r].repeats >= 1 && RP.song[r].pattern < RP_PATTERNS, "unused row %d valid", r + 1);
+  double total = 0;
+  for (int r = 0; r < LAN_ROWS; r++) total += pat_secs(&RP.pat[LAN_FIRST + r]);
+  CHECK(total >= 150.0 && total <= 240.0, "the song lasts %.1f s (want 2.5 .. 4 min)", total);
+
+  for (int i = 0; i < LAN_ROWS; i++) {
+    const rp_pattern *p = &RP.pat[LAN_FIRST + i];
+    int tracks = 0;
+    CHECK(p->used && !strcmp(p->name, LAN_NAMES[i]), "B0%d: used, named %s ('%s')", i + 1, LAN_NAMES[i], p->name);
+    CHECK(p->bpm == 108.0f && p->per_track && p->swing == 50 && p->scale == 1 && p->length >= 16 && p->length <= RP_STEPS,
+          "B0%d: 108 bpm, per-track, 1/4x, length %d", i + 1, p->length);
+    for (int t = 0; t < RP_TRACKS; t++) {
+      const rp_track_seq *s = &p->seq[t];
+      int trigs = 0;
+      CHECK(s->length >= 1 && s->length <= RP_STEPS && s->scale <= 6, "B0%d t%d: length %d scale %d", i + 1, t + 1, s->length, s->scale);
+      CHECK(p->sound[t].name[0] && (p->sound[t].mtx_on[RP_SRC_ENV] >> RP_DST_LPG & 1), "B0%d t%d: a sound with ENV -> LPG", i + 1, t + 1);
+      for (int q = 0; q < RP_P_COUNT; q++) CHECK(p->sound[t].p[q] >= 0.0f && p->sound[t].p[q] <= 1.0f, "B0%d t%d: %s", i + 1, t + 1, RP_PARAM[q].id);
+      for (int st = 0; st < RP_STEPS; st++) {
+        const rp_step *x = &s->step[st];
+        if (!(x->flags & (RP_ST_TRIG | RP_ST_LOCK))) continue;
+        CHECK(x->note <= 127 && x->vel >= 1 && x->vel <= 127 && x->len >= 1 && x->micro >= -23 && x->micro <= 23 && x->retrig <= 8 &&
+              x->cond < RP_C_COUNT, "B0%d t%d s%d is valid", i + 1, t + 1, st + 1);
+        if (!(x->flags & RP_ST_TRIG)) continue;
+        trigs++;
+        int pc = x->note % 12;
+        /* the harmony: the bass walks A F C G D, everything else stays on A C D E G (so the polymeter cannot clash) */
+        if (t == 0 || t == 7) CHECK(pc == 9 || pc == 5 || pc == 0 || pc == 7 || pc == 2, "B0%d t%d (the roots) s%d: note %d not on A F C G D", i + 1, t + 1, st + 1, x->note);
+        else CHECK(pc == 9 || pc == 0 || pc == 2 || pc == 4 || pc == 7, "B0%d t%d s%d: note %d not in A C D E G", i + 1, t + 1, st + 1, x->note);
+        /* the last pattern lets everything go before its end, so the tails ring inside the row */
+        if (i == LAN_ROWS - 1)
+          CHECK(x->len != 255 && (st + x->len / 4.0) / speed_of(s->scale) <= p->length / speed_of(p->scale) - 4.0,
+                "B07 t%d s%d: the note outlasts the song (or ends in its last beat)", t + 1, st + 1);
+      }
+      for (int k = 0; k < RP_LOCK_LANES; k++) {
+        int lp = s->lock_param[k];
+        CHECK(lp == 0xFF || lp < RP_P_COUNT, "B0%d t%d lane %d: param %d", i + 1, t + 1, k, lp);
+        for (int j = 0; j < k; j++) CHECK(lp == 0xFF || s->lock_param[j] != lp, "B0%d t%d: param %d in two lanes", i + 1, t + 1, lp);
+        int seen = 0;
+        for (int st = 0; st < RP_STEPS; st++) {
+          int on = (s->step[st].flags & (RP_ST_TRIG | RP_ST_LOCK)) != 0;
+          if (s->lock_val[k][st]) CHECK(lp < RP_P_COUNT && on, "B0%d t%d s%d: a lock on a free lane or without a trig", i + 1, t + 1, st + 1);
+          /* a lock trig replaces all locks: once a lane has a value, every later lock step of the track carries it too */
+          if (lp < RP_P_COUNT && on && st < s->length) { if (seen && (s->step[st].flags & RP_ST_LOCK)) CHECK(s->lock_val[k][st], "B0%d t%d s%d: lane %s dropped", i + 1, t + 1, st + 1, RP_PARAM[lp].id); seen |= s->lock_val[k][st] != 0; }
+        }
+      }
+      if (trigs) tracks++;
+    }
+    CHECK(tracks >= (i == 0 || i == LAN_ROWS - 1 ? 4 : 6), "B0%d: trigs on %d tracks", i + 1, tracks);
+  }
+  /* the arc is in the data: the PEDALs' window opens towards BLAZE and closes again (first lock of each pattern) */
+  float c[LAN_ROWS];
+  for (int i = 0; i < LAN_ROWS; i++) {
+    const rp_track_seq *s = &RP.pat[LAN_FIRST + i].seq[1];
+    c[i] = -1;
+    for (int k = 0; k < RP_LOCK_LANES; k++) if (s->lock_param[k] == RP_SCAN_CENTER) c[i] = (float)(s->lock_val[k][0] - 1) / 254.0f;
+  }
+  CHECK(c[0] >= 0 && c[0] < c[2] && c[2] < c[4] && c[5] < c[4] && c[6] < c[5], "PEDAL window: %.2f %.2f %.2f %.2f %.2f %.2f %.2f", c[0], c[1], c[2], c[3], c[4], c[5], c[6]);
+}
+
+/* 5b. the song rendered through spring, leveller, master and soft clip, as main.c does it */
+static void test_song_mix(void)
+{
+  float len = 0.0f;
+  for (int r = 0; r < RP.song_len; r++) len += (float)(pat_secs(&RP.pat[RP.song[r].pattern]) * RP.song[r].repeats);
+  mixres m;
+  song_on = 1;
+  play(0, -1, len + 4.0f, &m);
+  song_on = 0;
+  double rms = dB(sqrt(m.e)), pk = dB(m.pre_peak), secs = (double)played / SR;
+  /* per row: RMS over its windows; the longest stretch under -40 dBFS outside the last row (its tails may fade) */
+  double re[LAN_ROWS] = { 0 }; int rn[LAN_ROWS] = { 0 }, run = 0, gap = 0, rows_seen = 0;
+  for (int i = 0; i < win_n; i++) {
+    int r = win_row[i];
+    if (win_play[i] && r >= 0 && r < LAN_ROWS) { re[r] += pow(10.0, win_db[i] / 10.0); rn[r]++; }
+    if (win_play[i] && r >= 0 && r < LAN_ROWS - 1 && win_db[i] < -40.0f) { if (++run > gap) gap = run; } else run = 0;
+  }
+  double rr[LAN_ROWS];
+  for (int r = 0; r < LAN_ROWS; r++) { rr[r] = rn[r] ? 10.0 * log10(re[r] / rn[r]) : -200.0; rows_seen += rn[r] > 0; }
+  double tail = -200.0;                                /* 3 .. 4 s after the stop: nothing may still sound */
+  for (int i = 0; i < win_n; i++) if (i * 0.25 >= secs + 3.0 && win_db[i] > tail) tail = win_db[i];
+  printf("  song: %.1f s (%d rows), RMS %.1f dBFS, peak before the clipper %.1f dBFS, mean gain reduction %.1f dB\n",
+         secs, RP.song_len, rms, pk, m.grn ? m.gr / (double)m.grn : 0.0);
+  printf("  song rows RMS:"); for (int r = 0; r < LAN_ROWS; r++) printf(" %s %.1f", LAN_NAMES[r], rr[r]);
+  printf("\n  longest stretch under -40 dBFS before the last row %.2f s; after the stop %.1f dBFS\n", gap * 0.25, tail);
+  CHECK(!m.bad, "song: %d NaN samples", m.bad);
+  for (int i = 0; i < LAN_ROWS; i++) CHECK(seen_pat[LAN_FIRST + i], "song: played B0%d", i + 1);
+  CHECK(rows_seen == LAN_ROWS, "song: %d of %d rows heard", rows_seen, LAN_ROWS);
+  CHECK(fabs(secs - len) < 0.5, "song: stopped after %.1f s, want %.1f s (its END)", secs, len);
+  CHECK(gap * 0.25 <= 2.0, "song: %.2f s under -40 dBFS before the last row (a gap)", gap * 0.25);
+  CHECK(pk < -1.0, "song: peak %.1f dBFS before the soft clip (want < -1)", pk);
+  CHECK(rms >= -23.0 && rms <= -16.0, "song: RMS %.1f dBFS outside -23 .. -16", rms);
+  double top = rr[3] > rr[4] ? rr[3] : rr[4];
+  CHECK(top >= -19.0 && top <= -15.5, "song: the peak (BLAZE) at %.1f dBFS, want -19 .. -15.5", top);
+  CHECK(rr[0] < top - 3.0 && rr[6] < top - 3.0 && rr[1] < top && rr[5] < top, "song: no arc (%.1f .. %.1f .. %.1f)", rr[0], top, rr[6]);
+  CHECK(tail < -70.0, "song: %.1f dBFS 3 s after its END (a stuck note?)", tail);
+}
 
 /* ---- 6. the acid sounds and A03 (notes/acid.md) ------------------------------------------------------------------- */
 static int find_sound(const char *name)
@@ -600,7 +714,7 @@ static void test_acid_pattern(void)
   CHECK(p->used && !strcmp(p->name, "ACID") && p->length == 16 && fabsf(p->bpm - 126.0f) < 0.01f, "A03 ACID: used, 16 steps, 126 bpm");
   CHECK(!RP.tempo_per_pattern, "tempo per pattern stays off (the project's choice)");
   CHECK(!strcmp(p->sound[0].name, "ACID 292") && !strcmp(p->sound[3].name, "ACID SLOW"), "A03: T1 ACID 292, T4 ACID SLOW");
-  for (int r = 0; r < RP.song_len; r++) CHECK(RP.song[r].pattern < 2, "the song does not play A03 (row %d)", r + 1);
+  for (int r = 0; r < RP.song_len; r++) CHECK(RP.song[r].pattern != 2, "the song does not play A03 (row %d)", r + 1);
   for (int t = 0; t < RP_TRACKS; t++) {
     const rp_track_seq *s = &p->seq[t];
     CHECK(s->length >= 1 && s->length <= RP_STEPS && s->scale <= 6, "A03 track %d length / scale", t + 1);
@@ -675,6 +789,7 @@ int main(void)
   test_velocity();
   test_demo_data();
   test_demo_mix();
+  test_song_data();
   boot();                                             /* rp_factory_load() through rp_core_init(): the song table */
   test_song_mix();
   test_lpg_acid_law();
