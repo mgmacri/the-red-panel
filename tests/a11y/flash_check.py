@@ -19,10 +19,14 @@
 import json, os, sys
 
 REGIONS = {                                      # (x0, y0, x1, y1), inclusive-exclusive, display pixels
-  "possum-mouth": (400, 140, 436, 188),          # PLAY: rpw_possum(374, 100, 88): the jaw, the teeth, the head's rise
+  # PLAY: rpw_possum(374, 100, 88). The mouth box sits on the gape of the authored opossum (ADR 0027: snout to the
+  # left, the jaw drops below it): its mean luminance falls ~71 units of 255, monotonically, from mood 0 to 1
+  # (the drawing of ADR 0027; it was (400, 140, 436, 188) for the old front-on cartoon, where the new art swings only ~6)
+  "possum-mouth": (386, 140, 410, 164),
   "possum-whole": (374, 100, 472, 189),
   "lpg-lamp":     (331, 113, 362, 144),          # PLAY: rpw_led(346, 128, 13) – the vactrol lamp
   "header-possum": (442, 2, 478, 35),            # header: rpw_possum(442, 2, 32) – the header's mascot (on every page)
+  "header-mouth": (444, 16, 454, 26),            # … its gape: ~79 units from mood 0 to 1
 }
 MIN_SWING = 1.5
 F_LIMIT, C_LIMIT = 2, 1

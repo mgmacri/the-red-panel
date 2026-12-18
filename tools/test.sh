@@ -4,7 +4,8 @@
 #
 #   sh tools/test.sh                 1. native unit tests (ASan/UBSan): tests/native/test_*.c AND tests/stubs_*/test_*.c
 #                                    (UI-SEQ's page test, ART's mascot test)   2. warning check for the real target
-#                                    (with the generated factory table)   3. the content guard (tools/factory/guard.sh)
+#                                    (with the generated factory table and pictures)   3. the content guard
+#                                    (tools/factory/guard.sh) and the art guard (tools/art/guard.sh, ADR 0027)
 #                                    4. the content export (a project the firmware saved -> text -> the same bytes)
 #                                    5. tools/build.sh check (build + vibe-check)   6. every tests/scripts/*.json
 #   sh tools/test.sh --skeleton      the same against PLATFORM's skeleton (main / core / store / daw + tests/stubs),
@@ -83,7 +84,9 @@ run_guard() {
   begin
   if sh tools/factory/guard.sh > "$LOG/guard.log" 2>&1; then ok "content guard: $(tail -n 1 "$LOG/guard.log")"
   else bad "content guard (build/test-logs/guard.log)"; grep -vE '^  ok' "$LOG/guard.log" | head -n 20 | sed 's/^/        /'; fi
-  tally "content guard"
+  if sh tools/art/guard.sh > "$LOG/art-guard.log" 2>&1; then ok "art guard: $(tail -n 1 "$LOG/art-guard.log")"
+  else bad "art guard (build/test-logs/art-guard.log)"; grep -vE '^ok ' "$LOG/art-guard.log" | head -n 20 | sed 's/^/        /'; fi
+  tally "content and art guards"
 }
 
 # a project MADE ON THE INSTRUMENT becomes data: the wasm edits the factory project through the DAW parameters and saves
@@ -191,7 +194,8 @@ case "$MODE" in
   full)
     run_native
     python3 tools/factory/factory.py build > "$LOG/factory-build.log" 2>&1 || true
-    run_warnings firmware/red-panel/*.c build/gen/rp_factory_data.c
+    python3 tools/art/art.py build > "$LOG/art-build.log" 2>&1 || true
+    run_warnings firmware/red-panel/*.c build/gen/rp_factory_data.c build/gen/rp_art_data.c
     run_guard
     run_export
     echo "== build + vibe-check"

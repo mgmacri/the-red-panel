@@ -5,7 +5,7 @@
 > - **What this is.** The list of design decisions for THE RED PANEL. Each record is one short page: context, decision, consequences, alternatives.
 > - **Why.** So that nobody has to guess why the contract (`rp.h`, `rp_ui.h`) is the way it is.
 > - **How to add one.** Copy [`0000-template.md`](0000-template.md). Rules are in [`../playbook/design-review.md`](../playbook/design-review.md).
-> - **Size.** 26 records (0001 to 0026). 0016 to 0021 were written on 16 Dec 2026 for decisions made during the build; 0022 to 0026 on 17 Dec 2026.
+> - **Size.** 27 records (0001 to 0027). 0016 to 0021 were written on 16 Dec 2026 for decisions made during the build; 0022 to 0026 on 17 Dec 2026; 0027 on 18 Dec 2026.
 > - **Status words.** `accepted` = in force. `proposed` = written down, waiting for the integrator or the owner. `superseded` = replaced by a later record.
 
 | ADR | Decision | Status |
@@ -36,6 +36,7 @@
 | [0024](0024-one-factory-demo-song.md) | One factory demo song (MOTM FULL); BPM/PAT on in the factory project | accepted (the owner decided); "song mode off" and "A01 to A04 stay" superseded by ADR 0025 |
 | [0025](0025-motm-full-is-the-demo-song-mode-on.md) | MOTM FULL is the only demo; song mode on, so PLAY plays it; A01 – A03 removed (kept as test fixtures), the MOTM loop moved to A01 | accepted (the owner decided; the owner has not yet listened, OI-39) |
 | [0026](0026-factory-content-is-data.md) | Factory content is data: text in `data/factory/`, written by the firmware's own store writer, built into the `.wasm` (the platform cannot ship data files) and loaded like a saved project | accepted |
+| [0027](0027-mascot-is-authored-art-data.md) | The mascot is authored art data: drawings in `data/art/possum/`, rasterised at build time by a standard-library Python tool into a generated table, copied to the display by a generic blitter; the icon from the same data | accepted (the owner asked for the redraw; the owner has not yet accepted the drawing, SRS OI-43) |
 
 ## Decisions that are still open
 
@@ -45,6 +46,7 @@
 | Keep the new folder or restore the 259 curve (a listening decision) | ADR 0016, SRS OI-22 |
 | Which pattern's kit do DAW parameters address? | SRS OI-20 |
 | Does the owner accept MOTM FULL as what PLAY plays? | ADR 0025, SRS OI-39 |
+| Does the owner accept the new, true-to-life mascot? | ADR 0027, SRS OI-43 |
 | Re-initialising the effects after a NaN, from the audio flow | SRS OI-21 |
 | UNDO through a clean edit API | ADR 0019, SRS OI-23 |
 | Pitch-bend range as a setting | SRS OI-24 |

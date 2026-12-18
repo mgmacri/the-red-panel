@@ -7,9 +7,9 @@ locks, FOCUS, toast, cue, mute, rec). Contract issues: `notes/ui-core-contract.m
 ## How to look at it
 
 ```sh
-# UI + stubs only (toy engine animates ST; no sound)
+# UI + stubs only (toy engine animates ST; no sound); the mascot's pictures first: python3 tools/art/art.py build
 sh tools/private-build.sh rp-ui-core firmware/red-panel/rp_ui.c firmware/red-panel/rp_ui_pages.c firmware/red-panel/rp_core.c \
-   firmware/red-panel/rp_params.c firmware/red-panel/rp_mascot.c firmware/red-panel/rp_fx_params.c \
+   firmware/red-panel/rp_params.c firmware/red-panel/rp_mascot.c build/gen/rp_art_data.c firmware/red-panel/rp_fx_params.c \
    tests/stubs_ui/stub_main.c tests/stubs_ui/stub_engine.c tests/stubs_ui/stub_pages.c
 mkdir -p build/private/rp-ui-core-out
 node sdk/tools/wasmtest.mjs build/private/rp-ui-core.wasm tests/scripts/ui-tour.json build/private/rp-ui-core-out

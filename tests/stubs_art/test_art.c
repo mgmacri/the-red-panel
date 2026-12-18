@@ -1,83 +1,118 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * THE RED PANEL – tests/stubs_art/test_art.c: native test of the mascot's contract (ART).
+ * THE RED PANEL – tests/stubs_art/test_art.c: native test of the picture blitter (rp_mascot.c, ADR 0027) on the TEST
+ * pictures tests/fixtures/art/ (CLAUDE.md rule 1: not the mascot; tests/native/run.sh builds them in):
  *   sh tests/native/run.sh tests/stubs_art/test_art.c firmware/red-panel/rp_mascot.c
- * vg_* are recorded instead of drawn. Checks, for h = 24..130 and moods -1..2:
- *   1. nothing is drawn outside the documented box (x, y, 11 h / 10, h), give or take the antialiasing pixel
- *   2. the number of primitives and of pixel visits (the bounding boxes the SDK's rasterisers walk) stays in budget
- *   3. mood is continuous: a small step in mood moves no coordinate by more than a small step (no pops in animation)
- *   4. mood is clamped, no NaN reaches a primitive, and a silly size draws nothing
+ * The fixture: every frame fills its whole box in one colour, a bar that grows with t (y 20 .. 20 + 60 t of 100), a
+ * half-transparent square. Checks, into a real 480 x 320 framebuffer:
+ *   1. nothing is written outside the box (x, y, h * 11 / 10, h), for h = 8..200 and t = -1..2, nor outside the display
+ *      when the box is partly off it (the buffer is exactly the display: ASan sees any stray write)
+ *   2. at the authored sizes (32, 88) the box is covered exactly; other sizes pick the nearest size by ratio
+ *   3. t is clamped (below 0 and NaN = 0, above 1 = 1)
+ *   4. the bar (the "mouth") never shrinks as t grows, and a step of 1/200 in t moves it by at most one frame's step
+ *   5. stateless and deterministic: the same call draws the same pixels, whatever was drawn before
+ *   6. a palette entry with alpha blends with the ground; no target = nothing drawn
  */
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include <math.h>
 #include "rp_ui.h"
+#include "rp_art.h"
 
-#define MAXP 128
-static struct { int kind; float v[7]; } P[MAXP], Q[MAXP];
-static int np; static float bx0, by0, bx1, by1; static double visits; static int bad;
+#define W VIBE_SCREEN_W
+#define H VIBE_SCREEN_H
+#define GROUND 0x0841u               /* a sentinel no fixture colour maps to */
+static uint16_t *fb;
+static int fail;
+#define CHECK(c, ...) do { if (!(c)) { printf("FAIL " __VA_ARGS__); printf("\n"); fail++; } } while (0)
 
-static void ext(float x0, float y0, float x1, float y1) {
-  if (!(x0 == x0 && y0 == y0 && x1 == x1 && y1 == y1)) bad++;
-  if (x0 < bx0) bx0 = x0; if (y0 < by0) by0 = y0; if (x1 > bx1) bx1 = x1; if (y1 > by1) by1 = y1;
-}
-static void rec(int kind, const float *v, int n) {
-  if (np < MAXP) { P[np].kind = kind; for (int i = 0; i < 7; i++) P[np].v[i] = i < n ? v[i] : 0; }
-  np++;
-}
+static void clear(void) { for (int i = 0; i < W * H; i++) fb[i] = GROUND; }
 
-void vg_circle(float cx, float cy, float r, uint32_t c) {
-  float v[3] = { cx, cy, r }; rec(1, v, 3); ext(cx - r, cy - r, cx + r, cy + r); visits += (2 * r + 3) * (2 * r + 3);
-}
-void vg_tri(float x0, float y0, float x1, float y1, float x2, float y2, uint32_t c) {
-  float v[6] = { x0, y0, x1, y1, x2, y2 }; rec(2, v, 6);
-  float ax = fminf(x0, fminf(x1, x2)), bx = fmaxf(x0, fmaxf(x1, x2)), ay = fminf(y0, fminf(y1, y2)), by = fmaxf(y0, fmaxf(y1, y2));
-  ext(ax, ay, bx, by); visits += 4.0 * (bx - ax + 2) * (by - ay + 2);   /* 4 samples a pixel */
-}
-void vg_line(float x0, float y0, float x1, float y1, float w, uint32_t c) {
-  float v[5] = { x0, y0, x1, y1, w }; rec(3, v, 5);
-  ext(fminf(x0, x1) - w / 2, fminf(y0, y1) - w / 2, fmaxf(x0, x1) + w / 2, fmaxf(y0, y1) + w / 2);
-  visits += (fabsf(x1 - x0) + 2 * w + 1) * (fabsf(y1 - y0) + 2 * w + 1);
-}
-void vg_round(int x, int y, int w, int h, int r, uint32_t c) {
-  float v[5] = { (float)x, (float)y, (float)w, (float)h, (float)r }; rec(4, v, 5);
-  ext(x, y, x + w, y + h); visits += 4.0 * r * r + 0.1 * w * h;
+/* the bar's height in pixels in column cx of the box (the fixture's "mouthbar" colour) */
+static int bar(int x, int y, int h)
+{
+  uint16_t red = VIBE_HEX(0xF01020); int n = 0;
+  int cx = x + h * 30 / 100;
+  for (int j = y; j < y + h; j++) if (fb[j * W + cx] == red) n++;
+  return n;
 }
 
-static void draw(int h, float mood) { np = 0; visits = 0; bx0 = by0 = 1e9f; bx1 = by1 = -1e9f; rpw_possum(100, 50, h, mood); }
+int main(void)
+{
+  fb = malloc(sizeof(uint16_t) * W * H);
+  rpa_target(fb, W, H);
 
-int main(void) {
-  int fail = 0, maxn = 0; double maxv = 0;
-  for (int h = 24; h <= 130; h++) {
-    for (int i = -10; i <= 20; i++) {
-      float mood = i / 10.0f;
-      draw(h, mood);
-      float w = h * 11 / 10;
-      if (bx0 < 100 - 1.0f || by0 < 50 - 1.0f || bx1 > 100 + w + 1.0f || by1 > 50 + h + 1.0f) {
-        printf("FAIL box h=%d mood=%.1f: %.1f %.1f .. %.1f %.1f (box 100 50 .. %.0f %d)\n",
-               h, mood, bx0, by0, bx1, by1, 100 + w, 50 + h);
-        fail++;
+  /* 1. the box, at every size and mood */
+  int outside = 0, uncovered = 0;
+  for (int h = 8; h <= 200; h++) {
+    for (int i = -10; i <= 20; i += 3) {
+      int x = 100, y = 40;
+      clear();
+      rpw_possum(x, y, h, i / 10.0f);
+      int bw = h * 11 / 10;
+      for (int j = 0; j < H; j++) for (int k = 0; k < W; k++) {
+        int in = k >= x && k < x + bw && j >= y && j < y + h;
+        if (!in && fb[j * W + k] != GROUND) outside++;
+        if (in && (h == 32 || h == 88) && fb[j * W + k] == GROUND) uncovered++;
       }
-      if (np > maxn) maxn = np;
-      if (h == 130 && visits > maxv) maxv = visits;
-      if (np > 64) { printf("FAIL %d primitives at h=%d mood=%.1f\n", np, h, mood); fail++; }
-      if (bad) { printf("FAIL NaN at h=%d mood=%.1f\n", h, mood); fail++; bad = 0; }
     }
-    /* clamping: beyond the range it is the same drawing as at the end of the range */
-    draw(h, 1.0f); int n1 = np; float t1 = by0; draw(h, 7.0f);
-    if (np != n1 || by0 != t1) { printf("FAIL mood not clamped at h=%d\n", h); fail++; }
   }
-  if (maxv > 70000) { printf("FAIL cost: %.0f pixel visits at h=130\n", maxv); fail++; }
-  /* continuity: between two moods 1/200 apart, where the same primitives are drawn, nothing jumps by more than 0.6 px
-     at h = 130 (the two thresholds where detail appears – tongue / teeth at mood 0.15 – start at size zero) */
-  float worst = 0;
-  for (int i = 0; i < 200; i++) {
-    draw(130, i / 200.0f); int n0 = np; for (int k = 0; k < np && k < MAXP; k++) Q[k] = P[k];
-    draw(130, (i + 1) / 200.0f);
-    if (np != n0) continue;
-    for (int k = 0; k < np; k++) for (int j = 0; j < 7; j++) { float d = fabsf(P[k].v[j] - Q[k].v[j]); if (d > worst) worst = d; }
+  CHECK(outside == 0, "%d pixels written outside their box", outside);
+  CHECK(uncovered == 0, "%d pixels of the box not covered at an authored size", uncovered);
+  /* … and off the display: no stray write (ASan), the visible part only */
+  clear(); rpw_possum(-30, -20, 88, 1.0f); rpw_possum(W - 40, H - 30, 88, 1.0f); rpw_possum(-500, 900, 200, 0.5f);
+  rpw_possum(W - 10, 5, 150, 0.3f);
+  CHECK(fb[0] != GROUND && fb[(H - 1) * W + W - 1] != GROUND, "a box partly off the display is not drawn where it is on");
+
+  /* 2. size selection */
+  CHECK(rpa_size_for(&RP_ART_MASCOT, 32)->h == 32 && rpa_size_for(&RP_ART_MASCOT, 88)->h == 88, "authored sizes not used 1:1");
+  CHECK(rpa_size_for(&RP_ART_MASCOT, 50)->h == 32 && rpa_size_for(&RP_ART_MASCOT, 60)->h == 88 &&
+        rpa_size_for(&RP_ART_MASCOT, 8)->h == 32 && rpa_size_for(&RP_ART_MASCOT, 200)->h == 88, "nearest size by ratio");
+  CHECK(rpa_size_for(&RP_ART_MASCOT, 0) == 0, "h = 0 has a size");
+
+  /* 3. clamping */
+  for (int s = 0; s < 2; s++) {
+    int h = s ? 88 : 32;
+    const rp_art_size *z = rpa_size_for(&RP_ART_MASCOT, h);
+    CHECK(rpa_frame_for(z, -1.0f) == 0 && rpa_frame_for(z, NAN) == 0 && rpa_frame_for(z, 0.0f) == 0, "t below 0 / NaN not 0 (h=%d)", h);
+    CHECK(rpa_frame_for(z, 7.0f) == z->frames - 1 && rpa_frame_for(z, 1.0f) == z->frames - 1, "t above 1 not 1 (h=%d)", h);
+    CHECK(rpa_frame_for(z, INFINITY) == z->frames - 1 && rpa_frame_for(z, -INFINITY) == 0, "infinite t (h=%d)", h);
   }
-  if (worst > 0.6f) { printf("FAIL continuity: a coordinate jumps %.2f px for 1/200 of mood\n", worst); fail++; }
-  draw(4, 0.5f); if (np) { printf("FAIL h=4 draws\n"); fail++; }
-  printf("max primitives %d, pixel visits at h=130 up to %.0f, largest step %.2f px per 1/200 mood\n", maxn, maxv, worst);
+
+  /* 4. the mouth: monotone, and no jumps; 5. deterministic and stateless */
+  int hs[] = { 24, 32, 47, 60, 88, 130 };
+  for (int s = 0; s < 6; s++) {
+    int h = hs[s], prev = -1, worst = 0, back = 0, fprev = 0;
+    const rp_art_size *z = rpa_size_for(&RP_ART_MASCOT, h);
+    int step = (60 * h / 100) / (z->frames - 1) + 2;      /* one frame's growth of the bar, in pixels, + rounding */
+    for (int i = 0; i <= 200; i++) {
+      float t = i / 200.0f;
+      int f = rpa_frame_for(z, t);
+      CHECK(f >= fprev && f - fprev <= 1, "frame jumps %d -> %d at t=%.3f (h=%d)", fprev, f, t, h);
+      fprev = f;
+      clear(); rpw_possum(100, 40, h, t);
+      int b = bar(100, 40, h);
+      if (prev >= 0) { if (b < prev) back++; if (b - prev > worst) worst = b - prev; }
+      prev = b;
+    }
+    CHECK(back == 0, "the mouth closes as t grows (h=%d, %d times)", h, back);
+    CHECK(worst <= step, "the mouth jumps %d px for 1/200 of t (h=%d, max %d)", worst, h, step);
+    /* determinism: draw t = 0.4, something else, then t = 0.4 again */
+    static uint16_t a[W * H];
+    clear(); rpw_possum(60, 30, h, 0.4f); memcpy(a, fb, sizeof a);
+    clear(); rpw_possum(60, 30, h, 0.9f); rpw_possum(10, 10, 64, 0.1f);
+    clear(); rpw_possum(60, 30, h, 0.4f);
+    CHECK(!memcmp(a, fb, sizeof a), "not deterministic / keeps state (h=%d)", h);
+  }
+
+  /* 6. blending: the half-transparent square over the sentinel, at h = 88 (x 70..100, y 20..50 of the box) */
+  clear(); rpw_possum(0, 0, 88, 0.0f);
+  { uint16_t g = fb[(int)(0.35f * 88) * W + (int)(0.85f * 88)], solid = VIBE_HEX(0x20F040);
+    CHECK(g != GROUND && g != solid, "alpha does not blend (got %04X)", g); }
+  rpa_target(0, W, H); clear(); rpw_possum(0, 0, 88, 1.0f);
+  { int n = 0; for (int i = 0; i < W * H; i++) n += fb[i] != GROUND; CHECK(n == 0, "drew %d pixels with no target", n); }
+
+  free(fb);
   printf(fail ? "FAIL test_art (%d)\n" : "PASS test_art\n", fail);
   return fail ? 1 : 0;
 }

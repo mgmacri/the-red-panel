@@ -35,15 +35,16 @@ red-panel/
     main.c rp_store.c rp_daw.c   the four callbacks, storage, DAW parameters                             [PLATFORM]
     rp_ui.c rp_ui_pages.c    UI core, widgets, PLAY/SOUND/GATE/KEYS/FX pages                             [UI-CORE]
     rp_ui_seq.c rp_ui_matrix.c   SEQ and MATRIX pages                                                    [UI-SEQ]
-    rp_mascot.c              the opossum (rpw_possum); art/render.js replays its drawing block as SVG    [ART]
+    rp_mascot.c rp_art.h     the picture blitter + rpw_possum; the opossum itself is data (ADR 0027)     [ART]
     firmware.json icon.png
   data/factory/              THE FACTORY CONTENT as text: sounds, empty pattern, patterns, song, settings (docs/CONTENT.md)
+  data/art/possum/           THE MASCOT as text: palette, sizes, the 32 / 88 px drawings, the icon's scene (CONTENT.md s. 9)
   sdk -> ../sdk              the VIBE FM SDK (read sdk/AGENTS.md, sdk/UI-GUIDE.md, sdk/sdk/include/*.h; NEVER edit it)
   tests/native/              native unit tests (host clang + the SDK's own vd_* maths) + their stubs
   tests/stubs/               PLATFORM's stand-ins for every other module (skeleton build, test_store)
   tests/stubs_ui/            UI-CORE's private-build stubs (toy engine)
   tests/stubs_uiseq/         UI-SEQ's native page test (test.sh) + private-build stubs
-  tests/stubs_art/           ART's mascot test (test_art.c) + a sheet-drawing test firmware
+  tests/stubs_art/           ART's tests (test_art.c: the blitter on tests/fixtures/art; test_art_shipped.c) + a sheet firmware
   tests/scripts/             wasmtest scripts (scripted performances -> WAV + PNG, optional "expect")
   tests/fixtures/            test data: .rpf patterns, factory/ (the test project of native tests), project/ (of scripts)
   tests/content/             the content export test (a project the firmware saved -> text -> the same bytes)
@@ -51,8 +52,9 @@ red-panel/
   tools/test.sh              EVERY test in one go: native tests, wasm32 warning check, content guard + export, build +
                              vibe-check, scripts
   tools/factory/             the content pipeline: factory.py (text), rpfac.c (the firmware's own store writer), guard.sh
+  tools/art/                 the art pipeline: art.py (stdlib rasteriser -> build/gen/rp_art_data.c, icon.png), guard.sh
   tools/private-build.sh     a private wasm of a subset of files (+ stubs)
-  art/                       the icon / mascot sources and previews (art/test.sh = the mascot test)
+  art/                       mascot previews for the owner (art/preview/), build-preview.sh, test.sh (the mascot tests)
   docs/                      SRS, operator manual, ADRs, playbook artefacts
   notes/                     one file per agent: contract issues, decisions, what is left (integration.md: the integrator)
 ```

@@ -19,6 +19,16 @@ case " $* " in
     case " $* " in *" firmware/red-panel/rp_store.c "*) ;; *) set -- "$@" firmware/red-panel/rp_store.c ;; esac
     set -- "$@" tests/native/host_weak.c ;;
 esac
+# rp_mascot.c copies pictures from a generated table (ADR 0027). A test gets the TEST pictures (tests/fixtures/art)
+# unless it names the shipped table (build/gen/rp_art_data.c) itself: only the test that the shipped art builds does.
+case " $* " in
+  *" firmware/red-panel/rp_mascot.c "*)
+    case " $* " in
+      *" build/gen/rp_art_data.c "*) python3 tools/art/art.py build >&2 ;;
+      *) python3 tools/art/art.py build --data tests/fixtures/art --out build/gen/test/rp_art_data.c >&2
+         set -- "$@" build/gen/test/rp_art_data.c ;;
+    esac ;;
+esac
 # clang where its sanitizer runtime is installed, else gcc (same flags)
 CC="${CC:-clang}"; echo "int main(void){return 0;}" > build/native/.probe.c
 "$CC" -fsanitize=address,undefined build/native/.probe.c -o build/native/.probe 2>/dev/null || CC=gcc

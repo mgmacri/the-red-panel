@@ -7,7 +7,7 @@ README "Touch: one display, every host" and HARDWARE.md. Nothing of the SDK's em
 was read or used.
 
 Files: `mobile/index.html` (≈50 KB, inline CSS + JS, no libraries) and `mobile/red-panel.wasm` (a copy of
-`build/red-panel.wasm`, 1,021,402 bytes). Total ≈1.07 MB. No external requests of any kind.
+`build/red-panel.wasm`, 1,327,865 bytes on 18 Dec 2026, with the redrawn mascot). Total ≈1.38 MB. No external requests of any kind.
 
 ## How it works
 

@@ -1,0 +1,10 @@
+# TEST pictures for the blitter (rp_mascot.c) – not the mascot (CLAUDE.md rule 1). tests/native/run.sh builds them into
+# build/gen/test/rp_art_data.c for every native test that links rp_mascot.c.
+# Each frame: the whole box in "edge" (so a pixel outside the box is easy to see), a "mouthbar" that grows downwards
+# with t (its height is known: tests/stubs_art/test_art.c), a half-transparent square (blending).
+art mascot
+colour edge      102030
+colour mouthbar  F01020
+colour glass     20F040 128
+size 32 frames=5 draw=fix.txt supersample=2
+size 88 frames=9 draw=fix.txt supersample=2

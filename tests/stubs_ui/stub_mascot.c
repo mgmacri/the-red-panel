@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * UI-CORE private build only: a placeholder mascot for builds without rp_mascot.c (ART). */
+ * UI-CORE private build only: a placeholder mascot for builds without rp_mascot.c (ART) – not the mascot, a stand-in
+ * of the right size so the layout can be judged. */
 #include "rp_ui.h"
 
 void rpw_possum(int x, int y, int h, float mood)
@@ -11,3 +12,6 @@ void rpw_possum(int x, int y, int h, float mood)
   vg_circle(c - r * 0.4f, cy - r * 0.25f, r * 0.12f, RPC_BLACK); vg_circle(c + r * 0.4f, cy - r * 0.25f, r * 0.12f, RPC_BLACK);
   vg_circle(c, cy + r * 0.4f, r * (0.14f + 0.36f * mood), RPC_BLACK);
 }
+
+/* rp_ui_draw hands the frame to the picture blitter (rp_art.h); the placeholder draws with vg_* and needs no target */
+void rpa_target(uint16_t *fb, int w, int h) { (void)fb; (void)w; (void)h; }

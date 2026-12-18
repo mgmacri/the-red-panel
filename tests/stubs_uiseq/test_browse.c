@@ -25,7 +25,7 @@ int  nsdk_text(const char *s, int *x, int *y);
 static int fails, checks;
 #define CHECK(c) do { checks++; if (!(c)) { fails++; printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #c); } } while (0)
 
-static uint16_t fb[1];
+static uint16_t fb[VIBE_SCREEN_W * VIBE_SCREEN_H];   /* a whole display: the mascot's pixels are written into it (rp_art.h) */
 static void draw(void) { nsdk_frame(); rp_ui_draw(fb); }
 static int ev(int type, int id, int down, float value)
 {

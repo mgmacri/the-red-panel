@@ -1,0 +1,36 @@
+# The hub tile (firmware/red-panel/icon.png, 960 x 540): `python3 tools/art/art.py icon`.
+# The setting is drawn in units of the tile's height (100 = 540 px; the tile is 177.8 wide): the red panel, a cream
+# frame and ledge, the name in stencil capitals, a row of banana jacks with one patch cord; then `use` places the
+# mascot's 88 px drawing, large, at full gape, sitting on the ledge (x, y, h in pixels; detail = finer fur).
+
+region tile : 0,0 177.8,0 177.8,100 0,100
+fill panel tile
+shade paneldk tile pattern=grain density=0.05 seed=5
+line cream w=0.6,0.6 : 3.5,3.5 174.3,3.5 174.3,96.5 3.5,96.5 3.5,3.5
+line cream w=0.6,0.6 : 3.5,90.5 174.3,90.5
+line cream w=2.3,2 : 12,14 20,14
+line cream w=2.3,2 : 16,14 16,28
+line cream w=2.3,2 : 23,14 23,28
+line cream w=2.3,2 : 31,14 31,28
+line cream w=2.3,2 : 23,21 31,21
+line cream w=2.3,2 : 42,14 34,14 34,28 42,28
+line cream w=2.3,2 : 34,21 40,21
+line cream w=2.3,2 : 12,48 12,34 18,34 20,36 20,39 18,41 12,41
+line cream w=2.3,2 : 16,41 20,48
+line cream w=2.3,2 : 31,34 23,34 23,48 31,48
+line cream w=2.3,2 : 23,41 29,41
+line cream w=2.3,2 : 34,34 39,34 42,37 42,45 39,48 34,48 34,34
+line cream w=2.3,2 : 12,68 12,54 18,54 20,56 20,59 18,61 12,61
+line cream w=2.3,2 : 23,68 27,54 31,68
+line cream w=2.3,2 : 24.6,63 29.4,63
+line cream w=2.3,2 : 34,68 34,54 42,68 42,54
+line cream w=2.3,2 : 53,54 45,54 45,68 53,68
+line cream w=2.3,2 : 45,61 51,61
+line cream w=2.3,2 : 56,54 56,68 64,68
+# banana jacks on the ledge, one yellow cord looping between two of them
+dots cream r=3.0 : 16,80 30,80 44,80 58,80
+dots ink r=1.7 : 16,80 30,80 44,80 58,80
+line yellow w=1.6,1.6 smooth=1 : 30,80 34,86 42,87.5 52,85 58,80
+dots yellow r=1.4 : 30,80 58,80
+
+use possum-88.txt x=448 y=50 h=440 mood=1 detail=3

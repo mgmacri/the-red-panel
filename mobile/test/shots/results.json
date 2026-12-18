@@ -66,15 +66,15 @@
   "name": "PLAY: the demo (MOTM FULL) sounds",
   "ok": true,
   "info": {
-   "peak": 0.2806,
-   "rms": 0.09837
+   "peak": 0.2809,
+   "rms": 0.09957
   }
  },
  {
   "name": "K3 changes the page (header differs)",
   "ok": true,
   "info": {
-   "changed": 0.053
+   "changed": 0.049
   }
  },
  {
@@ -158,7 +158,7 @@
   "name": "status (info)",
   "ok": true,
   "info": {
-   "cpu": 1.8,
+   "cpu": 1.2,
    "underruns": 0,
    "buffer": 2048
   }

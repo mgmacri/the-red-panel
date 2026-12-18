@@ -16,4 +16,6 @@ else
   have rp_comp.c || F="$F $ST/stub_comp.c"
 fi
 have rp_ui_pages.c && { [ "$1" = stub ] && F="$F $FW/rp_ui_pages.c"; true; } || F="$F $ST/stub_pages.c"
+# the mascot's pictures are generated (ADR 0027): rp_mascot.c needs the table beside it
+case " $F " in *rp_mascot.c*) python3 tools/art/art.py build >/dev/null; F="$F build/gen/rp_art_data.c" ;; esac
 sh tools/private-build.sh "rp-ui-seq${1:+-$1}" $F

@@ -45,6 +45,7 @@
  * ends its own held things (pad notes, TRIG, FILL) whenever the page changes or the overview opens.
  */
 #include "rp_ui.h"
+#include "rp_art.h"
 
 rp_ui_state UI;
 const uint32_t RPC_TRACK[RP_TRACKS] = { RPC_BLUE, RPC_PANEL_HI, RPC_ORANGE, RPC_YELLOW, RPC_GREEN, RPC_VIOLET, RPC_WHITE, RPC_SILVER };
@@ -874,6 +875,7 @@ void rp_ui_draw(uint16_t *fb)
   const rp_page *pg = PG[UI.page];
   view_sync();
   vg_begin(fb);
+  rpa_target(fb, VIBE_SCREEN_W, VIBE_SCREEN_H);   /* the mascot's pixels go straight into this frame (rp_art.h, ADR 0027) */
   for (int i = 0; i < 6; i++) {
     vibe_label(VB_K1 + i, KNAME[i]);
     vibe_led_button(VB_K1 + i, RPC_CREAM, KPAGE[i] == UI.page ? 1.0f : 0.12f);

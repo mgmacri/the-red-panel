@@ -1,0 +1,36 @@
+# THE RED PANEL – the mascot as DATA (ADR 0027, docs/CONTENT.md "The mascot").
+# tools/art/art.py reads this manifest and the drawings it names, rasterises every frame of every size, and builds them
+# into the firmware (build/gen/rp_art_data.c); `art.py icon` draws the hub tile from the same drawings.
+#
+# An original drawing of a Virginia opossum hissing (the defensive gape), three-quarter view, facing left: rough ink,
+# wiry guard hairs, a dithered tone, hard light from the upper left. Not traced or derived from any photograph.
+
+art mascot                                   # the C symbol RP_ART_MASCOT; rpw_possum() shows it
+
+# the palette: index 1.. in this order (0 = transparent). Colours whose name starts with "mouth" are the open mouth:
+# `art.py check` requires their area to grow from frame to frame.
+colour ink        16100E      # the ink: outlines, ears, the eye
+colour soot       3D3531      # dark fur, shadow hatching
+colour ash        716861      # grizzled grey
+colour smoke      A69D93      # light fur in shadow
+colour bone       ECE4D2      # the white face, the teeth
+colour flesh      E3959A      # nose, lips, gums
+colour blush      EBC8C0      # the pale ear tips
+colour mouthred   5E1418      # the throat
+colour mouthpink  B8606A      # palate and tongue
+# the tile's setting only (icon.txt): the panel's reds (rp_ui.h RPC_PANEL, RPC_PANEL_DK), its lettering, a patch cord
+colour panel      B3221B
+colour paneldk    6E130F
+colour cream      F3E9D2
+colour yellow     F4C61A
+
+# the authored sizes, smallest first. frames = mood steps from 0 (low hiss) to 1 (full gape); supersample = samples per
+# pixel edge; detail > 1 = finer fur for a size bigger than the drawing was made for; keepout = rectangles (drawing
+# units, ";" between them) where no frame may draw: at 88 the PLAY panel's LPG mode label ("LOWPASS", rp_ui_pages.c
+# play_draw) reaches 9 px into the box on rows 64..78, so the jaw must never sweep through x < 13, y 70..92
+# (`art.py check` fails otherwise)
+size 32 frames=10 draw=possum-32.txt supersample=4
+size 88 frames=16 draw=possum-88.txt supersample=4 keepout=0,70,13,92
+
+# the hub tile (firmware/red-panel/icon.png): the setting and where the large opossum sits
+icon scene=icon.txt w=960 h=540 supersample=2

@@ -4,7 +4,7 @@
 #   sh tests/a11y/flash-check.sh [firmware.wasm] [interval_ms]      (default build/red-panel.wasm, 50 ms)
 # Runs the factory demo (a fresh project's PLAY: MOTM FULL) on the PLAY page for 8 s twice in the wasm host – MOTION FULL (the default) and MOTION CALM
 # (F3) – with a screenshot every interval_ms, then counts bright <-> dark cycles of the possum, its mouth, the vactrol
-# lamp and the header's possum (tests/a11y/flash_check.py). Exit 1 if any region exceeds its limit.
+# lamp, the header's possum and its mouth (tests/a11y/flash_check.py). Exit 1 if any region exceeds its limit.
 set -e
 cd "$(dirname "$0")/../.."
 WASM="${1:-build/red-panel.wasm}"; IV="${2:-50}"

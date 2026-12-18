@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# THE RED PANEL – CI: the factory content, native unit tests (ASan/UBSan), the content guard, the wasm build, vibe-check
+# THE RED PANEL – CI: the factory content, the mascot's pictures, native unit tests (ASan/UBSan), the content guard, the wasm build, vibe-check
 # and the scripted performances.
 # Everything is in tools/test.sh; this file only prepares the machine. The SDK is not vendored: it is cloned at a pinned commit.
 name: ci
@@ -44,6 +44,9 @@ jobs:
 
       - name: The factory content (data/factory -> build/gen/rp_factory_data.c through the firmware's own writer; ADR 0026)
         run: python3 tools/factory/factory.py build
+
+      - name: The mascot (data/art/possum -> build/gen/rp_art_data.c, rasterised in Python; ADR 0027)
+        run: python3 tools/art/art.py build
 
       - name: Test (native, content guard and export, build, vibe-check, scripts)
         run: sh tools/test.sh
