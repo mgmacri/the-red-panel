@@ -28,7 +28,9 @@
 static vibe_transport_info tr;                     /* no host transport: the sequencer runs on its own clock */
 const vibe_transport_info *vibe_transport(void) { return &tr; }
 
-#define SR 48000.0f
+#ifndef SR
+#define SR 48000.0f                                 /* build with -DSR=44100.0f for the phone path at 44.1 kHz */
+#endif
 static float cl[RP_MAX_CHUNK], cr[RP_MAX_CHUNK], cs[RP_MAX_CHUNK];
 
 static float soft_clip(float x)                    /* main.c's, with libm */
@@ -40,8 +42,10 @@ static float soft_clip(float x)                    /* main.c's, with libm */
   return x < 0.0f ? -a : a;
 }
 
+extern float rp_osc_life;                          /* rp_osc.c: the analogue drift, 1 = as designed */
 static void boot(void)
 {
+  if (getenv("LIFE")) rp_osc_life = (float)atof(getenv("LIFE"));   /* LIFE=0: no drift, for line spectra (notes/accent.md) */
   RP_SR = SR;
   rp_core_init();
   rp_voice_init(SR); rp_keys_init(SR); rp_seq_init(SR); rp_spring_init(SR); rp_comp_init(SR);

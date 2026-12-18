@@ -44,10 +44,13 @@
  *   Series    (RP_SERIES, appended; 0 = off and bit-identical.) Harmonics 9..N continue the series the sliders define:
  *             the odd ones from H7's amplitude, the even ones from H8's, each falling as 1/k (a sawtooth's law: with the
  *             sliders on 1/k the whole tone is one 1/k series). Still a sum of sines: shared tables of one period each,
- *             sum_k sin(k th) / k over odd / even k in 9..N_l, built at init for N_l = 16, 32 .. 512 (nested: each holds
- *             the last plus the next octave of partials), read at the master phase with a 4-point cubic. The voice reads
- *             the largest set whose top partial stays below 0.40 fs and fades in the next one between 0.47 and 0.40 fs
- *             (the same band-limit as the eight), so nothing reaches Nyquist and a glide crossfades. TILT continues too
+ *             sum_k sin(k th) / k over odd / even k in 9..N_l, built at init for N_l = 16 * 2^((l-1)/2) = 11, 16, 23, 32,
+ *             45 .. 362, 512 (nested: each holds the last plus the next HALF octave of partials), read at the master phase with
+ *             a 4-point cubic. The voice reads the largest set whose top partial stays below 0.40 fs and fades in the
+ *             next one between 0.47 and 0.40 fs (the same band-limit as the eight), so nothing reaches Nyquist and a glide
+ *             crossfades. Half-octave sets keep the top of the series at 0.28 .. 0.47 fs for every pitch (13.6 .. 22.6 kHz
+ *             at 48 kHz); octave sets let it fall to 0.20 fs, so F#1 and F#2 stopped at 11.6 kHz while C2 and C3 went to
+ *             16.5 kHz: a bright gate made neighbouring notes sound like two instruments (notes/accent.md). TILT continues too
  *             (darker: the extension is taken down by the tilt step of four more harmonics; brighter: it keeps 1/k).
  *   Life      Per track, from its own deterministic PRNG: a pitch drift of at most +-1.5 cents and harmonic levels
  *             that sag by at most 0.5 dB, both wandering with a ~0.6 s time constant.
@@ -127,10 +130,14 @@ static double taylor_sin(double x)                     /* 0 .. pi/2, error < 1e-
 static const float MODE_RATIO[NMODE] = { 1.0f, 1.58f, 2.76f, 5.40f };   /* box plate mode + free bar partials */
 static const float MODE_Q[NMODE]     = { 16.0f, 20.0f, 14.0f, 10.0f };  /* wood is lossy, the more the higher */
 static const float MODE_GAIN[NMODE]  = { 1.4f, 0.9f, 1.0f, 0.7f };
-/* the series extension (RP_SERIES): XT_LV nested tables of XT_N samples, odd / even partials 9 .. 16 << level */
-#define XT_N       2048
-#define XT_SHIFT   21                                  /* 32 - 11 */
-#define XT_LV      6
+/* the series extension (RP_SERIES): XT_LV nested tables of XT_N samples, odd / even partials 9 .. XT_TOP[level], half an
+   octave apart (11, 16, 23 .. 512 = 16 * 2^((l-1)/2), rounded): the top of the series never sits more than half an
+   octave under the fade */
+#define XT_N       4096      /* not 2048: the 362 / 512-partial sets get >= 8 samples per cycle, so the cubic's error
+                                lines stay under -80 dB below 40 Hz (2048: -65 dB at 30 Hz, notes/accent.md) */
+#define XT_SHIFT   20                                  /* 32 - 12 */
+#define XT_LV      12
+static const int XT_TOP[XT_LV] = { 11, 16, 23, 32, 45, 64, 91, 128, 181, 256, 362, 512 };
 #define XT_K0      9                                   /* the first partial beyond the sliders */
 #define XT_PK      2.0f      /* the extension's share of the loudness normaliser: every slider up peaks ~1.05 (test_osc) */
 static float xt[XT_LV][2][XT_N + 3];                   /* [level][0 odd, 1 even][1 + i]: one period, wrapped by one / two samples */
@@ -148,7 +155,7 @@ typedef struct {
   int32_t rem;                           /* samples left in the running segment, 0 = latch */
   uint8_t fresh;                         /* 1 = snap every ramp at the next latch */
   uint8_t mod_on, am_on, fold_on, wood_on, top;   /* what this segment needs; top = highest sounding harmonic + 1 */
-  uint8_t xt_on;                         /* bit l: series table level l sounds in this segment */
+  uint16_t xt_on;                        /* bit l: series table level l sounds in this segment */
   float mod_last, pm_last;               /* the mod oscillator's last sample and last phase offset (turns) */
   double fx1, fF1;                       /* ADAA: the last folder input and its antiderivative */
   float fnh[5], fnf[3], fdl[3], fdo[3];  /* half-band history (half / full samples), the linear path's and the offset's delay */
@@ -221,7 +228,7 @@ void rp_osc_init(float sr)
         for (int i = 0; i < XT_N; i++) xt[l][par][1 + i] = l ? xt[l - 1][par][1 + i] : 0.0f;
         xt_s2[l][par] = l ? xt_s2[l - 1][par] : 0.0f;
       }
-      for (; k <= (16 << l); k++) {
+      for (; k <= XT_TOP[l]; k++) {
         const int par = (k & 1) ? 0 : 1;
         const float a = 1.0f / (float)k;
         float *t = xt[l][par] + 1;
@@ -446,10 +453,10 @@ static void latch(osc_t *s, int track, const rp_osc_in *in)
       const float tf = tilt < 0.0f ? tr * tr * tr * tr : 1.0f;      /* darker: four more tilt steps */
       const float ao = 7.0f * T[R_A + 6] * ser * tf, ae = 8.0f * T[R_A + 7] * ser * tf;
       int j = -1;
-      for (int l = 0; l < XT_LV; l++) if ((float)(16 << l) * feff + fside <= NYQ_LO) j = l;
+      for (int l = 0; l < XT_LV; l++) if ((float)XT_TOP[l] * feff + fside <= NYQ_LO) j = l;
       float w = 0.0f;
       if (j + 1 < XT_LV) {
-        w = (NYQ_HI - (float)(16 << (j + 1)) * feff - fside) * (1.0f / (NYQ_HI - NYQ_LO));
+        w = (NYQ_HI - (float)XT_TOP[j + 1] * feff - fside) * (1.0f / (NYQ_HI - NYQ_LO));
         w = w < 0.0f ? 0.0f : (w > 1.0f ? 1.0f : w); w = w * w * (3.0f - 2.0f * w);
       }
       float s2o = 0.0f, s2e = 0.0f;
@@ -545,7 +552,7 @@ static void latch(osc_t *s, int track, const rp_osc_in *in)
   s->xt_on = 0;
   for (int l = 0; l < XT_LV; l++)
     if (C[R_X + 2 * l] != 0.0f || E[R_X + 2 * l] != 0.0f || C[R_X + 2 * l + 1] != 0.0f || E[R_X + 2 * l + 1] != 0.0f)
-      s->xt_on |= (uint8_t)(1u << l);
+      s->xt_on |= (uint16_t)(1u << l);
   s->fold_on = !(C[R_DRIVE] == FOLD_D0 && E[R_DRIVE] == FOLD_D0 && C[R_OFF] == 0.0f && E[R_OFF] == 0.0f && s->fquiet >= 8);
   s->wood_on = C[R_WOOD] != 0.0f || E[R_WOOD] != 0.0f;
   if (s->wood_on) { if (s->tone_s != s->tone_c) wood_coefs(s); }
@@ -635,11 +642,14 @@ static void block(osc_t *s, float *out, int n, uint32_t dinc, uint32_t dminc)
         }
       } else {
         float g[2 * XT_LV];
+        int j0 = 0, j1 = 2 * XT_LV;                      /* only the levels that sound ramp (the others hold 0) */
+        while (!((xon >> (j0 >> 1)) & 1u)) j0 += 2;
+        while (!((xon >> ((j1 >> 1) - 1)) & 1u)) j1 -= 2;
         for (int j = 0; j < 2 * XT_LV; j++) g[j] = C[R_X + j];
         for (int i = 0; i < n; i++) {
           inc += dinc;
           for (int k = 0; k < top; k++) a[k] += D[R_A + k];
-          for (int j = 0; j < 2 * XT_LV; j++) g[j] += D[R_X + j];
+          for (int j = j0; j < j1; j++) g[j] += D[R_X + j];
           const float p = s->mod_on ? pbuf[i] : 0.0f;
           if (fold_on) {
             const uint32_t th = ph + (inc >> 1) + (uint32_t)(int64_t)(0.5f * (pp + p) * 4294967296.0f);

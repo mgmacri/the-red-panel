@@ -36,9 +36,14 @@
  *      would: loud ringing damps itself, quiet ringing sings. A soft knee above full scale keeps the output within +-2.
  *      LOWPASS adds one 1-pole at 2.5 x the cutoff: the reference's skirt falls ~-16.6 dB/oct from 2 to 8 x the
  *      cutoff where a bare 2-pole gives -13 (notes/acid-tuning.md).
+ *   4. The 2-pole, the knee and the skirt run at FOUR times the sample rate between half-band interpolators and
+ *      decimators (notes/accent.md): run at the sample rate, the saturating loop folded its products back between the
+ *      harmonics whenever the cutoff was high (-52 dB on MOTM ACID's bright notes, up to -10 dB at RESO 1), the sound
+ *      the owner called "digital". The vactrol, the tables and the level stay at the sample rate.
  *
- * Per sample and voice: no vd_* call, one division, up to five table lookups (LOWPASS). Per chunk: at most two vd_exp2
- * (and a vd_coef when DECAY moves).
+ * Per sample and voice: no vd_* call, four divisions (one per oversampled step), up to five table lookups (LOWPASS),
+ * the half-bands (2 x 22 + 4 x 3 multiply-adds up and down). Per chunk: at most two vd_exp2 (and a vd_coef when DECAY
+ * moves). About 4 x the single-rate filter's cost: notes/accent.md has the numbers.
  */
 #include "rp.h"
 
@@ -87,6 +92,26 @@
 #define T_XFADE    0.005f    /* a mode change crossfades for this long */
 #define SKIRT_C    2.5f      /* LOWPASS: a 1-pole at this multiple of the cutoff steepens the skirt (notes/acid-tuning.md) */
 #define RES_AC_F   70.0f     /* acid range: the feedback is AC-coupled, so the resonance fades out as the cutoff falls below this */
+/* ---- 4x oversampling of the filter (notes/accent.md): the 2-pole's saturating feedback, the output knee and the skirt run
+   at four times the sample rate, between two cascaded half-band interpolators and decimators. At 48 kHz without it, a
+   cutoff above ~8 kHz folded the loop's products back as inharmonic lines (-52 dB re the harmonics at RESO 0.70, up to
+   -20 dB at RESO 1); 2x still left -46 dB at RESO 1 and full drive. Stage A (1x <-> 2x): an 87-tap Parks-McClellan
+   half-band, passband 0 .. 0.4535 fs (20 kHz at 44.1 kHz, +-0.003 dB), stopband from 0.5465 fs (-71 dB). It is that
+   long because of the phone rate: with a passband edge at 0.417 fs (31 taps, -49 dB) a 44.1 kHz input's top octave
+   (18.4 .. 20 kHz) left an image at 24 .. 26 kHz that the loop's saturation mixed back down between the harmonics
+   (-46 dB, a full-scale 2 kHz saw). Stage B (2x <-> 4x): 11 taps, passband 0 .. 0.5 fs (-0.03 dB), stopband from
+   1.5 fs (-50 dB). Every other tap of a half-band is 0 and the centre is 1/2, so only the K taps of one side are
+   stored. DC gain 0.9997 (-0.002 dB). Latency 45.5 samples (0.95 ms at 48 kHz): the gate is the voice's last stage,
+   so every voice is late by the same amount. */
+#define OS         4
+#define HA_K       22
+static const float HA_C[HA_K] = {
+  0.317851513f, -0.104734298f, 0.061402973f, -0.042355983f, 0.031438278f, -0.024249704f,
+  0.019104707f, -0.015217918f, 0.012177151f, -0.009742201f, 0.007765748f, -0.006148503f,
+  0.004822937f, -0.003737273f, 0.002853699f, -0.002139671f, 0.001570265f, -0.001121545f,
+  0.000775482f, -0.000513119f, 0.000320926f, -0.000256710f };
+#define HB_K       3
+static const float HB_C[HB_K] = { 0.30066208f, -0.06367015f, 0.01300807f };
 
 #define TN 512               /* table intervals over x = 0 .. X_MAX */
 static float tab_g[3][TN + 2];   /* tan(pi * fc / sr) per mode */
@@ -111,6 +136,9 @@ typedef struct {
   float xf;                  /* mode crossfade 1 -> 0 */
   int   mode, old_mode;
   float glow;
+  /* the half-bands' histories, each written twice (at i and at i + its length): a window never wraps */
+  float ua[4 * HA_K], da[2 * (4 * HA_K - 1)], ub[4 * HB_K], db[2 * (4 * HB_K - 1)];
+  int   iua, ida, iub, idb;
 } lpg;
 
 static lpg L[RP_TRACKS];
@@ -127,6 +155,25 @@ static float tan_init(float x)
   return c > 1e-6f ? s / c : 1e6f;
 }
 
+/* The top of the cutoff laws (notes/accent.md). They were fitted and accepted through the filter run at 48 kHz, where the
+   bilinear map makes a 2-pole with its cutoff near the top of the band nearly flat below it (an analog one at 18 kHz
+   is -2.5 dB at 14 kHz; the 48 kHz one -0.6 dB). The oversampled filter is close to analog, so an open gate came out
+   darker (606 SNARE's centroid -16 %, LOWPASS open -1.2 dB at 14.5 kHz). Above TOP_F0 the cutoff therefore moves to
+   the 48 kHz filter's analog equivalent, FIT_SR / pi tan(pi f / FIT_SR), fully by TOP_F1: an open gate is as bright
+   as the one the sounds were tuned with, at every sample rate. Below TOP_F0 (every resonant peak MOTM ACID and the
+   acid sounds use) nothing changes: the peak sits where it did. */
+#define FIT_SR  48000.0f    /* the rate the cutoff laws were fitted at */
+#define TOP_F0  12000.0f
+#define TOP_F1  20000.0f
+static float top_law(float f)
+{
+  if (f <= TOP_F0) return f;
+  float fw = f < 0.45f * FIT_SR ? f : 0.45f * FIT_SR;
+  float eq = FIT_SR / VD_PI * tan_init(VD_PI * fw / FIT_SR);
+  float u = (f - TOP_F0) * (1.0f / (TOP_F1 - TOP_F0)); u = u > 1.0f ? 1.0f : u; u = u * u * (3.0f - 2.0f * u);
+  return f + (eq - f) * u;
+}
+
 void rp_lpg_init(float sr)
 {
   if (!(sr >= 8000.0f)) sr = 48000.0f;
@@ -140,24 +187,28 @@ void rp_lpg_init(float sr)
   xf_step    = 1.0f / (T_XFADE * sr);
   kr0        = 1.0f / (T_REL0 * sr);
   k_fast     = 1.0f - vd_coef(T_FAST, sr);
-  float fmax = 0.46f * sr;                         /* keep tan() tame; above ~20 kHz it does not matter */
+  const float so = (float)OS * sr;                 /* the filter runs at OS x the rate: its tan() tables are for OS sr */
+  float fmax = 0.92f * sr;                         /* ~44 kHz: past the audio band (the decimators take everything above 20 kHz away) */
   for (int i = 0; i <= TN + 1; i++) {
     float x = (float)i * (X_MAX / (float)TN), x2 = x * x;
     float raw = F_LAW * x2 * x, ser = raw * F_FLOOR / (raw + F_FLOOR), f = ser + LP_F1 * x, fc = ser + COMBO_F1 * x;
     float fg = F_GATE_LO + F_GATE_HI * (x < 1.0f ? x : 1.0f);
+    const float f_law = f;                         /* the skirt is placed from the law itself */
+    f = top_law(f); fc = top_law(fc); fg = top_law(fg);
     if (f > fmax) f = fmax;
     if (fg > fmax) fg = fmax;
     if (fc > fmax) fc = fmax;
-    tab_g[0][i] = tan_init(VD_PI * f / sr);
-    float fa = ser + LP_F1_ACID * x * x2 / (x2 + LP_XK * LP_XK + 1e-12f); if (fa > fmax) fa = fmax;
-    tab_ga[i] = tan_init(VD_PI * fa / sr);
+    tab_g[0][i] = tan_init(VD_PI * f / so);
+    const float fa_law = ser + LP_F1_ACID * x * x2 / (x2 + LP_XK * LP_XK + 1e-12f);
+    float fa = top_law(fa_law); if (fa > fmax) fa = fmax;
+    tab_ga[i] = tan_init(VD_PI * fa / so);
     tab_h[i] = fa * fa / (fa * fa + RES_AC_F * RES_AC_F);
     for (int j = 0; j < 2; j++) {
-      float fs_ = SKIRT_C * (j ? fa : f); if (fs_ > fmax) fs_ = fmax;
-      float gs = tan_init(VD_PI * fs_ / sr); tab_s[j][i] = gs / (1.0f + gs);
+      float fs_ = top_law(SKIRT_C * (j ? fa_law : f_law)); if (fs_ > fmax) fs_ = fmax;
+      float gs = tan_init(VD_PI * fs_ / so); tab_s[j][i] = gs / (1.0f + gs);
     }
-    tab_g[1][i] = tan_init(VD_PI * fc / sr);
-    tab_g[2][i] = tan_init(VD_PI * fg / sr);
+    tab_g[1][i] = tan_init(VD_PI * fc / so);
+    tab_g[2][i] = tan_init(VD_PI * fg / so);
     tab_a[0][i] = x2 * (1.0f + LP_A * LP_A) / (x2 + LP_A * LP_A);
     tab_a[1][i] = x2 * (1.0f + COMBO_A * COMBO_A) / (x2 + COMBO_A * COMBO_A);
     tab_a[2][i] = x2 * (1.0f + GATE_A * GATE_A) / (x2 + GATE_A * GATE_A);
@@ -180,6 +231,26 @@ void rp_lpg_reset(int track)
 float rp_lpg_glow(int track)
 {
   return (track < 0 || track >= RP_TRACKS) ? 0.0f : L[track].glow;
+}
+
+/* a half-band interpolator (K taps a side): x in, two samples out (the input K samples ago, then half a sample later) */
+static inline void hb_up(float *buf, int *at, int K, const float *c, float x, float *out)
+{
+  int i = *at; buf[i] = buf[i + 2 * K] = x; *at = i + 1 < 2 * K ? i + 1 : 0;
+  const float *w = buf + *at;                      /* w[0] oldest .. w[2K - 1] newest */
+  float m = 0.0f;
+  for (int t = 0; t < K; t++) m += c[t] * (w[K - 1 - t] + w[K + t]);
+  out[0] = w[K - 1]; out[1] = 2.0f * m;
+}
+/* ... and its decimator: two samples in, one out */
+static inline float hb_down(float *buf, int *at, int K, const float *c, float x0, float x1)
+{
+  const int N = 4 * K - 1;
+  int i = *at; buf[i] = buf[i + N] = x0; i = i + 1 < N ? i + 1 : 0; buf[i] = buf[i + N] = x1; *at = i = i + 1 < N ? i + 1 : 0;
+  const float *w = buf + i;                        /* w[0] oldest .. w[N - 1] newest */
+  float y = 0.5f * w[2 * K - 1];
+  for (int t = 0; t < K; t++) y += c[t] * (w[2 * K - 2 - 2 * t] + w[2 * K + 2 * t]);
+  return y;
 }
 
 /* The firmware is built with -ffast-math, which may drop "x != x" style tests: look at the bits instead. */
@@ -226,6 +297,7 @@ void rp_lpg_render(int track, const rp_lpg_in *in, float *io, int frames)
   float f = l->f;
   float x = l->x, q = l->q, m = l->m, cv = l->cv, cr = l->cr, k = l->k, ic1 = l->ic1, ic2 = l->ic2, bp = l->bp, xf = l->xf;
   float k_creep = l->k_creep, creep = l->creep;
+  int iua = l->iua, ida = l->ida, iub = l->iub, idb = l->idb;
   if (wn > 0.0f) {                                 /* acid range, dim light: a larger, slower creep (per chunk, by the target) */
     float c2 = cv_t * cv_t, c4 = c2 * c2, xl2 = CREEP_XL * CREEP_XL, u = wn * xl2 * xl2 / (c4 + xl2 * xl2);
     k_creep *= 1.0f - u;
@@ -275,32 +347,44 @@ void rp_lpg_render(int track, const rp_lpg_in *in, float *io, int frames)
       if (al < a) a = al;
     }
 
-    /* --- the 2-pole (TPT), feedback saturated by the band-pass level --- */
+    /* --- the 2-pole (TPT), feedback saturated by the band-pass level, at four times the rate --- */
     float kk = k;                                  /* acid range: the AC-coupled feedback lets the resonance go in the bass */
     if (wn > 0.0f) kk += (2.0f - k) * (1.0f - (tab_h[n] + (tab_h[n + 1] - tab_h[n]) * fr)) * wn;
-    float e1 = 1.0f + bp * bp * SAT_C;
-    float a1 = e1 / (e1 * (1.0f + g * (g + 2.0f)) - g * (2.0f - kk));   /* = 1 / (1 + g (g + k_eff)) */
-    float a2 = g * a1;
-    float v3 = io[i] - ic2;
-    float v1 = a1 * ic1 + a2 * v3;
-    float v2 = ic2 + g * v1;
-    ic1 = 2.0f * v1 - ic1 + 1e-20f;                /* the tiny bias keeps the idle states off denormals */
-    ic2 = 2.0f * v2 - ic2 + 1e-20f;
-    bp = v1;
-    if (v2 > 1.0f) v2 = 2.0f - 1.0f / v2;          /* the output stage's soft knee: untouched below 1, never beyond 2 */
-    else if (v2 < -1.0f) v2 = -2.0f - 1.0f / v2;
-    /* --- LOWPASS's skirt: one more pole at SKIRT_C x the cutoff (crossfaded with the mode; idle, it tracks its input) --- */
-    {
-      float w = xf > 0.0f ? (sk_new ? 1.0f - xf : 0.0f) + (sk_old ? xf : 0.0f) : (float)sk_new;
-      if (w > 0.0f) {
-        float G = tab_s[0][n] + (tab_s[0][n + 1] - tab_s[0][n]) * fr, vv;
-        if (wa > 0.0f) G += (tab_s[1][n] + (tab_s[1][n + 1] - tab_s[1][n]) * fr - G) * wa;
-        vv = (v2 - sk) * G; float y = vv + sk; sk = y + vv;
-        v2 += (y - v2) * w;
+    const float wsk = xf > 0.0f ? (sk_new ? 1.0f - xf : 0.0f) + (sk_old ? xf : 0.0f) : (float)sk_new;
+    float G = 0.0f;
+    if (wsk > 0.0f) {
+      G = tab_s[0][n] + (tab_s[0][n + 1] - tab_s[0][n]) * fr;
+      if (wa > 0.0f) G += (tab_s[1][n] + (tab_s[1][n + 1] - tab_s[1][n]) * fr - G) * wa;
+    }
+    /* up 4x: stage A, then stage B on each of its two samples */
+    float u2[2], u4[4], v4[4];
+    hb_up(l->ua, &iua, HA_K, HA_C, io[i], u2);
+    hb_up(l->ub, &iub, HB_K, HB_C, u2[0], u4); hb_up(l->ub, &iub, HB_K, HB_C, u2[1], u4 + 2);
+    for (int h = 0; h < OS; h++) {
+      float e1 = 1.0f + bp * bp * SAT_C;
+      float a1 = e1 / (e1 * (1.0f + g * (g + 2.0f)) - g * (2.0f - kk));   /* = 1 / (1 + g (g + k_eff)) */
+      float a2 = g * a1;
+      float v3 = u4[h] - ic2;
+      float v1 = a1 * ic1 + a2 * v3;
+      float v2 = ic2 + g * v1;
+      ic1 = 2.0f * v1 - ic1 + 1e-20f;              /* the tiny bias keeps the idle states off denormals */
+      ic2 = 2.0f * v2 - ic2 + 1e-20f;
+      bp = v1;
+      if (v2 > 1.0f) v2 = 2.0f - 1.0f / v2;        /* the output stage's soft knee: untouched below 1, never beyond 2 */
+      else if (v2 < -1.0f) v2 = -2.0f - 1.0f / v2;
+      /* LOWPASS's skirt: one more pole at SKIRT_C x the cutoff (crossfaded with the mode; idle, it tracks its input) */
+      if (wsk > 0.0f) {
+        float vv = (v2 - sk) * G; float y = vv + sk; sk = y + vv;
+        v2 += (y - v2) * wsk;
         v2 = v2 > 2.0f ? 2.0f : (v2 < -2.0f ? -2.0f : v2);   /* near Nyquist the bilinear pole can overshoot a little */
       } else sk = v2;
+      v4[h] = v2;
     }
-    io[i] = v2 * a;
+    /* down 4x: stage B on each pair, then stage A */
+    float d0 = hb_down(l->db, &idb, HB_K, HB_C, v4[0], v4[1]), d1 = hb_down(l->db, &idb, HB_K, HB_C, v4[2], v4[3]);
+    float y = hb_down(l->da, &ida, HA_K, HA_C, d0, d1);
+    y = y > 2.0f ? 2.0f : (y < -2.0f ? -2.0f : y); /* the decimator's own ripple may poke past the knee's +-2 by ~2 % */
+    io[i] = y * a;
   }
   if (!finite_f(sk)) sk = 0.0f;
   l->sk = sk;
@@ -315,6 +399,13 @@ void rp_lpg_render(int track, const rp_lpg_in *in, float *io, int frames)
   if (!finite_f(x) || !finite_f(m) || !finite_f(q) || !finite_f(cv) || !finite_f(cr)) x = m = q = cv = cr = 0.0f;
   if (ra < 1e-9f && ra_t <= 0.0f) ra = 0.0f;
   if (!finite_f(f) || f < 1e-7f) f = 0.0f;
+  l->iua = iua; l->ida = ida; l->iub = iub; l->idb = idb;
+  { float hs = 0.0f;                               /* inf / NaN input: start the half-bands afresh */
+    for (int t = 0; t < 4 * HA_K; t++) hs += l->ua[t];
+    for (int t = 0; t < 2 * (4 * HA_K - 1); t++) hs += l->da[t];
+    for (int t = 0; t < 4 * HB_K; t++) hs += l->ub[t];
+    for (int t = 0; t < 2 * (4 * HB_K - 1); t++) hs += l->db[t];
+    if (!finite_f(hs)) { memset(l->ua, 0, sizeof l->ua); memset(l->da, 0, sizeof l->da); memset(l->ub, 0, sizeof l->ub); memset(l->db, 0, sizeof l->db); } }
   l->f = f;  l->x = x; l->q = q; l->m = m; l->cv = cv; l->cr = cr; l->k = k; l->ic1 = ic1; l->ic2 = ic2; l->bp = bp; l->xf = xf; l->ra = ra;
   l->glow = x + f < 1.0f ? x + f : 1.0f;
 }

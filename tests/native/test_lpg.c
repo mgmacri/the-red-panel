@@ -168,9 +168,11 @@ static void test_bongo(void)
   for (double t = 0.030; t < t40; t += 0.020, frames++) {
     double c = centroid((int)(t * sr), sr);
     if (c > prev * 1.02) falls = 0;
-    if (thalf < 0 && c < 0.5 * c0) thalf = t;
     prev = c;
   }
+  /* the half-brightness time on a 2 ms grid (the 20 ms grid above is too coarse for it: during the oversampling work a
+     2 % change of the first centroid moved it from 70 to 90 ms; on this grid the old filter 58 ms, now 52, notes/accent.md) */
+  for (double t = 0.012; t < t40 && thalf < 0; t += 0.002) if (centroid((int)(t * sr), sr) < 0.5 * c0) thalf = t;
   CHECK(falls && prev < 0.25 * c0, "the centroid falls all through the tail: %.0f Hz at 10 ms -> %.0f Hz at -40 dB (%d frames)", c0, prev, frames);
   CHECK(thalf > 0 && thalf < t6, "the centroid has halved after %.0f ms, the level (-6 dB) only after %.0f ms", thalf * 1000, t6 * 1000);
   double tau_a = (t20 - t10) / log(pow(10, 0.5)), tau_b = (t50 - t40) / log(pow(10, 0.5));
@@ -448,10 +450,117 @@ static void test_motm_edge(void)
   CHECK(bare <= struck + 1.0, "no added click: HF energy of the edge %.1f dB, the old struck onset %.1f dB", bare, struck);
 }
 
+/* ---------- notes/accent.md: the whole parameter space, held to bounds ----------
+   A band-limited saw (1/k to 20 kHz, the oscillator's own top) through every mode, RESO 0 .. 1, cv 0.15 .. 1.2 (the
+   cutoff from ~1 kHz to past Nyquist), two levels (MOTM's 0.45 and full scale), 32 Hz .. 2 kHz, at 44.1 and 48 kHz.
+   f0 sits on an odd FFT bin, so the steady output repeats every N samples and anything the filter folds back lands
+   between the harmonic lines. Measured: the energy off the lines (+-4 bins, Blackman-Harris: -92 dB side lobes) re the
+   energy on them, 20 Hz .. 20 kHz; and the output's peak and crest factor.
+   Bounds and why (the single-rate filter before notes/accent.md -> now):
+   - off-line energy <= -60 dB everywhere (-9.5 -> -66 dB; worst: a full-scale 2 kHz saw, RESO 1). The old filter folded
+     its loop's products back at up to -9.5 dB, and at -52 dB on MOTM ACID's bright notes, which the owner heard as
+     "digital"; the same filter run at 192 kHz measures -78 dB or lower, so -60 leaves only the knee's own
+     (analog-like) products of a full-scale input.
+   - at MOTM's own level (0.45) and RESO <= 0.85, <= -80 dB (-19.6 -> -89 dB): the reference recording's own floor
+     between harmonics is -15 .. -20 dB (tape and codec noise), so -80 is far under anything audible there.
+   - peak <= 2 (the module's contract) and crest <= 16 dB (12.2 -> 12.4 dB): a resonant ring is a sine riding on the
+     saw; the 2-pole at Q 4.8 adds ~14 dB on one harmonic, and the knee rounds the rest. */
+#define AN 16384
+static double are[AN], aim[AN];
+static float ain[AN];
+static void alias_case(double sr, int m, int mode, float reso, float cv, float amp, double *inh, double *pk, double *crest)
+{
+  /* ain[] holds one N-sample period of the saw at level 1; loop it */
+  fresh(sr);
+  rp_lpg_in in = { mode, cv, 0.0f, 0.66f, reso };
+  int settle = (int)(0.4 * sr), n = settle + AN; float b[32];
+  for (int p = 0; p < n; p += 32) {
+    for (int i = 0; i < 32; i++) b[i] = amp * ain[(p + i) % AN];
+    rp_lpg_render(0, &in, b, 32);
+    for (int i = 0; i < 32; i++) if (p + i >= settle && p + i < n) sig[p + i - settle] = b[i];
+  }
+  double mx = 0, ss = 0;
+  for (int i = 0; i < AN; i++) {
+    double t = 2 * M_PI * i / AN;
+    are[i] = sig[i] * (0.35875 - 0.48829 * cos(t) + 0.14128 * cos(2 * t) - 0.01168 * cos(3 * t)); aim[i] = 0;
+    if (fabs(sig[i]) > mx) mx = fabs(sig[i]);
+    ss += (double)sig[i] * sig[i];
+  }
+  fft(are, aim, AN);
+  double eh = 0, eo = 0;
+  for (int k = 1; k < AN / 2; k++) {
+    double f = k * sr / AN; if (f < 20 || f > 20000) continue;
+    int d = k % m; if (d > m / 2) d = m - d;
+    double p = are[k] * are[k] + aim[k] * aim[k];
+    if (d <= 4) eh += p; else eo += p;
+  }
+  *inh = 10 * log10(eo / (eh + 1e-30) + 1e-30); *pk = mx; *crest = db(mx / sqrt(ss / AN + 1e-30));
+}
+static void test_alias_sweep(void)
+{
+  printf("the parameter space (notes/accent.md): aliasing, peak, crest\n");
+  static const double SRS[2] = { 44100, 48000 }, F0[4] = { 32, 131, 523, 2000 };
+  static const float RESO[5] = { 0, 0.5f, 0.7f, 0.85f, 1 }, CV[6] = { 0.15f, 0.3f, 0.45f, 0.6f, 0.8f, 1.2f }, AMP[2] = { 0.45f, 1 };
+  double w_all = -300, w_motm = -300, w_pk = 0, w_cr = 0; char at_all[96] = "", at_motm[96] = "", at_cr[96] = ""; int cases = 0;
+  for (int s = 0; s < 2; s++) for (int f = 0; f < 4; f++) {
+    const double sr = SRS[s]; int m = (int)(F0[f] * AN / sr + 0.5) | 1; const double f0 = m * sr / AN;
+    for (int i = 0; i < AN; i++) ain[i] = 0;
+    for (int k = 1; k * f0 < 20000; k++) {
+      double a = 2 / M_PI / k;
+      for (int i = 0; i < AN; i++) ain[i] += (float)(a * sin(2 * M_PI * (double)((long)k * m * i % AN) / AN));
+    }
+    for (int mo = 0; mo < 3; mo++) for (int r = 0; r < 5; r++) for (int c = 0; c < 6; c++) for (int a = 0; a < 2; a++) {
+      double inh, pk, cr; alias_case(sr, m, mo, RESO[r], CV[c], AMP[a], &inh, &pk, &cr); cases++;
+      char where[96]; snprintf(where, sizeof where, "%.1f kHz, mode %d, reso %.2f, cv %.2f, level %.2f, %.0f Hz", sr / 1000, mo, RESO[r], CV[c], AMP[a], f0);
+      if (inh > w_all) { w_all = inh; snprintf(at_all, sizeof at_all, "%s", where); }
+      if (AMP[a] < 0.5f && RESO[r] <= 0.85f && inh > w_motm) { w_motm = inh; snprintf(at_motm, sizeof at_motm, "%s", where); }
+      if (pk > w_pk) w_pk = pk;
+      if (cr > w_cr) { w_cr = cr; snprintf(at_cr, sizeof at_cr, "%s", where); }
+    }
+  }
+  CHECK(w_all <= -60, "%d cases: energy between the harmonics <= %.1f dB  (<= -60; worst at %s)", cases, w_all, at_all);
+  CHECK(w_motm <= -80, "level 0.45, RESO <= 0.85: <= %.1f dB  (<= -80; worst at %s)", w_motm, at_motm);
+  CHECK(w_pk <= 2.0 && w_cr <= 16.0, "peak <= %.2f (<= 2), crest <= %.1f dB (<= 16; worst at %s)", w_pk, w_cr, at_cr);
+}
+
+/* a new step velocity moves the sweep amount (cv) at a block edge: the output must glide like a hand on the knob, not
+   jump. A 91 Hz saw (F#2, MOTM's bright run) in LOWPASS at RESO 0.70: cv 0.40 -> 0.45 (velocity 71 -> 80 of route 72),
+   0.30 -> 0.60 (a large jump) and back down. Measured per cycle: the level, and the energy of the second difference
+   (the top end, where a click would show). Bounds: the level never changes by more than 1.5 dB from one cycle to the
+   next (the reference's bright run: <= 1.2 dB, notes/accent.md); no cycle during the change has more top-end energy
+   than the brighter of the two settled states + 1 dB (a click or a ring-up overshoot would). */
+static void test_cv_step(void)
+{
+  printf("a sweep amount change mid-note\n");
+  static const float FROM[4] = { 0.40f, 0.30f, 0.45f, 0.60f }, TO[4] = { 0.45f, 0.60f, 0.40f, 0.30f };
+  static const double SRS[2] = { 44100, 48000 };
+  double w_lvl = 0, w_hf = -99;
+  for (int s = 0; s < 2; s++) for (int c = 0; c < 4; c++) {
+    const double sr = SRS[s]; fresh(sr); sph = 0;
+    int n = (int)(1.2 * sr), at = (int)(0.5 * sr) / 32 * 32, per = (int)(sr / 91.06 + 0.5);
+    for (int p = 0; p < n; p += 32) {
+      rp_lpg_in in = { 0, p < at ? FROM[c] : TO[c], 0.0f, 0.66f, 0.70f };
+      for (int i = 0; i < 32; i++) sig[p + i] = 0.45f * saw(91.06, sr);
+      rp_lpg_render(0, &in, sig + p, 32);
+    }
+    /* per cycle (aligned so the change sits inside a cycle, not on its edge) */
+    double lv[160], hf[160]; int nc = 0;
+    for (int p = at - 10 * per - per / 3; p + per < n && nc < 160; p += per, nc++) {
+      double e = 0, h = 0;
+      for (int i = 0; i < per; i++) { double d2 = sig[p + i] - 2.0 * sig[p + i - 1] + sig[p + i - 2]; e += (double)sig[p + i] * sig[p + i]; h += d2 * d2; }
+      lv[nc] = db(sqrt(e / per)); hf[nc] = 10 * log10(h / per + 1e-30);
+    }
+    double settled = fmax(hf[5], hf[nc - 2]);           /* 5 cycles before the change, and ~0.6 s after it */
+    for (int i = 1; i < nc; i++) { if (fabs(lv[i] - lv[i - 1]) > w_lvl) w_lvl = fabs(lv[i] - lv[i - 1]); }
+    for (int i = 8; i < 40; i++) if (hf[i] - settled > w_hf) w_hf = hf[i] - settled;
+  }
+  CHECK(w_lvl <= 1.5 && w_hf <= 1.0, "cv 0.40 <-> 0.45 and 0.30 <-> 0.60, 44.1 / 48 kHz: cycle-to-cycle level %.2f dB (<= 1.5), top end during the change %+.2f dB re the brighter settled state (<= +1)", w_lvl, w_hf);
+}
+
 int main(int argc, char **argv)
 {
   if (argc > 1) { bench(); return 0; }
-  test_closed(); test_attack(); test_t60(); test_bongo(); test_memory(); test_modes(); test_reso(); test_rates(); test_chunks(); test_torture(); test_motm(); test_motm_edge();
+  test_closed(); test_attack(); test_t60(); test_bongo(); test_memory(); test_modes(); test_reso(); test_rates(); test_chunks(); test_torture(); test_motm(); test_motm_edge(); test_alias_sweep(); test_cv_step();
   bench();
   if (fails) { printf("FAIL %d check(s)\n", fails); return 1; }
   printf("PASS\n"); return 0;

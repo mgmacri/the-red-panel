@@ -642,6 +642,48 @@ static void test_series(void)
   CHECK(peak(buf, 96000) < 1.0 && ms < 1.5 * ref_ms + 0.05, "SERIES 1, a 6-octave glide: peak %.2f, largest step %.3f (static at the top %.3f)", peak(buf, 96000), ms, ref_ms);
 }
 
+/* notes/accent.md: every note's series reaches as high as its neighbours'. With whole-octave tables the top partial of
+   F#1 / F#2 stopped at 11.6 kHz (0.24 fs) while C2 / C3 went on to 16.5 kHz, so with the gate open the notes of one
+   line had different top ends ("two synths"). The half-octave tables guarantee a top of at least 0.40 fs / sqrt 2 =
+   0.283 fs. The series continues H7 as 7 / k and H8 as 8 / k: the top is the highest partial still within 6 dB of
+   that. Every semitone 30 Hz .. 2 kHz at both phone rates; then the cubic's error lines at the lowest notes. */
+static double hamp(double f)   /* power of the line at f in fre[] (Blackman-Harris, +-3 bins) */
+{
+  int c = (int)(f * NFFT / SR + 0.5); double s = 0;
+  for (int b = c - 3; b <= c + 3; b++) if (b > 0 && b < NFFT / 2) s += fre[b];
+  return s;
+}
+static void test_series_top(void)
+{
+  float life = rp_osc_life; rp_osc_life = 0.0f;           /* no drift: partial 500 must stay inside its 3 bins */
+  static const double SRS[2] = { 44100, 48000 };
+  double worst_top = 1, wf = 0, wsr = 0, worst_al = -200, wfa = 0;
+  for (int s = 0; s < 2; s++) {
+    setup(SRS[s]);
+    for (int m = 0; m <= 72; m++) {
+      double f0 = 30.0 * pow(2.0, m / 12.0); if (f0 > 2000) break;
+      int want = (int)(0.28 * SR / f0); if (want < 9) continue;   /* the eight sliders alone reach that high */
+      rp_osc_in in = base(f0); for (int k = 0; k < 8; k++) in.slider[k] = 1.0f / (k + 1); in.series = 1.0f;
+      rp_osc_reset(0); render(0, &in, buf, NFFT + 12000, 0);
+      spectrum(buf + 12000);
+      double h7 = hamp(7 * f0) * 49, h8 = hamp(8 * f0) * 64; int top = 8;     /* the series goes on as 7 / k, 8 / k */
+      for (int k = 9; k * f0 < 0.5 * SR; k++) if (10 * log10(hamp(k * f0) * k * k / ((k & 1) ? h7 : h8)) > -6.0) top = k; else break;
+      double r = top * f0 / SR;
+      if (r < worst_top) { worst_top = r; wf = f0; wsr = SR; }
+    }
+  }
+  CHECK(worst_top >= 0.28, "SERIES 1, every semitone 30 Hz .. 2 kHz at 44.1 / 48 kHz: the top partial reaches >= %.3f fs (worst %.0f Hz at %.0f Hz; >= 0.28)", worst_top, wf, wsr);
+  setup(48000);
+  static const double LOW[] = { 30, 33, 36.7, 41.2, 46.25 };
+  for (int i = 0; i < 5; i++) {
+    rp_osc_in in = base(LOW[i]); for (int k = 0; k < 8; k++) in.slider[k] = 1.0f / (k + 1); in.series = 1.0f;
+    rp_osc_reset(0); render(0, &in, buf, NFFT + 12000, 0);
+    double al = alias_db(buf + 12000, LOW[i], 24000); if (al > worst_al) { worst_al = al; wfa = LOW[i]; }
+  }
+  CHECK(worst_al < -80, "SERIES 1, 30 .. 46 Hz (500 partials in the table): energy off the harmonic lines %.1f dB (worst at %.1f Hz; < -80)", worst_al, wfa);
+  rp_osc_life = life;
+}
+
 int main(int argc, char **argv)
 {
   if (argc > 1 && !strcmp(argv[1], "bench")) { test_bench(); return 0; }
@@ -656,6 +698,7 @@ int main(int argc, char **argv)
   test_torture();
   test_silence();
   test_series();
+  test_series_top();
   test_bench();
   printf(fails ? "\nFAIL (%d)\n" : "\nPASS (all)\n", fails);
   return fails ? 1 : 0;

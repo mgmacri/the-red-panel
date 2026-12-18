@@ -505,15 +505,19 @@ static double amp_centroid(int a, int n)
 
 /* where the resonant peak is: the strongest line of f * |X(f)| between 1.5 f0 and 8 kHz (the 1/f of the saw evened out,
    so what stands out is what the gate's resonance lifts); 2048 frames from a */
+/* of peaks within 1 dB of the loudest, the highest: at note 30 the sliders' own formant (~470 Hz) ties with the
+   resonance to within 0.5 dB, and which of two near-equal bins wins said nothing about the sweep (notes/accent.md:
+   the oversampled gate put the resonance 0.1 dB under the formant at 60 ms, the single-rate one 0.5 dB over it) */
 static double reso_peak(int a, double f0)
 {
-  const int n = 2048; double best = 0, bf = 0;
-  for (int k = (int)(1.5 * f0 * n / SR) + 1; k * SR / n < 8000.0f; k++) {
+  enum { n = 2048 }; static double vs[n / 2]; double best = 0, bf = 0; int k0 = (int)(1.5 * f0 * n / SR) + 1, k1 = k0;
+  for (int k = k0; k * SR / n < 8000.0f; k++, k1 = k) {
     double re = 0, im = 0, w = 6.283185307179586 * k / n;
     for (int i = 0; i < n; i++) { double h = 0.5 - 0.5 * cos(6.283185307179586 * i / n), x = mono[a + i] * h; re += x * cos(w * i); im -= x * sin(w * i); }
-    double f = (double)k * SR / n, v = f * sqrt(re * re + im * im);
-    if (v > best) { best = v; bf = f; }
+    vs[k] = (double)k * SR / n * sqrt(re * re + im * im);
+    if (vs[k] > best) best = vs[k];
   }
+  for (int k = k0; k <= k1; k++) if (vs[k] >= best * 0.891) bf = (double)k * SR / n;    /* -1 dB */
   return bf;
 }
 
