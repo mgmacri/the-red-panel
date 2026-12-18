@@ -19,15 +19,16 @@
 import json, os, sys
 
 REGIONS = {                                      # (x0, y0, x1, y1), inclusive-exclusive, display pixels
-  # PLAY: rpw_possum(374, 100, 88). The mouth box sits on the gape of the authored opossum (ADR 0027, second drawing:
-  # seen from above, the snout to the lower left, the pale pink jaw drops below it): its mean luminance rises ~37
-  # units of 255, monotonically, from mood 0 to 1. It was (386, 140, 410, 164) for the first, side-on drawing and
-  # (400, 140, 436, 188) for the front-on cartoon before it; the mouth moved with each drawing.
-  "possum-mouth": (382, 120, 406, 144),
+  # PLAY: rpw_possum(374, 100, 88). The mouth box sits on the gape of the authored opossum (ADR 0027, third drawing:
+  # seen from above, the snout to the lower left; the gap between the jaws is see-through, so the box sees the
+  # snout lift away, the ground open up and the pink jaw come in): its mean luminance rises ~41 units of 255,
+  # monotonically, from mood 0 to 1. It was (382, 120, 406, 144) for the second drawing, (386, 140, 410, 164) for the
+  # first and (400, 140, 436, 188) for the front-on cartoon; the mouth moved with each drawing.
+  "possum-mouth": (387, 124, 411, 148),
   "possum-whole": (374, 100, 472, 189),
   "lpg-lamp":     (331, 113, 362, 144),          # PLAY: rpw_led(346, 128, 13) – the vactrol lamp
   "header-possum": (442, 2, 478, 35),            # header: rpw_possum(442, 2, 32) – the header's mascot (on every page)
-  "header-mouth": (445, 18, 455, 28),            # … its gape: ~36 units from mood 0 to 1 (was (444, 16, 454, 26))
+  "header-mouth": (450, 16, 460, 26),            # … its gape: ~47 units from mood 0 to 1 (was (445, 18, 455, 28), (444, 16, 454, 26))
 }
 MIN_SWING = 1.5
 F_LIMIT, C_LIMIT = 2, 1

@@ -36,7 +36,7 @@
 | [0024](0024-one-factory-demo-song.md) | One factory demo song (MOTM FULL); BPM/PAT on in the factory project | accepted (the owner decided); "song mode off" and "A01 to A04 stay" superseded by ADR 0025 |
 | [0025](0025-motm-full-is-the-demo-song-mode-on.md) | MOTM FULL is the only demo; song mode on, so PLAY plays it; A01 – A03 removed (kept as test fixtures), the MOTM loop moved to A01 | accepted (the owner decided; the owner has not yet listened, OI-39) |
 | [0026](0026-factory-content-is-data.md) | Factory content is data: text in `data/factory/`, written by the firmware's own store writer, built into the `.wasm` (the platform cannot ship data files) and loaded like a saved project | accepted |
-| [0027](0027-mascot-is-authored-art-data.md) | The mascot is authored art data: drawings in `data/art/possum/`, rasterised at build time by a standard-library Python tool into a generated table, copied to the display by a generic blitter; the icon from the same data | accepted (the owner accepted the first drawing, SRS OI-43; addendum 18 Dec: seen from above, the mouth in pale flesh, awaiting acceptance, SRS OI-44) |
+| [0027](0027-mascot-is-authored-art-data.md) | The mascot is authored art data: drawings in `data/art/possum/`, rasterised at build time by a standard-library Python tool into a generated table, copied to the display by a generic blitter; the icon from the same data | accepted (the owner accepted the first drawing, SRS OI-43; addendum 18 Dec: seen from above, the mouth in pale flesh; second addendum 18 Dec: clearly from above, the open mouth see-through, awaiting acceptance, SRS OI-44) |
 
 ## Decisions that are still open
 
@@ -46,7 +46,7 @@
 | Keep the new folder or restore the 259 curve (a listening decision) | ADR 0016, SRS OI-22 |
 | Which pattern's kit do DAW parameters address? | SRS OI-20 |
 | Does the owner accept MOTM FULL as what PLAY plays? | ADR 0025, SRS OI-39 |
-| Does the owner accept the mascot seen from above, with the pale mouth? | ADR 0027 (addendum), SRS OI-44 |
+| Does the owner accept the mascot clearly from above, with the see-through mouth? | ADR 0027 (second addendum), SRS OI-44 |
 | Re-initialising the effects after a NaN, from the audio flow | SRS OI-21 |
 | UNDO through a clean edit API | ADR 0019, SRS OI-23 |
 | Pitch-bend range as a setting | SRS OI-24 |

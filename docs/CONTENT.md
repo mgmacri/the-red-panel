@@ -192,7 +192,7 @@ drawn in text in `data/art/possum/` (ADR 0027). No C code draws them: `rp_mascot
 
 | File | What it holds |
 |---|---|
-| `data/art/possum/art.txt` | The manifest: the palette, the authored sizes (frames, which drawing, keep-out zones), the icon's scene |
+| `data/art/possum/art.txt` | The manifest: the palette, the authored sizes (frames, which drawing, keep-out zones, the gap between the jaws), the icon's scene |
 | `data/art/possum/possum-88.txt` | The drawing for 88 px (the PLAY panel); also drawn large in the icon |
 | `data/art/possum/possum-32.txt` | Its own, simpler drawing for 32 px (the header) |
 | `data/art/possum/icon.txt` | The tile's setting (panel, frame, lettering, jacks) and where the opossum sits |
@@ -213,7 +213,7 @@ The icon is not built every time: after changing a drawing or `icon.txt`, run `p
 `icon.png` with the data (the art guard fails until you do). `python3 tools/art/art.py preview art/preview` writes
 `mascot-sweep.png` (every frame, both sizes, both grounds, 4x and 1x); `sh art/build-preview.sh` also draws the
 sheets through the firmware's own blitter, measures the draw cost and runs `art/previews.py` (the owner's previews:
-before and after, real screens, the icon at tile size; a dev tool that needs Pillow and node, not part of the build).
+before and after, the see-through mouth on green, real screens, the icon at tile size; a dev tool that needs Pillow and node, not part of the build).
 
 ### 9.3 The manifest (`art.txt`)
 
@@ -223,13 +223,13 @@ One instruction a line; `#` starts a comment.
 |---|---|
 | `art mascot` | The picture's name: the C symbol `RP_ART_MASCOT` |
 | `colour <name> <RRGGBB> [alpha]` | A palette entry, index 1, 2 … in file order (0 = transparent); at most 15. Names that start with `mouth` are the open mouth: `art.py check` requires their area to grow from frame to frame |
-| `size <h> frames=<n> draw=<file> [supersample=<n>] [detail=<x>] [keepout=x0,y0,x1,y1;…]` | An authored size, smallest first. Frame f is mood f / (n − 1). `keepout`: rectangles in drawing units where no frame may draw (the PLAY panel's LPG label) |
+| `size <h> frames=<n> draw=<file> [supersample=<n>] [detail=<x>] [keepout=x0,y0,x1,y1;…] [gap=x0,y0,x1,y1]` | An authored size, smallest first. Frame f is mood f / (n − 1). `keepout`: rectangles in drawing units where no frame may draw (the PLAY panel's LPG label). `gap`: a box in drawing units around the space between the jaws; `art.py check` requires the transparent pixels in it to grow from frame to frame (the open mouth is see-through) |
 | `icon scene=<file> w=<px> h=<px> [supersample=<n>]` | The hub tile |
 
 ### 9.4 The drawing language
 
-Units: the box is 110 wide and 100 tall (100 = the height h); y points down; the opossum is seen from above, its snout
-to the lower left (ADR 0027, addendum). Later lines paint
+Units: the box is 110 wide and 100 tall (100 = the height h); y points down; the opossum is seen from about 40 degrees above and turned 45 degrees, its snout
+to the lower left, and nothing is drawn between its open jaws (ADR 0027, second addendum). Later lines paint
 over earlier ones. A point is `x,y`; `x,y>x2,y2` moves with mood from the first to the second; `group:x,y` puts one
 point in another group than the line's. A line ending in `\` continues on the next.
 
@@ -256,8 +256,8 @@ point in another group than the line's. A line ending in `\` continues on the ne
 1. **No art in C.** `rp_mascot.c` calls no `vg_*` drawing function and holds no colour, decimal number or table; no firmware source defines a picture; the old drawing (`POSSUM-BEGIN`, `POS_*`) is gone.
 2. **Tests use their own pictures.** `tests/native/run.sh` builds `tests/fixtures/art` for every native test that links `rp_mascot.c`; only `tests/stubs_art/test_art_shipped.c` links the shipped table; no test reads `data/art`.
 3. **The generated file is not committed.**
-4. **`art.py check`.** The data builds, twice to the same bytes; the mouth opens monotonically over the frames; no frame draws in a keep-out zone; `build/gen/rp_art_data.c` and `firmware/red-panel/icon.png` are what the data gives.
+4. **`art.py check`.** The data builds, twice to the same bytes; the mouth opens monotonically over the frames (its colours, and the see-through pixels in the `gap` box); no frame draws in a keep-out zone; `build/gen/rp_art_data.c` and `firmware/red-panel/icon.png` are what the data gives.
 5. **`test_art`** (the blitter, on the test pictures): nothing outside the box at any size or mood, nor outside the display; the authored sizes cover their box; mood clamped (NaN = 0); the mouth never shrinks as mood grows and never jumps more than a frame; the same call draws the same pixels; alpha blends; no target draws nothing. **`test_art_shipped`**: 32 and 88 px are authored at the box's width, have at least 6 frames, every frame draws, moves, stays in its box.
 6. **`sh tests/a11y/flash-check.sh`**: the mascot's motion stays under the flash limits (ADR 0018).
 
-**Before it ships.** A changed mascot is done only when the owner has looked at it and accepted it (`CLAUDE.md` rule 3; SRS OI-43 for the first drawing, accepted; OI-44 for the second). The previews for that are in `art/preview/`.
+**Before it ships.** A changed mascot is done only when the owner has looked at it and accepted it (`CLAUDE.md` rule 3; SRS OI-43 for the first drawing, accepted; OI-44 for the third; the owner asked for changes to the second). The previews for that are in `art/preview/`.

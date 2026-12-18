@@ -4,12 +4,12 @@
 >
 > - **What this is.** The requirements for THE RED PANEL, a West Coast synthesiser firmware for the VIBE FM SDK.
 > - **How it is organised.** Milestones > Epics > Features > Stories > Tasks, classified by [`TAXONOMY.md`](TAXONOMY.md).
-> - **Size.** 7 milestones, 26 epics, 88 features, 130 stories, 416 tasks. 189 requirements in section 7,
->   31 non-functional requirements, 15 constraints (recounted 18 Dec 2026, ADR 0027 and its addendum).
+> - **Size.** 7 milestones, 26 epics, 88 features, 131 stories, 424 tasks. 190 requirements in section 7,
+>   31 non-functional requirements, 15 constraints (recounted 18 Dec 2026, ADR 0027 and its two addenda).
 > - **How to use it.** Find your work by ID in section 7. Check the brief in section 10. Open questions for the owner are
 >   in section 11.
-> - **Status.** Version 0.2, 16 Dec 2026, checked against the repository and the gate. 110 of 130 stories and 374 of 416 tasks are `done`, and 4 stories and 20 tasks are `deferred` (recounted 18 Dec 2026 after the mascot was redrawn from above with a pale mouth, S2.4.2.3; before that after it was redrawn as authored data, ADR 0027, F2.4.2; before that by script 17 Dec 2026 after the factory content became data, ADR 0026, F5.1.4; before that after MOTM FULL became the demo, ADR 0025, F1.6.13; before that after the removal of LANTERN, ADR 0024; before that after the acid / MOTM work, F1.6.4, LANTERN, the dark-range pass, MOTM FULL and the 606-style kit, F1.6.5 to F1.6.8, and the noise source, the function generator, their controls and the rebuilt kit, F1.6.9 to F1.6.12); the rest
->   waits for the owner or is listed in section 11. Nobody has listened to the new content (OI-30), and the owner has not yet accepted MOTM FULL as what PLAY plays (OI-39). The factory content is data since 17 Dec 2026, loaded like a saved project (ADR 0026, F5.1.4; OI-40 closed). Gate: 33 of 33 checks on 18 Dec (`tools/test.sh`, with the content and art guards, the content export, and the mascot's tests `test_art` and `test_art_shipped`; see 7.2). The mascot was redrawn true to life as authored data on 18 Dec (ADR 0027, F2.4.2) and accepted (OI-43); the same day the owner asked for it to be seen from above with a pale mouth (S2.4.2.3), which the owner has not yet accepted (OI-44).
+> - **Status.** Version 0.2, 16 Dec 2026, checked against the repository and the gate. 111 of 131 stories and 382 of 424 tasks are `done`, and 4 stories and 20 tasks are `deferred` (recounted 18 Dec 2026 by script after the mascot was redrawn a third time, seen from above with a see-through mouth, S2.4.2.4; before that after it was redrawn from above with a pale mouth, S2.4.2.3; before that after it was redrawn as authored data, ADR 0027, F2.4.2; before that by script 17 Dec 2026 after the factory content became data, ADR 0026, F5.1.4; before that after MOTM FULL became the demo, ADR 0025, F1.6.13; before that after the removal of LANTERN, ADR 0024; before that after the acid / MOTM work, F1.6.4, LANTERN, the dark-range pass, MOTM FULL and the 606-style kit, F1.6.5 to F1.6.8, and the noise source, the function generator, their controls and the rebuilt kit, F1.6.9 to F1.6.12); the rest
+>   waits for the owner or is listed in section 11. Nobody has listened to the new content (OI-30), and the owner has not yet accepted MOTM FULL as what PLAY plays (OI-39). The factory content is data since 17 Dec 2026, loaded like a saved project (ADR 0026, F5.1.4; OI-40 closed). Gate: 33 of 33 checks on 18 Dec (`tools/test.sh`, with the content and art guards, the content export, and the mascot's tests `test_art` and `test_art_shipped`; see 7.2). The mascot was redrawn true to life as authored data on 18 Dec (ADR 0027, F2.4.2) and accepted (OI-43); the same day the owner asked for it to be seen from above with a pale mouth (S2.4.2.3), and then to push the view further with nothing behind the open mouth (S2.4.2.4), which the owner has not yet accepted (OI-44).
 
 | | |
 |---|---|
@@ -186,7 +186,7 @@ A dagger (†) marks a number that this SRS set as a target. All other numbers c
 
 ### 7.2 Status roll-up
 
-Counted by script from the tables in this document, first on 16 Dec 2026 and again on 17 Dec 2026 after features F1.6.4 to F1.6.12 and story S5.3.1.2 (the task and story status cells; the 16 Dec table had one M5 task counted as ready that the cell says is done, corrected now). Added on 17 Dec: four features, 12 stories, 36 tasks (F1.6.5 to F1.6.8 and S5.3.1.2), 14 requirements; then four features, 10 stories, 29 tasks and 15 requirements (F1.6.9 to F1.6.12, the noise source, the function generator, their controls and the rebuilt kit). Changed on 17 Dec, recounted: LANTERN removed at the owner's request (ADR 0024), so feature F1.6.5, its 3 stories and its 9 tasks are `deferred`; two tasks added (T1.6.7.3.e, T5.3.1.2.e). Changed again on 17 Dec, recounted by script: MOTM FULL became the demo (ADR 0025), so feature F1.6.13 adds one story and six tasks, and four tasks that wrote the removed demo patterns are `deferred` (T1.6.3.1.d, T1.6.3.2.c, T1.6.3.2.e, T1.6.4.4.b). Changed again on 17 Dec, recounted by script: the factory content became data (ADR 0026), so feature F5.1.4 adds two stories (`done`), 13 tasks (`done`) and four requirements (REQ-PLATFORM-024 to 027), section 8 adds NFR-MAINT-001 to 003, and T1.6.13.1.f is `done`. Changed on 18 Dec: T1.6.7.2.d (the velocity refit of MOTM FULL, at the owner's request) added, `done`. Changed again on 18 Dec, recounted: the mascot was redrawn as authored data at the owner's request (ADR 0027), so feature F2.4.2 adds two stories (S2.4.2.1 `in progress` until the owner accepts the drawing, OI-43; S2.4.2.2 `done`), 11 tasks (10 `done`, 1 `ready`) and three requirements (REQ-ART-004 to 006). Changed again on 18 Dec, recounted by script: the owner accepted the mascot (OI-43, T2.4.2.1.f `done`, S2.4.2.1 `done`) and asked for it to be seen from above with a pale mouth, so story S2.4.2.3 adds 7 tasks (6 `done`, 1 `ready`) and one requirement (REQ-ART-007); F2.4.2 stays `in progress` until the owner accepts it (OI-44). Epic E1.6 stays `in progress`. Epics, features and milestones have no status cell of their own: their status is derived from their stories (rule below).
+Counted by script from the tables in this document, first on 16 Dec 2026 and again on 17 Dec 2026 after features F1.6.4 to F1.6.12 and story S5.3.1.2 (the task and story status cells; the 16 Dec table had one M5 task counted as ready that the cell says is done, corrected now). Added on 17 Dec: four features, 12 stories, 36 tasks (F1.6.5 to F1.6.8 and S5.3.1.2), 14 requirements; then four features, 10 stories, 29 tasks and 15 requirements (F1.6.9 to F1.6.12, the noise source, the function generator, their controls and the rebuilt kit). Changed on 17 Dec, recounted: LANTERN removed at the owner's request (ADR 0024), so feature F1.6.5, its 3 stories and its 9 tasks are `deferred`; two tasks added (T1.6.7.3.e, T5.3.1.2.e). Changed again on 17 Dec, recounted by script: MOTM FULL became the demo (ADR 0025), so feature F1.6.13 adds one story and six tasks, and four tasks that wrote the removed demo patterns are `deferred` (T1.6.3.1.d, T1.6.3.2.c, T1.6.3.2.e, T1.6.4.4.b). Changed again on 17 Dec, recounted by script: the factory content became data (ADR 0026), so feature F5.1.4 adds two stories (`done`), 13 tasks (`done`) and four requirements (REQ-PLATFORM-024 to 027), section 8 adds NFR-MAINT-001 to 003, and T1.6.13.1.f is `done`. Changed on 18 Dec: T1.6.7.2.d (the velocity refit of MOTM FULL, at the owner's request) added, `done`. Changed again on 18 Dec, recounted: the mascot was redrawn as authored data at the owner's request (ADR 0027), so feature F2.4.2 adds two stories (S2.4.2.1 `in progress` until the owner accepts the drawing, OI-43; S2.4.2.2 `done`), 11 tasks (10 `done`, 1 `ready`) and three requirements (REQ-ART-004 to 006). Changed again on 18 Dec, recounted by script: the owner accepted the mascot (OI-43, T2.4.2.1.f `done`, S2.4.2.1 `done`) and asked for it to be seen from above with a pale mouth, so story S2.4.2.3 adds 7 tasks (6 `done`, 1 `ready`) and one requirement (REQ-ART-007); F2.4.2 stays `in progress` until the owner accepts it (OI-44). Changed again on 18 Dec, recounted by script: the owner looked at the second drawing and named changes ("Push it further and make it so there's no background where the mouth opens"), so T2.4.2.3.g and S2.4.2.3 are `done` and story S2.4.2.4 adds 8 tasks (7 `done`, 1 `ready`) and one requirement (REQ-ART-008); OI-44 now covers the third drawing. Epic E1.6 stays `in progress`. Epics, features and milestones have no status cell of their own: their status is derived from their stories (rule below).
 
 **Tasks by milestone.**
 
@@ -194,12 +194,12 @@ Counted by script from the tables in this document, first on 16 Dec 2026 and aga
 |---|---|---|---|---|---|---|
 | M0 | 0 | 3 | 0 | 32 | 0 | 35 |
 | M1 | 0 | 8 | 0 | 136 | 13 | 157 |
-| M2 | 0 | 2 | 1 | 73 | 0 | 76 |
+| M2 | 0 | 2 | 1 | 81 | 0 | 84 |
 | M3 | 0 | 0 | 0 | 58 | 1 | 59 |
 | M4 | 0 | 0 | 0 | 18 | 0 | 18 |
 | M5 | 0 | 8 | 0 | 56 | 3 | 67 |
 | M6 | 0 | 0 | 0 | 1 | 3 | 4 |
-| **All** | 0 | 21 | 1 | 374 | 20 | 416 |
+| **All** | 0 | 21 | 1 | 382 | 20 | 424 |
 
 **All levels.**
 
@@ -208,8 +208,8 @@ Counted by script from the tables in this document, first on 16 Dec 2026 and aga
 | Milestones | 0 | 0 | 4 | 3 | 0 | 7 |
 | Epics | 0 | 0 | 9 | 17 | 0 | 26 |
 | Features | 0 | 2 | 14 | 70 | 2 | 88 |
-| Stories | 0 | 2 | 14 | 110 | 4 | 130 |
-| Tasks | 0 | 21 | 1 | 374 | 20 | 416 |
+| Stories | 0 | 2 | 14 | 111 | 4 | 131 |
+| Tasks | 0 | 21 | 1 | 382 | 20 | 424 |
 
 **How the statuses are decided.**
 
@@ -2427,7 +2427,7 @@ Then all 29 sounds, C01 - D03 and the song render bit-identical, and the new A01
 |---|---|
 | **Goal** | Everything a keyboard player touches: the matrix router, the Easel-style keyboard, the screen, the mascot. |
 | **Exit criteria** | Routes toggle from the pads; the keyboard mode works; every page draws in the house layout; FOCUS reaches every control. |
-| **Status (16 Dec 2026)** | in progress. 20 of 23 stories done, 3 in progress, 0 ready, 0 deferred. 73 of 76 tasks done (recounted 18 Dec 2026 by script, after F2.4.2). |
+| **Status (16 Dec 2026)** | in progress. 21 of 24 stories done, 3 in progress, 0 ready, 0 deferred. 81 of 84 tasks done (recounted 18 Dec 2026 by script, after S2.4.2.4). |
 
 #### E2.1 · Matrix router
 
@@ -3213,7 +3213,7 @@ Then build/gen/rp_art_data.c is made from data/art/possum and built in
 
 | Domain | Type | Priority | Risk | Verification | Status |
 |---|---|---|---|---|---|
-| ART | usability | Must | M | demo | in progress |
+| ART | usability | Must | M | demo | done |
 
 **Story.** As the owner, I want the opossum seen from a raised, isometric point of view and its open mouth drawn as the pale flesh it is, without the dark red patch, so that the mascot looks like the animal and has depth.
 
@@ -3237,7 +3237,7 @@ Then the opossum is seen from above, its snout to the lower left, both ears and 
   And the owner accepts it (OI-44)
 ```
 
-**Evidence (18 Dec 2026).** `art/preview/` (made by `art/build-preview.sh` and `art/previews.py`); `art.py check` (the mouth opens monotonically; the keep-out holds in every frame); `sh tests/a11y/flash-check.sh` PASSED with the mouth boxes moved onto the new gape; 41 manual screenshots and the phone shots regenerated. Owner acceptance pending (OI-44).
+**Evidence (18 Dec 2026).** `art/preview/` (made by `art/build-preview.sh` and `art/previews.py`); `art.py check` (the mouth opens monotonically; the keep-out holds in every frame); `sh tests/a11y/flash-check.sh` PASSED with the mouth boxes moved onto the new gape; 41 manual screenshots and the phone shots regenerated. The owner looked at it on 18 Dec 2026 and named changes, which S2.4.2.4 carries; this story is done as a step, and acceptance of the drawing moves to S2.4.2.4 (OI-44).
 
 | Task | What | Domain | Owner | Verification | Status |
 |---|---|---|---|---|---|
@@ -3247,7 +3247,49 @@ Then the opossum is seen from above, its snout to the lower left, both ears and 
 | T2.4.2.3.d | The palette loses the dark maw-red and gains three flesh pinks (`art.txt`); `art.py` gains a `teeth` instruction (a row of teeth along a gum line) | ART | ART | unit test | done |
 | T2.4.2.3.e | Move the flash check's mouth boxes onto the new gape; keep the LPG label clear | ART | ART | scripted wasmtest | done |
 | T2.4.2.3.f | Regenerate the manual's screenshots, the phone player's shots and copy of the firmware; commit the preview script (`art/previews.py`) | ART | ART | scripted wasmtest | done |
-| T2.4.2.3.g | The owner looks at `art/preview/` and accepts the second drawing, or names changes | ART | OWNER | demo | ready |
+| T2.4.2.3.g | The owner looks at `art/preview/` and accepts the second drawing, or names changes. Done 18 Dec 2026: changes named (S2.4.2.4) | ART | OWNER | demo | done |
+
+###### S2.4.2.4 · Clearly from above, nothing behind the open mouth
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| ART | usability | Must | M | demo | in progress |
+
+**Story.** As the owner, I want the camera unmistakably above the opossum and the open mouth see-through, so that I look into the mouth, onto the tongue and the teeth, and the panel shows between the jaws instead of a coloured patch.
+
+The owner, 18 Dec 2026, after seeing the second drawing: "Push it further and make it so there's no background where the mouth opens I want to see inside the mouth if you can't do no background then match the red". Our reading (ADR 0027, second addendum): *push it further* is the view: the camera about 40 degrees above the horizon and turned 45 degrees, the top of the skull the largest shape; *no background where the mouth opens* is that the space between the jaws is not filled at all (transparent pixels, so the red panel or the dark ground shows), and the inside of the mouth is drawn on the jaws themselves; the fallback, the panel's red as a fill, was not needed.
+
+**Requirements.**
+
+- **REQ-ART-008** (usability, Must, demo): When the mouth is open, the space between the upper and lower jaw shall be see-through (nothing drawn; the ground shows), growing monotonically with the mood; the inside of the mouth shall be drawn on the jaws: on the lower jaw the tongue in its trough and the lower teeth with their canines, on the upper jaw the gum and the upper teeth, with at most a thin strip of cheek at the hinge. The lower jaw shall be a separate shape with an ink outline that reads on RPC_PANEL and RPC_BG at 32 px and at 88 px.
+
+**Also verifies.** REQ-ART-001, REQ-ART-002, REQ-ART-004, REQ-ART-006, REQ-ART-007, NFR-A11Y-003, NFR-A11Y-010
+
+**Acceptance criteria.**
+
+```gherkin
+Given the PLAY page and the header, at mood 0, 0.5 and 1, on the red panel and the dark ground
+When the owner looks at art/preview/mascot-sweep.png, mascot-in-ui.png, icon-240.png, before-after.png and mouth-proof.png
+Then the opossum is seen from above within a second: the top of the skull, both eyes, both ears, the snout to the lower left
+  And between the open jaws the ground shows (bright green in mouth-proof.png), at 32 px, at 88 px and in the icon
+  And the tongue and the lower teeth sit on the lower jaw, the upper teeth hang from the upper lip
+  And the see-through gap grows monotonically with the mood (art.py check)
+  And the flash check passes in MOTION FULL and CALM, and no frame draws over the LPG mode label
+  And the owner accepts it (OI-44)
+```
+
+**Evidence (18 Dec 2026).** `art/preview/` including `mouth-proof.png` (made by `art/build-preview.sh` and `art/previews.py`); `art.py check` (the mouth colours and the see-through gap grow monotonically at both sizes; the keep-out holds in every frame); `sh tests/a11y/flash-check.sh` PASSED with the mouth boxes moved onto the new gape; the manual screenshots and the phone shots regenerated. Owner acceptance pending (OI-44).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T2.4.2.4.a | Redraw the 88 px opossum from a camera about 40 degrees up and 45 degrees turned (`possum-88.txt`): the skull's top plane laid out on the two iso axes, both full eyes, both ears as cups, the dark crown wedge, the jaw as a separate band | ART | ART | demo | done |
+| T2.4.2.4.b | Redraw the 32 px opossum in the same view (`possum-32.txt`) | ART | ART | demo | done |
+| T2.4.2.4.c | The open mouth see-through: no fill between the jaws; tongue and teeth on the lower jaw, gum and teeth on the upper; regenerate the icon from the new drawing | ART | ART | inspection | done |
+| T2.4.2.4.d | `art.py check` gains a per-size `gap=` box: the see-through pixels between the jaws must grow monotonically | ART | ART | unit test | done |
+| T2.4.2.4.e | Move the flash check's mouth boxes onto the new gape; keep the LPG label clear | ART | ART | scripted wasmtest | done |
+| T2.4.2.4.f | `art/previews.py`: the before-and-after sheet shows all three drawings; a new `mouth-proof.png` on bright green | ART | ART | inspection | done |
+| T2.4.2.4.g | Regenerate the manual's screenshots, the phone player's shots and its copy of the firmware; ADR 0027 second addendum, `notes/art.md`, `docs/CONTENT.md`, the manual | ART | ART | scripted wasmtest | done |
+| T2.4.2.4.h | The owner looks at `art/preview/` and accepts the third drawing, or names changes | ART | OWNER | demo | ready |
 
 ### M3 · The Sequencer
 
@@ -5048,7 +5090,7 @@ Each line of the owner's brief, the requirements that answer it, the stories tha
 | **B03** | Secondary target: a Buchla style low pass gate that replicates a reference recording as closely as possible, slow vactrol | REQ-LPG-001, REQ-LPG-002, REQ-LPG-003, REQ-LPG-004, REQ-LPG-005, REQ-LPG-006, REQ-LPG-007, REQ-LPG-008, REQ-LPG-009, REQ-LPG-010, REQ-LPG-011, REQ-LPG-012, REQ-OSC-013, REQ-OSC-016, REQ-OSC-017, REQ-QA-010, REQ-PLATFORM-006, REQ-MOD-008, NFR-PERF-001, NFR-RT-003, REQ-LPG-013, REQ-LPG-014, REQ-LPG-015 | S1.4.1.1, S1.4.1.2, S1.4.2.1, S1.4.3.1, S1.6.1.1, S1.6.4.1, S1.6.4.2, S1.6.4.3, S1.6.4.4, S1.6.4.6, S1.6.6.1, S1.6.7.1, S1.6.7.2, S2.1.1.2 | listening test, unit test | `test_lpg` (attack, T60, modes, resonance, `test_motm`). The reference was supplied as audio on 17 Dec and measured (`notes/reference-analysis.md`); the open and tail excerpts match within the targets (`notes/acid-tuning.md` 5); the dark section is in progress (T1.6.4.3.g); owner listening test (OI-01). | in progress, owner |
 | **B04** | Sequencer controls as close to a Digitakt as possible, including song mode | REQ-SEQ-001, REQ-SEQ-002, REQ-SEQ-003, REQ-SEQ-004, REQ-SEQ-005, REQ-SEQ-006, REQ-SEQ-007, REQ-SEQ-008, REQ-SEQ-009, REQ-SEQ-010, REQ-SEQ-011, REQ-SEQ-012, REQ-SEQ-013, REQ-SEQ-014, REQ-SEQ-015, REQ-SEQ-016, REQ-SEQ-017, REQ-SEQ-018, REQ-SEQ-019, REQ-SEQ-020, REQ-UI-017, REQ-UI-018, REQ-UI-019, REQ-UI-020, REQ-UI-021, REQ-UI-022, REQ-SEQ-021, REQ-UI-023, NFR-A11Y-001, NFR-A11Y-003, NFR-A11Y-005, NFR-A11Y-011, NFR-A11Y-012, NFR-PERF-003, NFR-RT-004, REQ-SEQ-022, REQ-SEQ-023, REQ-SEQ-024, REQ-UI-029 | S1.6.1.2, S3.1.1.1, S3.1.1.2, S3.1.1.3, S3.1.2.1, S3.1.2.2, S3.1.3.1, S3.1.3.2, S3.1.3.3, S3.1.4.1, S3.2.1.1, S3.2.2.1, S3.2.3.1, S3.2.4.1, S3.3.1.1, S3.3.2.1, S3.4.1.1, S3.4.2.1, S3.4.3.1, S3.4.4.1, S3.4.4.2 | inspection, scripted wasmtest, unit test | `test_seq`, `test_edit`, `test_uiseq` (537 checks), `box-locks.json`, `nopads.json`; 64 steps, locks, conditions, micro timing, retrigs, patterns, song, SURE? / UNDO. | done |
 | **B05** | Screen style in Buchla colours | REQ-UI-001, REQ-UI-007, REQ-UI-008, REQ-UI-009, REQ-UI-010, NFR-A11Y-001, NFR-A11Y-002, NFR-A11Y-006, REQ-UI-026 | S0.2.2.1, S2.3.1.1, S2.3.2.1, S2.3.4.3 | demo, inspection, scripted wasmtest | `ui-tour.json` (30 screenshots), `build/out/fix1`, `fix2`; contrast table 8.2. Owner approval of the look (OI-03). | in progress, owner |
-| **B06** | Mascot: like the Buchla mascot, but an opossum making the open-mouth face | REQ-ART-001, REQ-ART-002, REQ-ART-003, REQ-ART-004, REQ-ART-005, REQ-ART-006, REQ-ART-007, NFR-A11Y-003, NFR-A11Y-010, REQ-QA-009, REQ-UI-025 | S0.3.4.1, S2.3.4.2, S2.4.1.1, S2.4.2.1, S2.4.2.2, S2.4.2.3, S5.4.1.1 | demo, inspection, unit test | `test_art`, `test_art_shipped`, the art guard, `art-sheet.json`, `art-bench.json`, `icon.png` 960 x 540, flash-check PASSED; redrawn true to life from data 18 Dec (ADR 0027), accepted (OI-43); redrawn from above with a pale mouth the same day (S2.4.2.3). Owner acceptance of the second drawing (OI-44) and the icon text (OI-12). | in progress, owner |
+| **B06** | Mascot: like the Buchla mascot, but an opossum making the open-mouth face | REQ-ART-001, REQ-ART-002, REQ-ART-003, REQ-ART-004, REQ-ART-005, REQ-ART-006, REQ-ART-007, REQ-ART-008, NFR-A11Y-003, NFR-A11Y-010, REQ-QA-009, REQ-UI-025 | S0.3.4.1, S2.3.4.2, S2.4.1.1, S2.4.2.1, S2.4.2.2, S2.4.2.3, S2.4.2.4, S5.4.1.1 | demo, inspection, unit test | `test_art`, `test_art_shipped`, the art guard, `art-sheet.json`, `art-bench.json`, `icon.png` 960 x 540, flash-check PASSED; redrawn true to life from data 18 Dec (ADR 0027), accepted (OI-43); redrawn from above with a pale mouth the same day (S2.4.2.3), then a third time, clearly from above with a see-through mouth (S2.4.2.4). Owner acceptance of the third drawing (OI-44) and the icon text (OI-12). | in progress, owner |
 | **B07** | An SRS using milestones > epics > features > stories > tasks, using a taxonomy | REQ-DOCS-001, REQ-DOCS-002, NFR-DOC-001 | S0.4.1.1 | inspection | This document and `docs/TAXONOMY.md`; roll-up counted by script (7.2). | done |
 | **B08** | Leverage the Microsoft ISE Engineering Fundamentals Playbook | REQ-QA-002, REQ-QA-003, REQ-QA-004, REQ-DOCS-003, REQ-DOCS-004, REQ-DOCS-009, NFR-PERF-002, REQ-QA-007, REQ-QA-008 | S0.3.1.1, S0.3.2.1, S0.3.3.1, S0.4.2.1, S5.2.3.1, S5.2.3.2, S5.3.2.1 | inspection, scripted wasmtest, unit test, vibe-check | `docs/playbook/` (adopted, adapted, skipped), ADR 0001 - 0021, `playbook/retrospective.md`, two independent reviews. CI never ran (OI-16); the playbook itself could not be opened (OI-25). | done |
 | **B09** | Effects: only a spring reverb (Buchla) and an LA-2A compressor clone | REQ-FX-001, REQ-FX-002, REQ-FX-003, REQ-FX-004, REQ-FX-005, REQ-FX-006, REQ-FX-007, REQ-FX-008, REQ-UI-024, REQ-PLATFORM-009, NFR-PERF-001, NFR-RT-001, NFR-RT-003 | S4.1.1.1, S4.1.2.1, S4.2.1.1, S4.2.2.1, S4.2.3.1, S4.3.1.1, S4.3.2.1 | inspection, scripted wasmtest, unit test | `test_spring` (RT60 within 2 %), `test_comp`, `rp.h` / `rp_fx_params.c` inspection: nine effect parameters, two effects. Not heard yet (OI-18). | done, listening by owner |
@@ -5067,7 +5109,7 @@ Each line of the owner's brief, the requirements that answer it, the stories tha
 
 ## 11. Open issues and validation
 
-Things the swarm cannot close alone. The first table is open (16 Dec 2026, 23 issues; OI-01 and OI-02 updated, and OI-30 to OI-37 added, 17 Dec: 31 open; OI-35 closed and OI-38 added later that day: 31 open; OI-34 closed when LANTERN was removed: 30 open; OI-39 and OI-40 added when MOTM FULL became the demo (ADR 0025): 32 open; OI-40 closed and OI-41, OI-42 added when the content became data (ADR 0026): 33 open; OI-43 added when the mascot was redrawn from data (ADR 0027): 34 open; OI-43 closed and OI-44 added when it was redrawn from above with a pale mouth (S2.4.2.3): 34 open); the second is closed with its evidence. Each open issue says what, why it matters, what is needed and who.
+Things the swarm cannot close alone. The first table is open (16 Dec 2026, 23 issues; OI-01 and OI-02 updated, and OI-30 to OI-37 added, 17 Dec: 31 open; OI-35 closed and OI-38 added later that day: 31 open; OI-34 closed when LANTERN was removed: 30 open; OI-39 and OI-40 added when MOTM FULL became the demo (ADR 0025): 32 open; OI-40 closed and OI-41, OI-42 added when the content became data (ADR 0026): 33 open; OI-43 added when the mascot was redrawn from data (ADR 0027): 34 open; OI-43 closed and OI-44 added when it was redrawn from above with a pale mouth (S2.4.2.3): 34 open; OI-44 widened to the third drawing (S2.4.2.4): 34 open); the second is closed with its evidence. Each open issue says what, why it matters, what is needed and who.
 
 ### 11.1 Open
 
@@ -5107,7 +5149,7 @@ Things the swarm cannot close alone. The first table is open (16 Dec 2026, 23 is
 | OI-41 | **Test stubs still build content in C.** `tests/stubs/stub_factory.c` (the skeleton build and `test_store`), `tests/stubs_uiseq/stub_factory.c` (UI-SEQ's page test), `tests/stubs_ui/stub_engine.c`, `tests/native/stub_voice_for_seq.c` and `stub_seq_for_voice.c` stand in for `rp_factory.c` with patterns, kits and settings written in C. | `CLAUDE.md` rule 1: tests build their inputs from fixtures. These stubs are older than the rule. | Replace each stub's content with a fixture folder loaded by the real `rp_factory.c` (as `tests/native/run.sh` does), or record why a stub must stay. | Integrator | NFR-MAINT-003, ADR 0026 |
 | OI-42 | **Values still in code that may be configuration.** (a) A new trig's note, velocity and length (60, 100, 4) in `rp_edit.c`; (b) the arpeggiator's fixed velocity (0.8) in `rp_keys.c`; (c) each parameter's `.def` in `rp_params.c` / `rp_fx_params.c` (the DAW's reset value and the value a parameter appended later loads with, ADR 0012; one comment there still says "demo"); (d) `rp.h` still describes `rp_factory_load()` and `rp_pattern_init()` as building content (not changed: `rp.h` is the contract). | Each may be editing behaviour or protocol rather than content; the owner rules what is content (`CLAUDE.md` rule 1). | Decide per item; move what is content into `data/factory` (a new line in `blank.txt` or `project.txt`), correct the `rp.h` comments. | Owner decides; SEQ, VOICE, integrator | ADR 0026, `docs/CONTENT.md` |
 | OI-43 | **CLOSED 18 Dec 2026 – the owner looked at the new mascot and accepted it, and asked for the mouth to open all the way.** The mouth is now scaled (`rpui_mouth`, `RPUI_GAPE_PANEL` 0.50, `RPUI_GAPE_HEADER` 0.25 in rp_ui.h) so loud notes reach the full gape; in MOTION CALM the playing pose is the full gape, held still. Was: **Accept the new mascot.** At the owner's request (18 Dec 2026, "more true to life and gritty") the cartoon was replaced by a three-quarter view of a hissing opossum in rough ink, drawn as data (ADR 0027), in the header (32 px), on the PLAY panel (88 px) and in the icon. Not derived from the reference photograph. Known shortfalls: at 32 px the teeth are a dotted row and the eye one dark dash; at 88 px the fur reads partly as noise, the lower jaw is shortened to keep the LPG label clear; in the shipping UI the mood reached 0.6 (panel) and 0.3 (header) at most in our runs, so the full gape is rarely seen. | `CLAUDE.md` rule 3: what a user meets by default is done only when the owner accepts it. | Look at `art/preview/mascot-sweep.png`, `mascot-in-ui.png`, `icon-240.png`, `before-after.png`; accept, or name changes (the drawings are text in `data/art/possum/`). Also say whether the mood should reach the full gape more often (a UI mapping, not the art). | Owner | S2.4.2.1, ADR 0027 |
-| OI-44 | **Accept the second drawing of the mascot.** At the owner's request (18 Dec 2026, "Can we remove the dark red patch behind the mascots mouth and switch to isometric point of view") the opossum is redrawn from a raised three-quarter camera (about 30 degrees up, turned about 45 degrees: the top of the skull, both eyes and both ears visible, the snout and the dropping jaw to the lower left), and the open mouth is pale flesh pink instead of the dark red mass, at 32 px, at 88 px and in the icon (ADR 0027, addendum). Our reading of "isometric" is that camera, drawn as a real animal in rough ink, not a tiled game sprite. Known shortfalls: the view reads as "from above and in front" more than strictly isometric; at 32 px the open mouth is a pink wedge with a white edge of teeth and reads less boldly than the old dark maw did; at 88 px the far row of lower teeth is a dotted line. | `CLAUDE.md` rule 3: what a user meets by default is done only when the owner accepts it. | Look at `art/preview/mascot-sweep.png`, `mascot-in-ui.png`, `icon-240.png`, `before-after.png` (the first drawing beside the second); accept, or name changes (the drawings are text in `data/art/possum/`). | Owner | S2.4.2.3, ADR 0027 |
+| OI-44 | **Accept the third drawing of the mascot.** The owner asked on 18 Dec 2026 for an isometric view without the dark red patch ("Can we remove the dark red patch behind the mascots mouth and switch to isometric point of view", S2.4.2.3), looked at that second drawing and asked: "Push it further and make it so there's no background where the mouth opens I want to see inside the mouth if you can't do no background then match the red" (S2.4.2.4). The third drawing, at 32 px, 88 px and in the icon (ADR 0027, second addendum): the camera about 40 degrees above and 45 degrees turned, the top of the skull the largest shape, both full eyes, both ears as leathery cups, a dark wedge of fur on the crown; the space between the open jaws is see-through (no fill; the panel shows), with the tongue and lower teeth on the lower jaw and the gum and upper teeth on the upper. The red-fill fallback was not needed. Known shortfalls: at full gape the lower jaw can read as a pink bar more than a jaw; the chin is squarish at icon size; at 32 px the face carries grey stripes of shade, and the gap is a few pixels (27 at full gape). | `CLAUDE.md` rule 3: what a user meets by default is done only when the owner accepts it. | Look at `art/preview/mascot-sweep.png`, `mascot-in-ui.png`, `icon-240.png`, `before-after.png` (all three drawings) and `mouth-proof.png` (the gap on green); accept, or name changes (the drawings are text in `data/art/possum/`). | Owner | S2.4.2.4, S2.4.2.3, ADR 0027 |
 
 ### 11.2 Closed
 
@@ -5160,7 +5202,8 @@ All functional requirements by domain. The Status column is the status of the re
 | REQ-ART-004 | The mascot shall be a true-to-life, gritty drawing of a Virginia opossum hissing in three-quarter view, authored at 32 and 88 px and drawn large in the icon. | usability | Must | demo | S2.4.2.1 | B06 | done |
 | REQ-ART-005 | The mascot shall be authored as data under `data/art/`, rasterised at build time into a generated table, drawn by a blitter with no picture in it, and guarded in the test gate. | maintainability | Must | unit test | S2.4.2.2 | B06 | done |
 | REQ-ART-006 | At no mood shall the mascot cover the text beside it; its silhouette shall read on RPC_PANEL and RPC_BG. | accessibility | Must | scripted wasmtest | S2.4.2.1 | B06, B16 | in progress |
-| REQ-ART-007 | The mascot shall be seen from a raised three-quarter (isometric) camera, the snout to the lower left, and its open mouth shall be pale flesh pink with no dark mass, reading as open at 32 px on both grounds. | usability | Must | demo | S2.4.2.3 | B06 | in progress |
+| REQ-ART-007 | The mascot shall be seen from a raised three-quarter (isometric) camera, the snout to the lower left, and its open mouth shall be pale flesh pink with no dark mass, reading as open at 32 px on both grounds. | usability | Must | demo | S2.4.2.3, S2.4.2.4 | B06 | in progress |
+| REQ-ART-008 | The space between the open jaws shall be see-through and grow monotonically with the mood; the inside of the mouth shall be drawn on the jaws; the lower jaw shall be a separate outlined shape that reads on both grounds at 32 and 88 px. | usability | Must | demo | S2.4.2.4 | B06 | in progress |
 
 ### REQ-DOCS
 

@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| Status | accepted (the owner asked for the redraw and accepted the first drawing, SRS OI-43; the second drawing, from above with a pale mouth, awaits acceptance, SRS OI-44; see the addendum) |
+| Status | accepted (the owner asked for the redraw and accepted the first drawing, SRS OI-43; the owner looked at the second drawing, from above with a pale mouth, and asked for changes; the third drawing, clearly from above with a see-through mouth, awaits acceptance, SRS OI-44; see the two addenda) |
 | Date | 2026-12-18 |
 | Deciders | Owner ("The mascot should look more true to life and gritty"; CLAUDE.md rule 1); ART |
 | Relates to | CLAUDE.md rules 1 to 3; ADR 0014, ADR 0018, ADR 0026; SRS F2.4.2 (S2.4.2.1 to S2.4.2.3), REQ-ART-004 to REQ-ART-007, OI-43, OI-44; `rp_art.h`, `rp_mascot.c`, `data/art/possum/`, `tools/art/`, `tests/fixtures/art/`, `docs/CONTENT.md` |
@@ -84,3 +84,26 @@ The old mascot was a front-on cartoon: six flat colours, a round head, written a
 
 **Alternatives considered.** A true isometric projection of a 3D model (rejected: no model and no 3D tooling within the standard-library build; and an exact 2:1 projection reads as a game sprite, not as the gritty animal the owner asked for in the first place); a ground tile or cast shadow under the head (rejected: it would add a shape the UI's boxes cut through and that reads on neither ground); keeping a small dark throat accent at the hinge (not needed: the mid pink fold reads at both sizes without it).
 
+## Addendum, 18 Dec 2026 – clearly from above, nothing behind the open mouth
+
+**The owner's words.** After seeing the second drawing: "Push it further and make it so there's no background where the mouth opens I want to see inside the mouth if you can't do no background then match the red".
+
+**Our reading** (an interpretation; the owner confirms or corrects it, SRS OI-44):
+
+1. *Push it further* is the view. The second drawing read as a side view tilted a little, with the far eye a slit. Now the camera is about 40 degrees above the horizon and turned 45 degrees. The top plane of the head is the largest shape: a broad wedge of skull, laid out on the two isometric axes (snout axis (-0.866, 0.5), lateral axis (0.866, 0.5)), narrowing to the snout, which points to the lower left. The nose pad is seen from above and in front. Both eyes are full eyes on the two sides of the skull; both ears are leathery cups on its back corners; a dark wedge of fur runs over the crown between them, against the pale face. The back and shoulders recede to the upper right.
+2. *No background where the mouth opens* is that the space between the jaws is not filled at all: those pixels are transparent, so the red panel (or the dark ground) shows through. *I want to see inside the mouth* is drawn on the jaws themselves, as seen from above: on the lower jaw, which hangs open toward the viewer as a separate shape with an ink outline, the pale trough, the tongue (with a darker pink edge) and the U of lower teeth with canines; on the upper jaw a thin strip of pink gum and the upper teeth hanging from the lip, bone white with ink edges. A thin strip of cheek skin at the hinge (`mouthshade`) closes the corner. Transparency works at every size, so the fallback, *match the red* (a fill in exactly `RPC_PANEL`), was not needed and is not used.
+
+**What changed.**
+
+| | |
+|---|---|
+| Drawings | `possum-88.txt` and `possum-32.txt` redrawn in the new view (the 32 px one its own simplified drawing: the white face wedge, two black ear cups, two eye dots, a pink nose, the lower jaw with a white tooth edge and the pink tongue); `icon.txt` unchanged, it places the new 88 px drawing |
+| Motion | the head lifts up to 12 degrees; the jaw is a band from the hinge to the chin that turns from 4 to 38 degrees (88 px; 4 to 42 at 32 px) and whose near rim drops with the mood, so the gap opens like a drawer, in 16 and 10 frames |
+| Tool | `art.py` gains a per-size `gap=x0,y0,x1,y1` option in the manifest: `check` counts the see-through pixels in that box in every frame and fails unless they grow monotonically (88 px: 0 to 260; 32 px: 0 to 27). The older check, that the mouth's colours grow monotonically, still holds |
+| Flash check | the mouth boxes moved onto the new gape: PLAY (382, 120, 406, 144) to (387, 124, 411, 148), header (445, 18, 455, 28) to (450, 16, 460, 26); limits unchanged; both pass (MOTION FULL: ranges 26.7 and 46.8; CALM: 40.7 and 46.8, one step each; no cycles) |
+| Size | `.wasm` 1 333 555 to 1 331 249 bytes (-2 306; the pixel table is about 68 kB) |
+| Previews | `before-after.png` shows all three drawings; new `mouth-proof.png` shows moods 0.5 and 1 at both sizes on bright green, where the green between the jaws is the proof that nothing is drawn there |
+
+**Consequences.** The rules of this ADR are unchanged (the art is data, the blitter is generic, the guard holds). Because the gap is the ground, the mouth's luminance swing depends on the ground: on the red panel it is smaller than the pale mouth's was, and the flash boxes were moved to where the jaw and teeth swing most. Until the owner accepts the third drawing, S2.4.2.4 stays in progress (CLAUDE.md rule 3).
+
+**Alternatives considered.** Filling the gap with `RPC_PANEL` red (the owner's fallback; rejected because transparency works, and a fill matches only one of the two grounds the mascot stands on); a 3D hinge (projecting the jaw's turn through the camera; tried and removed: at these sizes it did not open a gap and added code); deriving any of it from the owner's photograph (rejected as before: rights unknown, it was looked at for anatomy only).

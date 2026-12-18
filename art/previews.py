@@ -3,11 +3,13 @@
 # THE RED PANEL – art/previews.py: the owner's preview pictures of the mascot (notes/art.md). A dev tool: it needs
 # Pillow (as tests/a11y/flash_check.py does), node and a built firmware; nothing in the build or CI runs it.
 #
-#   python3 art/previews.py [--before <git revision>] [<out folder>]      (default: art/preview)
+#   python3 art/previews.py [--before <rev>[,<rev>…]] [<out folder>]      (default: art/preview)
 #
 # writes
-#   before-after.png  an earlier drawing (from git, default: the first accepted drawing) beside the current one: both
-#                     sizes (88, 32), moods 0 / 0.5 / 1, on RPC_PANEL and RPC_BG, at 1x and enlarged
+#   before-after.png  earlier drawings (from git; default: the first and the second drawing) beside the current one:
+#                     both sizes (88, 32), moods 0 / 0.5 / 1, on RPC_PANEL and RPC_BG, at 1x and enlarged
+#   mouth-proof.png   the current drawing at moods 0.5 and 1, both sizes, on a loud green ground at 1x and enlarged:
+#                     the gap between the jaws is see-through, so the green shows there
 #   mascot-in-ui.png  real screens of build/red-panel.wasm (sdk/tools/wasmtest.mjs): PLAY idle (mood 0), the demo
 #                     playing in MOTION FULL at the shot whose panel mascot is nearest mood 0.5, and the demo in
 #                     MOTION CALM (the playing pose: the full gape); the header and the panel enlarged below each.
@@ -21,7 +23,8 @@ sys.path.insert(0, os.path.join(ROOT, "tools", "art"))
 import art                                         # noqa: E402  (the art tool: the frames, the palette)
 from PIL import Image, ImageDraw                   # noqa: E402
 
-BEFORE = "5966cfd"           # the first drawing the owner accepted (side view, ADR 0027); --before overrides
+BEFORE = "5966cfd,15a4038"   # the first drawing (side view) and the second (raised view, pale mouth); --before overrides
+PROOF = (0x20, 0xF0, 0x20)   # mouth-proof.png's ground: a green that is nowhere in the palette
 WASM = os.path.join(ROOT, "build", "red-panel.wasm")
 WASMTEST = os.path.join(ROOT, "sdk", "tools", "wasmtest.mjs")
 PANEL_AT, HEADER_AT = (374, 100, 88), (442, 2, 32)  # where the UI draws the mascot (rp_ui_pages.c, rp_ui.c)
@@ -92,15 +95,26 @@ def column(m, sizes, grounds, title):
     return out
 
 
-def before_after(out, rev):
+def before_after(out, revs):
     grounds = [rgb(art.ui_colour("RPC_PANEL")), rgb(art.ui_colour("RPC_BG"))]
-    mb, sb = build_rev(rev)
+    cols = []
+    for i, rev in enumerate(revs):
+        mb, sb = build_rev(rev)
+        cols.append(column(mb, sb, grounds, "%d. git %s%s" % (i + 1, rev, ": moods 0 / 0.5 / 1, enlarged, then 1x; 88 px, then 32 px; red, dark" if i == 0 else "")))
     ma, sa = art.build_all(art.DATA)
-    a = column(mb, sb, grounds, "BEFORE (%s): moods 0 / 0.5 / 1, enlarged, then 1x; 88 px, then 32 px; red, dark" % rev)
-    b = column(ma, sa, grounds, "AFTER (this checkout): the same sizes, moods and grounds")
-    img = Image.new("RGB", (a.width + b.width + 30, max(a.height, b.height) + 10), GREY)
-    img.paste(a, (5, 5)); img.paste(b, (a.width + 25, 5))
+    cols.append(column(ma, sa, grounds, "%d. this checkout" % (len(revs) + 1)))
+    img = Image.new("RGB", (sum(c.width for c in cols) + 20 * len(cols) + 10, max(c.height for c in cols) + 10), GREY)
+    x = 5
+    for c in cols:
+        img.paste(c, (x, 5)); x += c.width + 20
     img.save(os.path.join(out, "before-after.png"))
+
+
+def mouth_proof(out):
+    m, sizes = art.build_all(art.DATA)
+    img = column(m, sizes, [PROOF], "the open mouth on green: moods 0 / 0.5 / 1, enlarged, then 1x; 88 px, then 32 px. "
+                 "Green between the jaws = see-through")
+    img.save(os.path.join(out, "mouth-proof.png"))
 
 
 # ---- real screens --------------------------------------------------------------------------------------------------
@@ -174,15 +188,16 @@ def icon_240(out):
 
 
 def main(a):
-    rev = BEFORE
+    revs = BEFORE
     if "--before" in a:
-        i = a.index("--before"); rev = a[i + 1]; del a[i:i + 2]
+        i = a.index("--before"); revs = a[i + 1]; del a[i:i + 2]
     out = os.path.abspath(a[0]) if a else os.path.join(ROOT, "art", "preview")
     os.makedirs(out, exist_ok=True)
-    before_after(out, rev)
+    before_after(out, revs.split(","))
+    mouth_proof(out)
     in_ui(out)
     icon_240(out)
-    print("art: before-after.png, mascot-in-ui.png, icon-240.png in %s" % os.path.relpath(out, ROOT))
+    print("art: before-after.png, mouth-proof.png, mascot-in-ui.png, icon-240.png in %s" % os.path.relpath(out, ROOT))
     return 0
 
 

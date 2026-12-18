@@ -9,7 +9,8 @@
 #   python3 tools/art/art.py icon [--data <folder>] [--out <file.png>]
 #        the hub tile (960 x 540) from the same data: icon.txt places the same drawing at a large size
 #   python3 tools/art/art.py check
-#        the guard's half: the data builds twice to the same bytes, the mouth opens monotonically over the frames, and
+#        the guard's half: the data builds twice to the same bytes, the mouth opens monotonically over the frames (its
+#        inside grows, and the see-through gap between the jaws grows where the manifest names a gap box), and
 #        firmware/red-panel/icon.png holds exactly the pixels the data gives
 #   python3 tools/art/art.py preview <out-folder>
 #        PNG sheets for the eye: every frame of every size on RPC_PANEL and RPC_BG, at 1x and 4x
@@ -105,7 +106,10 @@ def read_manifest(folder):
             o = kv(t[2:], where)
             s = {"h": int(t[1]), "frames": int(o.get("frames", 1)), "draw": o.get("draw"),
                  "ss": int(o.get("supersample", 4)), "detail": float(o.get("detail", 1)), "where": where,
-                 "keepout": [tuple(float(v) for v in k.split(",")) for k in o.get("keepout", "").split(";") if k]}
+                 "keepout": [tuple(float(v) for v in k.split(",")) for k in o.get("keepout", "").split(";") if k],
+                 "gap": tuple(float(v) for v in o["gap"].split(",")) if "gap" in o else None}
+            if s["gap"] is not None and len(s["gap"]) != 4:
+                fail(where, "gap=<x0>,<y0>,<x1>,<y1> in drawing units")
             if any(len(k) != 4 for k in s["keepout"]):
                 fail(where, "keepout=<x0>,<y0>,<x1>,<y1>[;…] in drawing units")
             if not s["draw"]:
@@ -686,7 +690,7 @@ def build_all(folder):
         if w > 255:
             fail(s["where"], "too wide for the packed format (255 px)")
         frames = [render_frame(dr, w, s["h"], s["ss"], mo, s["detail"]) for mo in frame_moods(s["frames"])]
-        sizes.append({"h": s["h"], "w": w, "frames": frames, "keepout": s["keepout"]})
+        sizes.append({"h": s["h"], "w": w, "frames": frames, "keepout": s["keepout"], "gap": s["gap"]})
     return m, sizes
 
 
@@ -899,6 +903,17 @@ def cmd_check(data=DATA):
         print("%s art: h=%d, the mouth (colours %s) opens monotonically over %d frames: %s" %
               ("ok  " if ok else "FAIL", s["h"], ",".join(mouth) or "-", len(ms), " ".join(str(v) for v in ms)))
         bad += 0 if ok else 1
+    for s in sizes:                     # the open gap between the jaws: transparent pixels in the gap box must grow
+        if s["gap"]:
+            k = s["h"] / UNITS
+            x0, y0, x1, y1 = s["gap"]
+            X0, Y0, X1, Y1 = int(x0 * k), int(y0 * k), int(math.ceil(x1 * k)), int(math.ceil(y1 * k))
+            gs = [sum(1 for y in range(Y0, min(Y1, s["h"])) for x in range(X0, min(X1, s["w"])) if f[y][x] == 0)
+                  for f in s["frames"]]
+            ok = all(gs[i + 1] >= gs[i] for i in range(len(gs) - 1)) and (len(gs) == 1 or gs[-1] > gs[0])
+            print("%s art: h=%d, the gap between the jaws (see-through pixels in %g,%g..%g,%g) opens monotonically: %s" %
+                  ("ok  " if ok else "FAIL", s["h"], x0, y0, x1, y1, " ".join(str(v) for v in gs)))
+            bad += 0 if ok else 1
     for s in sizes:
         for (x0, y0, x1, y1) in s["keepout"]:
             k = s["h"] / UNITS
