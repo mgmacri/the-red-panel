@@ -4,11 +4,11 @@
 >
 > - **What this is.** The requirements for THE RED PANEL, a West Coast synthesiser firmware for the VIBE FM SDK.
 > - **How it is organised.** Milestones > Epics > Features > Stories > Tasks, classified by [`TAXONOMY.md`](TAXONOMY.md).
-> - **Size.** 7 milestones, 26 epics, 87 features, 127 stories, 397 tasks. 185 requirements in section 7,
+> - **Size.** 7 milestones, 26 epics, 87 features, 127 stories, 398 tasks. 185 requirements in section 7,
 >   31 non-functional requirements, 15 constraints (recounted 17 Dec 2026, ADR 0026).
 > - **How to use it.** Find your work by ID in section 7. Check the brief in section 10. Open questions for the owner are
 >   in section 11.
-> - **Status.** Version 0.2, 16 Dec 2026, checked against the repository and the gate. 108 of 127 stories and 356 of 397 tasks are `done`, and 4 stories and 20 tasks are `deferred` (recounted by script 17 Dec 2026 after the factory content became data, ADR 0026, F5.1.4; before that after MOTM FULL became the demo, ADR 0025, F1.6.13; before that after the removal of LANTERN, ADR 0024; before that after the acid / MOTM work, F1.6.4, LANTERN, the dark-range pass, MOTM FULL and the 606-style kit, F1.6.5 to F1.6.8, and the noise source, the function generator, their controls and the rebuilt kit, F1.6.9 to F1.6.12); the rest
+> - **Status.** Version 0.2, 16 Dec 2026, checked against the repository and the gate. 108 of 127 stories and 357 of 398 tasks are `done`, and 4 stories and 20 tasks are `deferred` (recounted by script 17 Dec 2026 after the factory content became data, ADR 0026, F5.1.4; before that after MOTM FULL became the demo, ADR 0025, F1.6.13; before that after the removal of LANTERN, ADR 0024; before that after the acid / MOTM work, F1.6.4, LANTERN, the dark-range pass, MOTM FULL and the 606-style kit, F1.6.5 to F1.6.8, and the noise source, the function generator, their controls and the rebuilt kit, F1.6.9 to F1.6.12); the rest
 >   waits for the owner or is listed in section 11. Nobody has listened to the new content (OI-30), and the owner has not yet accepted MOTM FULL as what PLAY plays (OI-39). The factory content is data since 17 Dec 2026, loaded like a saved project (ADR 0026, F5.1.4; OI-40 closed). Gate: 30 of 30 checks on 17 Dec (`tools/test.sh`, with the content guard and the content export; see 7.2).
 
 | | |
@@ -186,20 +186,20 @@ A dagger (†) marks a number that this SRS set as a target. All other numbers c
 
 ### 7.2 Status roll-up
 
-Counted by script from the tables in this document, first on 16 Dec 2026 and again on 17 Dec 2026 after features F1.6.4 to F1.6.12 and story S5.3.1.2 (the task and story status cells; the 16 Dec table had one M5 task counted as ready that the cell says is done, corrected now). Added on 17 Dec: four features, 12 stories, 36 tasks (F1.6.5 to F1.6.8 and S5.3.1.2), 14 requirements; then four features, 10 stories, 29 tasks and 15 requirements (F1.6.9 to F1.6.12, the noise source, the function generator, their controls and the rebuilt kit). Changed on 17 Dec, recounted: LANTERN removed at the owner's request (ADR 0024), so feature F1.6.5, its 3 stories and its 9 tasks are `deferred`; two tasks added (T1.6.7.3.e, T5.3.1.2.e). Changed again on 17 Dec, recounted by script: MOTM FULL became the demo (ADR 0025), so feature F1.6.13 adds one story and six tasks, and four tasks that wrote the removed demo patterns are `deferred` (T1.6.3.1.d, T1.6.3.2.c, T1.6.3.2.e, T1.6.4.4.b). Changed again on 17 Dec, recounted by script: the factory content became data (ADR 0026), so feature F5.1.4 adds two stories (`done`), 13 tasks (`done`) and four requirements (REQ-PLATFORM-024 to 027), section 8 adds NFR-MAINT-001 to 003, and T1.6.13.1.f is `done`. Epic E1.6 stays `in progress`. Epics, features and milestones have no status cell of their own: their status is derived from their stories (rule below).
+Counted by script from the tables in this document, first on 16 Dec 2026 and again on 17 Dec 2026 after features F1.6.4 to F1.6.12 and story S5.3.1.2 (the task and story status cells; the 16 Dec table had one M5 task counted as ready that the cell says is done, corrected now). Added on 17 Dec: four features, 12 stories, 36 tasks (F1.6.5 to F1.6.8 and S5.3.1.2), 14 requirements; then four features, 10 stories, 29 tasks and 15 requirements (F1.6.9 to F1.6.12, the noise source, the function generator, their controls and the rebuilt kit). Changed on 17 Dec, recounted: LANTERN removed at the owner's request (ADR 0024), so feature F1.6.5, its 3 stories and its 9 tasks are `deferred`; two tasks added (T1.6.7.3.e, T5.3.1.2.e). Changed again on 17 Dec, recounted by script: MOTM FULL became the demo (ADR 0025), so feature F1.6.13 adds one story and six tasks, and four tasks that wrote the removed demo patterns are `deferred` (T1.6.3.1.d, T1.6.3.2.c, T1.6.3.2.e, T1.6.4.4.b). Changed again on 17 Dec, recounted by script: the factory content became data (ADR 0026), so feature F5.1.4 adds two stories (`done`), 13 tasks (`done`) and four requirements (REQ-PLATFORM-024 to 027), section 8 adds NFR-MAINT-001 to 003, and T1.6.13.1.f is `done`. Changed on 18 Dec: T1.6.7.2.d (the velocity refit of MOTM FULL, at the owner's request) added, `done`. Epic E1.6 stays `in progress`. Epics, features and milestones have no status cell of their own: their status is derived from their stories (rule below).
 
 **Tasks by milestone.**
 
 | Milestone | proposed | ready | in progress | done | deferred | Total |
 |---|---|---|---|---|---|---|
 | M0 | 0 | 3 | 0 | 32 | 0 | 35 |
-| M1 | 0 | 8 | 0 | 135 | 13 | 156 |
+| M1 | 0 | 8 | 0 | 136 | 13 | 157 |
 | M2 | 0 | 1 | 1 | 56 | 0 | 58 |
 | M3 | 0 | 0 | 0 | 58 | 1 | 59 |
 | M4 | 0 | 0 | 0 | 18 | 0 | 18 |
 | M5 | 0 | 8 | 0 | 56 | 3 | 67 |
 | M6 | 0 | 0 | 0 | 1 | 3 | 4 |
-| **All** | 0 | 20 | 1 | 356 | 20 | 397 |
+| **All** | 0 | 20 | 1 | 357 | 20 | 398 |
 
 **All levels.**
 
@@ -209,7 +209,7 @@ Counted by script from the tables in this document, first on 16 Dec 2026 and aga
 | Epics | 0 | 0 | 9 | 17 | 0 | 26 |
 | Features | 0 | 2 | 13 | 70 | 2 | 87 |
 | Stories | 0 | 2 | 13 | 108 | 4 | 127 |
-| Tasks | 0 | 20 | 1 | 356 | 20 | 397 |
+| Tasks | 0 | 20 | 1 | 357 | 20 | 398 |
 
 **How the statuses are decided.**
 
@@ -1795,8 +1795,8 @@ Then notes/motm-full.md has a per-bar table of the cutoff (136 Hz to 8.4 kHz), t
 ```gherkin
 Given the chain rendered from row 8 and measured with the same 90th-percentile fit as the reference
 When the cutoff of each bar is compared (three rounds of 0.8 x log-error correction)
-Then the per-bar error is 0.036 oct rms and 0.25 oct at most (bar 34), and 0 of 74 bars are over 0.3 oct
-  And the velocities run from 11 to 123 (amounts 6 to 70)
+Then the per-bar error is 0.036 oct rms and 0.25 oct at most (bar 34), and 0 of 74 bars are over 0.3 oct (superseded 18 Dec 2026: see "Changed 18 Dec 2026" below)
+  And the velocities run from 11 to 123 (amounts 6 to 70) (now 7 to 118, amounts 4 to 67)
   And the dark bars 65 - 67 carry velocities 11 - 24 (amounts 6 - 14)
   And the gate is a bare gate (E.DECAY 0), so velocity changes nothing but the sweep
 Given the three regimes
@@ -1804,7 +1804,33 @@ Then gated bars have trigs only on the ON steps (lengths 1, 2 or 3 steps) with a
   And ping bars have a trig on every step (3/4 step, TUNE 0), and legato bars a trig on every step 1 step long
 ```
 
-**Known miss.** Bar 34 does not open past about 6.5 kHz (median) against 7.7 kHz, with single steps up to 9.5 kHz: the ping regime saturates there.
+**Known miss.** Bar 34 does not open past about 6.5 kHz (median) against 7.7 kHz, with single steps up to 9.5 kHz: the ping regime saturates there. **Resolved 18 Dec 2026:** the 7.7 kHz was the reference's hats read as bass; on the refit's drum-masked reading bar 34 is 7.6 kHz against 7.6 kHz.
+
+**Changed 18 Dec 2026 (velocity refit, at the owner's request; T1.6.7.2.d).** After the engine fix of 18 Dec (4x oversampled gate, half-octave SERIES tables), the old figure no longer held: on the same tool, 0.092 oct rms and 0.56 oct per bar. Per step it was 0.260 oct rms and 1.91 oct at most. Two faults:
+- The bright steps had been fitted while SERIES stopped at 11.6 kHz under their peaks.
+- In the drum bars the estimator read the reference's hats (~11 kHz for the first ~55 ms of a step) as the bass.
+
+The refit uses the estimator in `tools/render/m606.py` (`step_fc2`), the same on both sides:
+- 1/24-octave grid with parabolic refinement;
+- frames that overlap a drum hit's ring dropped;
+- a step counted only where the reference can be read: 526 of 667 trig steps. The others are voice-overs, drum-masked, under the kick band, above 13.5 kHz, or the dark passage. The dark passage is checked by a band-energy ratio instead.
+
+It changes only the `vel` of the bass's existing trigs (`python3 tools/render/m606.py refit`).
+
+```gherkin
+Given the chain rendered with the current engine and the reference, both measured per trig step with step_fc2
+When the closed loop moves each readable step by -0.8 x error / the measured slope (at most 16 per round) until the rms stops improving
+Then the 526 readable steps are 0.027 oct rms and 0.11 oct at most from the reference, none over 0.15 oct (before: 0.260 rms, 1.91 max, 51 over 0.15)
+  And C03 steps 14, 17 and 19 are +0.02, -0.00 and +0.00 oct (before +0.50, +0.49, +0.49); C02 steps 49 and 51 are +0.03 and -0.01
+  And the 92 steps with a borrowed target (readable neighbours, or readable steps of the same brightness) are 0.024 oct rms, 0.09 oct at most from it
+  And the quantisation floor (half a velocity step) is 0.018 oct at 6 - 13 kHz and 0.043 oct at 0.2 - 1 kHz, under both targets (rms 0.05, max 0.2)
+  And 245 of 667 velocities changed, in data/factory/patterns/C01 - D03 only, and nothing else in those files
+  And sounds 0 - 28 and A01 render bit-identically (234 of 236 golden renders; only the song's two differ)
+  And the song keeps its level (whole -19.7 dBFS, true peak before the clipper -1.43 dBFS, leveller 0.7 dB), its drum balance (-2.3 / -2.2 / -1.9 / -4.6 dB), its drums (370 / 370) and its length (185.2 s, stops at its END)
+  And over the reference's open range the chain's p95 cutoff is 9133 Hz against 9133 (before 11507)
+```
+
+The two tests that pin the data were re-baselined openly: `test_factory` `MF_HASH` 0xfcdf4a8b -> 0xe4270c8a and `test_content` `PIN_RP` 0xa584d14601558c61 -> 0x2e34e0f352fb5fb4. The library pin and the kit and sound hashes are unchanged. Not accepted until the owner has listened (`build/listen/sweep-refit-c03.wav`, `motm-full.m4a`; S1.6.7.4).
 
 **Evidence (17 Dec 2026).** `tools/render/m606.py gen iter` rewrites the `MF-DATA` block in `rp_factory.c`; `test_factory` section 8 (the dark bars carry low velocities; every chain pattern's header, sounds, steps and locks). `notes/motm-full.md` 3.
 
@@ -1813,6 +1839,7 @@ Then gated bars have trigs only on the ON steps (lengths 1, 2 or 3 steps) with a
 | T1.6.7.2.a | Calibrate velocity to the sweep amount (closed loop, not the acid-tuning 4 curve) | DSP-LPG | VOICE | unit test | done |
 | T1.6.7.2.b | Write the three bass regimes and the per-step velocities (`MF-DATA`, `motm_full()`) | DSP-LPG | VOICE | unit test | done |
 | T1.6.7.2.c | Check the dark bars and every chain pattern in `test_factory` section 8 | DSP-LPG | VOICE | unit test | done |
+| T1.6.7.2.d | Refit the bass velocities against the reference with the current engine, at the owner's request (18 Dec 2026): readable steps 0.027 oct rms, 0.11 oct at most (target 0.05 / 0.2); C03 steps 14 / 17 / 19 within 0.02 oct; velocities only; MF_HASH and PIN_RP re-baselined; `notes/accent.md` "Velocity refit" | DSP-LPG | VOICE | unit test | done |
 
 ###### S1.6.7.3 · Chain the segment into the factory song
 
@@ -4910,7 +4937,7 @@ Each line of the owner's brief, the requirements that answer it, the stories tha
 | **B15** | Use agent swarms; push forward without the owner; brief actionable approvals only when stuck | REQ-QA-001, REQ-PLATFORM-002, REQ-PLATFORM-003, REQ-PLATFORM-004, REQ-PLATFORM-005, REQ-DOCS-003, REQ-DOCS-004, REQ-DOCS-005, REQ-DOCS-006, REQ-DOCS-009, REQ-PLATFORM-018, REQ-MOD-009, NFR-RT-002, REQ-PLATFORM-020, REQ-QA-007 | S0.1.2.1, S0.2.1.1, S0.2.3.1, S0.2.3.2, S0.4.2.1, S0.4.3.1, S5.2.3.1, S5.3.2.1, S5.4.3.1, S6.1.2.1 | demo, inspection, unit test | Swarm method in `docs/playbook/agent-swarm-protocol.md`; file ownership held; every role left `notes/*.md`; open approvals are only in section 11. Sprint log: `docs/playbook/sprint-plan.md`. | done |
 | **B16** | Accessibility of the instrument's UI and of the documents is a first-class non-functional requirement | REQ-UI-001, REQ-PLATFORM-007, REQ-UI-005, REQ-UI-007, REQ-UI-008, REQ-UI-009, REQ-UI-011, REQ-UI-012, REQ-UI-013, REQ-UI-014, REQ-UI-015, REQ-UI-016, REQ-ART-001, REQ-ART-002, REQ-UI-021, REQ-UI-022, REQ-SEQ-021, REQ-UI-023, REQ-DOCS-007, REQ-DOCS-008, NFR-A11Y-001, NFR-A11Y-002, NFR-A11Y-003, NFR-A11Y-004, NFR-A11Y-005, NFR-A11Y-006, NFR-A11Y-008, NFR-A11Y-009, NFR-A11Y-010, NFR-A11Y-011, NFR-A11Y-012, NFR-DOC-001, NFR-DOC-002, NFR-DOC-003, NFR-A11Y-007, NFR-A11Y-013, REQ-PLATFORM-019, REQ-PLATFORM-022, REQ-QA-008, REQ-QA-009, REQ-UI-025, REQ-UI-026, REQ-UI-027, REQ-UI-028, REQ-UI-029, REQ-UI-030 | S0.2.2.1, S0.3.4.1, S1.6.2.1, S1.6.4.5, S2.1.3.1, S2.3.1.1, S2.3.3.1, S2.3.3.2, S2.3.3.3, S2.3.3.4, S2.3.4.1, S2.3.4.2, S2.3.4.3, S2.3.4.4, S2.4.1.1, S3.4.3.1, S3.4.4.1, S3.4.4.2, S5.1.1.2, S5.1.2.1, S5.2.3.2, S5.3.1.1 | demo, inspection, scripted wasmtest, unit test, vibe-check | Flash check PASSED; `nopads.json`; contrast table 8.2; MOTION CALM; SHIFT latch; SURE? / UNDO; review R01 - R24 fixed. Open: mascot on every page (OI-13); manual not yet checked (B11). | in progress, owner |
 | **B17** | A long factory demo song, in the general style of a reference the owner supplied (added 17 Dec 2026; withdrawn 17 Dec 2026: removed at the owner's request on 2026-12-17; MOTM FULL is the single demo song) | REQ-OSC-018, REQ-OSC-019, REQ-QA-011, REQ-DOCS-012 | S1.6.5.1, S1.6.5.2, S1.6.5.3, S5.3.1.2 | unit test, scripted wasmtest, listening test | `test_factory` 5a / 5b; `song-play.json`; `notes/demo-song.md`. Duration 228.9 s, peak -4.0 dBFS before the clipper. Removed with ADR 0024. | deferred |
-| **B18** | Extend the MOTM demo to the whole segment, adding a 606 by additive synthesis with existing modules (added 17 Dec 2026) | REQ-LPG-014, REQ-LPG-015, REQ-OSC-020, REQ-OSC-021, REQ-OSC-022, REQ-OSC-023, REQ-QA-012, REQ-QA-013, REQ-DOCS-012, REQ-DOCS-013 | S1.6.7.1, S1.6.7.2, S1.6.7.3, S1.6.7.4, S1.6.8.1, S1.6.8.2, S1.6.8.3, S5.3.1.2 | unit test, scripted wasmtest, listening test, inspection | `test_factory` section 8; `notes/motm-full.md`. Sweep 0.036 oct rms per bar; drums 370 / 370 track-bars; the kit's misses listed (OI-32); 2 dB under the level target (OI-36). Nobody has listened (OI-30). | in progress, owner |
+| **B18** | Extend the MOTM demo to the whole segment, adding a 606 by additive synthesis with existing modules (added 17 Dec 2026) | REQ-LPG-014, REQ-LPG-015, REQ-OSC-020, REQ-OSC-021, REQ-OSC-022, REQ-OSC-023, REQ-QA-012, REQ-QA-013, REQ-DOCS-012, REQ-DOCS-013 | S1.6.7.1, S1.6.7.2, S1.6.7.3, S1.6.7.4, S1.6.8.1, S1.6.8.2, S1.6.8.3, S5.3.1.2 | unit test, scripted wasmtest, listening test, inspection | `test_factory` section 8; `notes/motm-full.md`. Sweep 0.027 oct rms, 0.11 oct at most per step since the refit of 18 Dec 2026 (was 0.036 oct rms per bar, a figure that no longer held); drums 370 / 370 track-bars; the kit's misses listed (OI-32); 2 dB under the level target (OI-36). Nobody has listened (OI-30). | in progress, owner |
 | **B19** | Integrate the Buchla source of uncertainty for noise and the model 281e for the fast envelope (added 17 Dec 2026; the owner's words) | REQ-MOD-010, REQ-MOD-011, REQ-MOD-012, REQ-MOD-013, REQ-PLATFORM-023, REQ-QA-014, REQ-UI-031, REQ-UI-032, REQ-UI-033, REQ-OSC-024, REQ-OSC-025, REQ-QA-015, REQ-QA-016, REQ-DOCS-014, REQ-DOCS-015 | S1.6.9.1, S1.6.10.1, S1.6.10.2, S1.6.10.3, S1.6.11.1, S1.6.11.2, S1.6.11.3, S1.6.12.1, S1.6.12.2, S1.6.12.3 | unit test, scripted wasmtest, inspection, listening test | `test_mod`, `test_voice`, `test_store`, `test_factory`; the 105 old renders bit-identical; `tools/test.sh` ALL PASSED, `build.sh check` and `flash-check.sh` PASSED; screenshots in `docs/img/manual/`; ADR 0023. Nobody has listened (OI-30). | in progress, owner |
 | **B20** | "Strip all that shit out I don't like the song as a demo motm is the new demo" (added 17 Dec 2026; the owner's words): MOTM FULL is the only demo and plays on PLAY | REQ-PLATFORM-008, REQ-QA-017 | S1.6.13.1 | unit test, scripted wasmtest, inspection, listening test | `test_factory`, `test_voice`, the fixtures; `tools/test.sh` ALL PASSED; ADR 0025. The owner has not yet listened (OI-39). | in progress, owner |
 | **B21** | "There's no excuse for hardcoded content" (added 17 Dec 2026; the owner's words, `CLAUDE.md` rule 1): content and configuration are data, loaded like a saved project; tests use their own data | REQ-PLATFORM-024, REQ-PLATFORM-025, REQ-PLATFORM-026, REQ-PLATFORM-027, NFR-MAINT-001, NFR-MAINT-002, NFR-MAINT-003 | S5.1.4.1, S5.1.4.2 | unit test, scripted wasmtest, inspection | `test_content`, the content guard and the content export in `tools/test.sh` ALL PASSED; bit-identical to `8ccd626`; ADR 0026. Left: OI-41, OI-42. | done |
@@ -4923,7 +4950,7 @@ Things the swarm cannot close alone. The first table is open (16 Dec 2026, 23 is
 
 | ID | What | Why it matters | Decision or action needed | Who | Linked to |
 |---|---|---|---|---|---|
-| OI-01 | **CLOSED 18 Dec 2026 – the owner compared the instrument with the reference by ear and could not hear a difference.** C03 velocity refit and the split saw edge (notes/accent.md) are not pursued, by the owner's decision. Low pass gate reference. Updated 17 Dec 2026: the owner supplied the reference as audio, so it has been measured (`notes/reference-analysis.md`) and the gate and the MOTM ACID patch were tuned to it (F1.6.4). A measured match was reached on the open and tail excerpts: Q 4.76 (ref 4.76 and 5.66), roll-off -16.7 dB/oct (ref -16.6), H1 flat to 0.02 dB/oct, harmonic profile 1.2 dB rms, long-term spectrum 1.6 and 3.0 dB rms against a target of 4. The dark (closed) section was closed by the dark-range pass (F1.6.6, 17 Dec): rests 23.2 dB deep (ref 21.9), swell 10.9 dB (ref 9.5), -20 dB after 68.5 ms (ref 54); the tail still releases more slowly (-18.9 against -23.0 oct/s). Nobody has listened. | Brief line B03 asks for the closest replication of that recording. The numbers are not ears. | Listen to the A/B files `build/listen/motm-ab-open.wav`, `motm-ab-tail.wav`, `motm-ab-dark.wav` (check that it was rendered after the dark-range pass) and say slower, faster, darker or brighter. The constants are in `rp_lpg.c` (`T_REL0`, `T_REL_OCT`, `REL_C`, `COMBO_A`, `COMBO_F1`, `LP_RES_R0`). | Owner (listening); integrator renders | S1.4.3.1, S1.6.4.1, S1.6.4.3, S1.6.4.6, S1.6.6.1, R-02 |
+| OI-01 | **CLOSED 18 Dec 2026 – the owner compared the instrument with the reference by ear and could not hear a difference.** The velocity refit of MOTM FULL (C03 and the rest of C01 - D03, notes/accent.md "Velocity refit") was done on 18 Dec 2026 at the owner's request: the per-step cutoff error over the 526 readable bass steps went from 0.260 oct rms, 1.91 oct at most, to 0.027 oct rms, 0.11 oct at most (C03 steps 14 / 17 / 19: +0.50 / +0.49 / +0.49 -> +0.02 / -0.00 / +0.00 oct; T1.6.7.2.d). The split saw edge (notes/accent.md) is not pursued, by the owner's decision. Low pass gate reference. Updated 17 Dec 2026: the owner supplied the reference as audio, so it has been measured (`notes/reference-analysis.md`) and the gate and the MOTM ACID patch were tuned to it (F1.6.4). A measured match was reached on the open and tail excerpts: Q 4.76 (ref 4.76 and 5.66), roll-off -16.7 dB/oct (ref -16.6), H1 flat to 0.02 dB/oct, harmonic profile 1.2 dB rms, long-term spectrum 1.6 and 3.0 dB rms against a target of 4. The dark (closed) section was closed by the dark-range pass (F1.6.6, 17 Dec): rests 23.2 dB deep (ref 21.9), swell 10.9 dB (ref 9.5), -20 dB after 68.5 ms (ref 54); the tail still releases more slowly (-18.9 against -23.0 oct/s). Nobody has listened. | Brief line B03 asks for the closest replication of that recording. The numbers are not ears. | Listen to the A/B files `build/listen/motm-ab-open.wav`, `motm-ab-tail.wav`, `motm-ab-dark.wav` (check that it was rendered after the dark-range pass) and say slower, faster, darker or brighter. The constants are in `rp_lpg.c` (`T_REL0`, `T_REL_OCT`, `REL_C`, `COMBO_A`, `COMBO_F1`, `LP_RES_R0`). | Owner (listening); integrator renders | S1.4.3.1, S1.6.4.1, S1.6.4.3, S1.6.4.6, S1.6.6.1, R-02 |
 | OI-02 | **"Rich woody harmonics" and the factory kit.** The 19 original sounds and the demo were voiced by reasoning and by level, DC, decay and spread measurement. Nobody has listened, and the four acid sounds (20 - 23) and the 606-style kit (24 - 29) are not heard either (OI-30). `notes/sound-qa.md` has a 13-point checklist. | Brief line B13 is a matter of taste; only ears can close it. | Audition the kit with the checklist, using the listening files in `build/listen/` (`demo-a01.wav`, `song.wav`, `sounds-tour.wav`); about an hour of tuning afterwards. | Owner | S1.3.2.1, S1.6.3.2, R-14 |
 | OI-03 | **Look and mascot likeness.** Is the screen "Buchla enough"? Is the opossum right? Screenshots: `build/out/fix1`, `build/out/fix2`, the `ui-tour.json` set. | Brief lines B05 and B06 ask for a look; only the owner approves it. | Approve one screenshot per page and the mascot, or name changes. | Owner | S2.3.2.1, S2.4.1.1 |
 | OI-04 | **Hub submission** needs the owner's account. `fmhub.json` is not written (T5.4.3.1.a). | No submission, no entry to the challenge. | The owner submits, using the checklist (T5.4.3.1.c). | Owner | S5.4.3.1 |
@@ -5067,7 +5094,7 @@ All functional requirements by domain. The Status column is the status of the re
 | REQ-LPG-012 | In the dark setting the gate shall close 20 dB or more between steps and the ON steps shall swell as in the reference. Met 17 Dec 2026: 23.2 dB. | functional | Should | unit test | S1.6.4.3, S1.6.6.1 | B03 | done |
 | REQ-LPG-013 | The reference-matched cell of the gate shall act only in LOWPASS between RESO 0.6 and 0.9; below RESO 0.6, and in COMBO and GATE, the output shall be bit-identical to before the pass. | functional | Must | unit test | S1.6.6.1 | B03 | done |
 | REQ-LPG-014 | The reference's whole synth segment shall be analysed bar by bar (cutoff, the bass's way of playing, the drums) and kept in `notes/motm-full.md`. | functional | Should | inspection | S1.6.7.1 | B03, B18 | done |
-| REQ-LPG-015 | The bass of the chain shall carry the hand sweep in its velocities (LPG VEL 1.0, ENV -> LPG 72, amount = v x 72 / 127), fitted in a closed loop: 0.036 oct rms per bar, 0.25 oct at most, 0 of 74 bars over 0.3 oct. | functional | Should | unit test | S1.6.7.2 | B03, B18 | done |
+| REQ-LPG-015 | The bass of the chain shall carry the hand sweep in its velocities (LPG VEL 1.0, ENV -> LPG 72, amount = v x 72 / 127), fitted in a closed loop: since the refit of 18 Dec 2026, 0.027 oct rms and 0.11 oct at most per step over the 526 readable steps (the earlier 0.036 oct rms / 0.25 oct per bar no longer held with the current engine). | functional | Should | unit test | S1.6.7.2 | B03, B18 | done |
 
 ### REQ-MOD
 

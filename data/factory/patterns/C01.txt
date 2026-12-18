@@ -17,41 +17,41 @@ track 1 MOTM ACID
   length 64
   scale 4
   step 8 trig D#1 vel 15
-  step 9 trig F#1 vel 11
-  step 10 trig C3 vel 20
+  step 9 trig F#1 vel 7
+  step 10 trig C3 vel 17
   step 11 trig F#1 vel 24
-  step 12 trig F#2 vel 35
+  step 12 trig F#2 vel 34
   step 13 trig C2 vel 38
   step 14 trig F#2 vel 43
   step 15 trig F#2 vel 48
   step 16 trig D#1 vel 49
   step 17 trig F#1 vel 50
   step 18 trig C3 vel 51
-  step 19 trig F#1 vel 52
-  step 20 trig F#2 vel 46
+  step 19 trig F#1 vel 51
+  step 20 trig F#2 vel 45
   step 21 trig C2 vel 49
-  step 22 trig F#2 vel 41
-  step 23 trig F#2 vel 44
-  step 24 trig D#1 vel 46
+  step 22 trig F#2 vel 40
+  step 23 trig F#2 vel 45
+  step 24 trig D#1 vel 45
   step 25 trig F#1 vel 46
   step 26 trig C3 vel 46
-  step 27 trig F#1 vel 47
-  step 28 trig F#2 vel 44
-  step 29 trig C2 vel 46
-  step 30 trig F#2 vel 44
-  step 31 trig F#2 vel 44
-  step 32 trig D#1 vel 44
+  step 27 trig F#1 vel 46
+  step 28 trig F#2 vel 45
+  step 29 trig C2 vel 45
+  step 30 trig F#2 vel 43
+  step 31 trig F#2 vel 45
+  step 32 trig D#1 vel 45
   step 33 trig F#1 vel 44
   step 34 trig C3 vel 44
-  step 35 trig F#1 vel 44
+  step 35 trig F#1 vel 45
   step 36 trig F#2 vel 44
-  step 37 trig C2 vel 45
+  step 37 trig C2 vel 44
   step 38 trig F#2 vel 44
   step 39 trig F#2 vel 44
-  step 40 trig D#1 vel 44
+  step 40 trig D#1 vel 45
   step 41 trig F#1 vel 44
   step 42 trig C3 vel 44
-  step 43 trig F#1 vel 44
+  step 43 trig F#1 vel 45
   step 44 trig F#2 vel 44
   step 45 trig C2 vel 45
   step 46 trig F#2 vel 44
@@ -61,17 +61,17 @@ track 1 MOTM ACID
   step 50 trig C3 vel 44
   step 51 trig F#1 vel 44
   step 52 trig F#2 vel 44
-  step 53 trig C2 vel 34
+  step 53 trig C2 vel 33
   step 54 trig F#2 vel 31
   step 55 trig F#2 vel 29
-  step 56 trig D#1 vel 30
-  step 57 trig F#1 vel 23
-  step 58 trig C3 vel 17
+  step 56 trig D#1 vel 31
+  step 57 trig F#1 vel 21
+  step 58 trig C3 vel 18
   step 59 trig F#1 vel 20
-  step 60 trig F#2 vel 16
+  step 60 trig F#2 vel 14
   step 61 trig C2 vel 19
   step 62 trig F#2 vel 22
-  step 63 trig F#2 vel 25
+  step 63 trig F#2 vel 24
   step 64 trig D#1 vel 28
   lane 1 tune
   lock 1 8 0.5000

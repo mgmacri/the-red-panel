@@ -50,9 +50,16 @@ earlier analysis found no resonance change, and neither did I. Q stays inside th
 fitted on the known pitch loop with a 5 ms hop. Some steps are lost: under the voice-overs, in the edit before bar 0, and
 on drum hits more than 1.5 octaves above their neighbours. Those steps were interpolated in log-frequency.
 
-The per-bar figure is:
-* in gated bars, the median of the six ON steps;
-* in the other bars, the median of all 16 steps.
+**Changed 18 Dec 2026 (the velocity refit, notes/accent.md "Velocity refit").** The table below is now the refit's
+estimator (`m606.py` `step_fc2`, the same on both sides):
+* a finer cutoff grid;
+* frames that overlap a drum hit's ring are dropped (the reference's hats had read as ~11 kHz "cutoffs");
+* only the steps where the reference can be read are counted (526 of 667 trig steps).
+
+The per-bar figure is the median of the bar's readable trig steps (gated bars: the ON steps). "–" means no step of the
+bar is readable: the voice-over in bar 5, the drum-masked bars 56–57, and the dark bars 65–66, which are checked by a
+band-energy ratio instead. The ref and ours columns are the current data, after the refit. The table that was here
+before was fitted to the hat-inflated readings in the drum bars (bars 27–34, 41, 48–49 read ~1–3 kHz higher).
 
 There is real motion within a bar: a sweep often crosses 1–2 octaves inside one bar. So the chain follows the
 reference **step by step**, not bar by bar (section 3). The table below is the per-bar summary.
@@ -60,82 +67,82 @@ reference **step by step**, not bar by bar (section 3). The table below is the p
 The sweep amount is in our knob units: the bass's ENV → LPG amount, which equals velocity · 72 / 127 (section 3). The
 calibration is the closed-loop one, not the acid-tuning §4 curve.
 
-| bar | ref time | pattern | bass | drums | ref cutoff | ours | error (oct) | velocity | sweep (ENV→LPG = v·72/127) |
-|---|---|---|---|---|---|---|---|---|---|
-| 0 | 62.3 s | C01 | legato | – | 785 | 807 | +0.04 | 11–49 | 6–28 |
-| 1 | 64.8 s | C01 | legato | – | 1524 | 1524 | +0.00 | 41–52 | 23–29 |
-| 2 | 67.3 s | C01 | legato | – | 1438 | 1438 | -0.00 | 44–45 | 25–26 |
-| 3 | 69.8 s | C01 | legato | – | 558 | 557 | -0.00 | 16–44 | 9–25 |
-| 4 | 72.3 s | C02 | legato | – | 992 | 992 | +0.00 | 11–50 | 6–28 |
-| 5 | 74.8 s | C02 | gated | – | 550 | 542 | -0.02 | 24–38 | 14–22 |
-| 6 | 77.3 s | C02 | gated | – | 1813 | 1824 | +0.01 | 43–77 | 24–44 |
-| 7 | 79.8 s | C02 | gated | – | 3201 | 3201 | +0.00 | 50–80 | 28–45 |
-| 8 | 82.3 s | C03 | gated | – | 2877 | 2877 | -0.00 | 54–111 | 31–63 |
-| 9 | 84.8 s | C03 | gated | – | 4838 | 4838 | -0.00 | 46–100 | 26–57 |
-| 10 | 87.3 s | C03 | gated | – | 4797 | 4797 | +0.00 | 60–106 | 34–60 |
-| 11 | 89.8 s | C03 | gated | – | 1335 | 1338 | +0.00 | 26–54 | 15–31 |
-| 12 | 92.3 s | C04 | gated | – | 414 | 414 | -0.00 | 21–36 | 12–20 |
-| 13 | 94.8 s | C04 | gated | – | 2102 | 2102 | +0.00 | 36–62 | 20–35 |
-| 14 | 97.3 s | C04 | gated | – | 765 | 782 | +0.03 | 28–63 | 16–36 |
-| 15 | 99.8 s | C04 | gated | – | 443 | 449 | +0.02 | 27–28 | 15–16 |
-| 16 | 102.3 s | C05 | gated | – | 418 | 428 | +0.03 | 26–27 | 15–15 |
-| 17 | 104.8 s | C05 | pings | – | 1110 | 1110 | +0.00 | 29–59 | 16–33 |
-| 18 | 107.3 s | C05 | pings | – | 2219 | 2219 | +0.00 | 41–66 | 23–37 |
-| 19 | 109.8 s | C05 | pings | – | 763 | 763 | +0.00 | 29–42 | 16–24 |
-| 20 | 112.3 s | C06 | pings | – | 3745 | 3866 | +0.05 | 45–123 | 26–70 |
-| 21 | 114.8 s | C06 | pings | – | 2499 | 2499 | +0.00 | 47–81 | 27–46 |
-| 22 | 117.3 s | C06 | pings | – | 540 | 525 | -0.04 | 26–45 | 15–26 |
-| 23 | 119.8 s | C06 | pings | – | 381 | 373 | -0.03 | 25–27 | 14–15 |
-| 24 | 122.3 s | C07 | pings | entry: K 8 11 12, H 10 14 | 381 | 381 | -0.00 | 25–39 | 14–22 |
-| 25 | 124.8 s | C07 | pings | K+H | 1354 | 1358 | +0.00 | 38–55 | 22–31 |
-| 26 | 127.4 s | C07 | pings | K+H | 2095 | 2095 | +0.00 | 46–63 | 26–36 |
-| 27 | 129.9 s | C07 | pings | K+H | 5431 | 5126 | -0.08 | 61–123 | 35–70 |
-| 28 | 132.4 s | C08 | pings | K+H | 1829 | 1820 | -0.01 | 32–84 | 18–48 |
-| 29 | 134.9 s | C08 | pings | K+H | 1217 | 1210 | -0.01 | 33–50 | 19–28 |
-| 30 | 137.4 s | C08 | pings | K+H | 6096 | 6096 | +0.00 | 63–123 | 36–70 |
-| 31 | 139.9 s | C08 | pings | K+H | 1711 | 1711 | +0.00 | 45–59 | 26–33 |
-| 32 | 142.4 s | C09 | pings | K+H | 1812 | 1812 | +0.00 | 45–123 | 26–70 |
-| 33 | 144.9 s | C09 | pings | K+H | 6458 | 6458 | +0.00 | 87–123 | 49–70 |
-| 34 | 147.4 s | C09 | pings | K+H | 7680 | 6458 | -0.25 | 11–123 | 6–70 |
-| 35 | 149.9 s | C09 | gated | K+H | 3773 | 3840 | +0.03 | 42–114 | 24–65 |
-| 36 | 152.4 s | C10 | gated | K+H | 4982 | 5126 | +0.04 | 33–108 | 19–61 |
-| 37 | 154.9 s | C10 | gated | K+H | 1149 | 1144 | -0.01 | 36–54 | 20–31 |
-| 38 | 157.4 s | C10 | gated | K+H | 621 | 621 | +0.00 | 20–45 | 11–26 |
-| 39 | 159.9 s | C10 | gated | K+H, S 12 | 1524 | 1524 | +0.00 | 46–47 | 26–27 |
-| 40 | 162.4 s | C11 | gated | K+H+S | 983 | 966 | -0.02 | 25–47 | 14–27 |
-| 41 | 164.9 s | C11 | gated | K+H+S | 7261 | 7261 | +0.00 | 46–115 | 26–65 |
-| 42 | 167.4 s | C11 | gated | K+H+S | 1245 | 1245 | +0.00 | 40–51 | 23–29 |
-| 43 | 169.9 s | C11 | gated | K+H+S | 1558 | 1574 | +0.01 | 36–54 | 20–31 |
-| 44 | 172.4 s | C12 | gated | K+H+S | 912 | 912 | +0.00 | 21–43 | 12–24 |
-| 45 | 174.9 s | C12 | gated | K+H+S, OH 13 15 | 382 | 376 | -0.02 | 24–26 | 14–15 |
-| 46 | 177.4 s | C12 | gated | K+H+S+OH+CY | 389 | 394 | +0.02 | 24–28 | 14–16 |
-| 47 | 179.9 s | C12 | gated | K+H+S+OH+CY | 626 | 641 | +0.03 | 30–122 | 17–69 |
-| 48 | 182.4 s | C13 | gated | K+H+S+OH+CY | 8150 | 8150 | +0.00 | 93–120 | 53–68 |
-| 49 | 184.9 s | C13 | gated | K+H+S+OH+CY | 8277 | 8407 | +0.02 | 92–123 | 52–70 |
-| 50 | 187.4 s | C13 | gated | K+H+S+OH+CY | 3706 | 3711 | +0.00 | 29–105 | 16–60 |
-| 51 | 189.9 s | C13 | gated | K+H+S+OH+CY | 450 | 456 | +0.02 | 23–34 | 13–19 |
-| 52 | 192.4 s | C14 | gated | K+H+S+OH+CY | 936 | 936 | +0.00 | 29–42 | 16–24 |
-| 53 | 194.9 s | C14 | gated | K+H+S+OH+CY | 647 | 645 | -0.00 | 28–40 | 16–23 |
-| 54 | 197.4 s | C14 | gated | K+H+S+OH+CY | 1019 | 1039 | +0.03 | 32–45 | 18–26 |
-| 55 | 199.9 s | C14 | gated | K+H+S+OH+CY | 1149 | 1153 | +0.00 | 39–50 | 22–28 |
-| 56 | 202.4 s | C15 | gated | K+H+S+OH+CY | 2044 | 2077 | +0.02 | 28–123 | 16–70 |
-| 57 | 204.9 s | C15 | gated | K+H+S+OH+CY | 509 | 509 | -0.00 | 25–119 | 14–67 |
-| 58 | 207.5 s | C15 | gated | K 0 4 8 12 | 3954 | 3954 | +0.00 | 57–76 | 32–43 |
-| 59 | 210.0 s | C15 | gated | K 0 4 8 12 | 1058 | 1058 | -0.00 | 31–44 | 18–25 |
-| 60 | 212.5 s | C16 | gated | K 0 4 8 12 | 1145 | 1148 | +0.00 | 41–42 | 23–24 |
-| 61 | 215.0 s | C16 | gated | K 0 4 8 12 | 1920 | 1920 | +0.00 | 42–56 | 24–32 |
-| 62 | 217.5 s | C16 | gated | K 0 4 8 12 | 3229 | 3229 | +0.00 | 63–70 | 36–40 |
-| 63 | 220.0 s | C16 | gated | K 0 4 (end) | 3229 | 3229 | +0.00 | 61–65 | 35–37 |
-| 64 | 222.5 s | D01 | gated | – | 397 | 397 | -0.00 | 19–49 | 11–28 |
-| 65 | 225.0 s | D01 | gated | – | 186 | 192 | +0.05 | 15–24 | 9–14 |
-| 66 | 227.5 s | D01 | gated | – | 140 | 143 | +0.03 | 11–17 | 6–10 |
-| 67 | 230.0 s | D01 | gated | – | 136 | 135 | -0.01 | 12–18 | 7–10 |
-| 68 | 232.5 s | D02 | gated | – | 662 | 648 | -0.03 | 22–41 | 12–23 |
-| 69 | 235.0 s | D02 | gated | – | 1625 | 1625 | -0.00 | 38–69 | 22–39 |
-| 70 | 237.5 s | D02 | gated | – | 1051 | 1051 | +0.00 | 24–45 | 14–26 |
-| 71 | 240.0 s | D02 | gated | – | 428 | 416 | -0.04 | 24–36 | 14–20 |
-| 72 | 242.5 s | D03 | gated | – | 271 | 265 | -0.03 | 15–33 | 9–19 |
-| 73 | 245.0 s | D03 | gated | – | 1878 | 1904 | +0.02 | 41–123 | 23–70 |
+| bar | ref time | pattern | bass | drums | ref cutoff | ours | error (oct) | readable steps | velocity | sweep (ENV→LPG = v·72/127) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | 62.3 s | C01 | legato | – | 776 | 763 | -0.02 | 9 / 9 | 7–49 | 4–28 |
+| 1 | 64.8 s | C01 | legato | – | 1550 | 1543 | -0.01 | 16 / 16 | 40–51 | 23–29 |
+| 2 | 67.3 s | C01 | legato | – | 1439 | 1441 | +0.00 | 16 / 16 | 44–45 | 25–26 |
+| 3 | 69.8 s | C01 | legato | – | 569 | 567 | -0.00 | 16 / 16 | 14–44 | 8–25 |
+| 4 | 72.3 s | C02 | legato | – | 1085 | 1105 | +0.03 | 13 / 16 | 7–50 | 4–28 |
+| 5 | 74.8 s | C02 | gated | – | – | – | – | 0 / 6 | 24–38 | 14–22 |
+| 6 | 77.3 s | C02 | gated | – | 3922 | 3931 | +0.00 | 2 / 6 | 43–77 | 24–44 |
+| 7 | 79.8 s | C02 | gated | – | 3213 | 3224 | +0.00 | 6 / 6 | 51–80 | 29–45 |
+| 8 | 82.3 s | C03 | gated | – | 3075 | 3105 | +0.01 | 6 / 6 | 54–95 | 31–54 |
+| 9 | 84.8 s | C03 | gated | – | 5731 | 5730 | -0.00 | 6 / 6 | 46–90 | 26–51 |
+| 10 | 87.3 s | C03 | gated | – | 4798 | 4760 | -0.01 | 6 / 6 | 61–104 | 35–59 |
+| 11 | 89.8 s | C03 | gated | – | 1323 | 1337 | +0.02 | 6 / 6 | 26–55 | 15–31 |
+| 12 | 92.3 s | C04 | gated | – | 415 | 415 | -0.00 | 6 / 6 | 21–36 | 12–20 |
+| 13 | 94.8 s | C04 | gated | – | 2107 | 2088 | -0.01 | 6 / 6 | 36–62 | 20–35 |
+| 14 | 97.3 s | C04 | gated | – | 747 | 746 | -0.00 | 6 / 6 | 28–62 | 16–35 |
+| 15 | 99.8 s | C04 | gated | – | 449 | 466 | +0.05 | 1 / 6 | 27–28 | 15–16 |
+| 16 | 102.3 s | C05 | gated | – | 434 | 439 | +0.02 | 2 / 6 | 26–27 | 15–15 |
+| 17 | 104.8 s | C05 | pings | – | 1085 | 1101 | +0.02 | 16 / 16 | 29–59 | 16–33 |
+| 18 | 107.3 s | C05 | pings | – | 2213 | 2211 | -0.00 | 16 / 16 | 41–65 | 23–37 |
+| 19 | 109.8 s | C05 | pings | – | 763 | 763 | -0.00 | 16 / 16 | 30–42 | 17–24 |
+| 20 | 112.3 s | C06 | pings | – | 3736 | 3730 | -0.00 | 16 / 16 | 45–91 | 26–52 |
+| 21 | 114.8 s | C06 | pings | – | 2456 | 2445 | -0.01 | 16 / 16 | 46–81 | 26–46 |
+| 22 | 117.3 s | C06 | pings | – | 531 | 530 | -0.00 | 16 / 16 | 26–44 | 15–25 |
+| 23 | 119.8 s | C06 | pings | – | 375 | 369 | -0.02 | 16 / 16 | 25–26 | 14–15 |
+| 24 | 122.3 s | C07 | pings | entry: K 8 11 12, H 10 14 | 871 | 863 | -0.01 | 5 / 16 | 25–39 | 14–22 |
+| 25 | 124.8 s | C07 | pings | K+H | 1355 | 1371 | +0.02 | 16 / 16 | 38–53 | 22–30 |
+| 26 | 127.4 s | C07 | pings | K+H | 2060 | 2071 | +0.01 | 16 / 16 | 46–62 | 26–35 |
+| 27 | 129.9 s | C07 | pings | K+H | 5961 | 5937 | -0.01 | 12 / 16 | 61–111 | 35–63 |
+| 28 | 132.4 s | C08 | pings | K+H | 954 | 931 | -0.04 | 13 / 16 | 32–84 | 18–48 |
+| 29 | 134.9 s | C08 | pings | K+H | 1238 | 1258 | +0.02 | 16 / 16 | 33–50 | 19–28 |
+| 30 | 137.4 s | C08 | pings | K+H | 6261 | 6245 | -0.00 | 15 / 16 | 62–115 | 35–65 |
+| 31 | 139.9 s | C08 | pings | K+H | 1717 | 1720 | +0.00 | 15 / 16 | 45–58 | 26–33 |
+| 32 | 142.4 s | C09 | pings | K+H | 1862 | 1896 | +0.03 | 15 / 16 | 45–89 | 26–50 |
+| 33 | 144.9 s | C09 | pings | K+H | 6572 | 6644 | +0.02 | 16 / 16 | 86–91 | 49–52 |
+| 34 | 147.4 s | C09 | pings | K+H | 7599 | 7652 | +0.01 | 9 / 16 | 15–118 | 9–67 |
+| 35 | 149.9 s | C09 | gated | K+H | 6062 | 6054 | -0.00 | 4 / 6 | 42–85 | 24–48 |
+| 36 | 152.4 s | C10 | gated | K+H | 6514 | 6574 | +0.01 | 4 / 6 | 33–93 | 19–53 |
+| 37 | 154.9 s | C10 | gated | K+H | 1021 | 998 | -0.03 | 5 / 6 | 36–53 | 20–30 |
+| 38 | 157.4 s | C10 | gated | K+H | 1081 | 1086 | +0.01 | 4 / 6 | 20–45 | 11–26 |
+| 39 | 159.9 s | C10 | gated | K+H, S 12 | 1506 | 1501 | -0.00 | 6 / 6 | 46–47 | 26–27 |
+| 40 | 162.4 s | C11 | gated | K+H+S | 1465 | 1451 | -0.01 | 3 / 6 | 25–47 | 14–27 |
+| 41 | 164.9 s | C11 | gated | K+H+S | 6677 | 6747 | +0.01 | 5 / 6 | 46–102 | 26–58 |
+| 42 | 167.4 s | C11 | gated | K+H+S | 1243 | 1237 | -0.01 | 5 / 6 | 40–51 | 23–29 |
+| 43 | 169.9 s | C11 | gated | K+H+S | 1557 | 1547 | -0.01 | 4 / 6 | 36–55 | 20–31 |
+| 44 | 172.4 s | C12 | gated | K+H+S | 978 | 979 | +0.00 | 4 / 6 | 21–44 | 12–25 |
+| 45 | 174.9 s | C12 | gated | K+H+S, OH 13 15 | 405 | 406 | +0.00 | 2 / 6 | 24–26 | 14–15 |
+| 46 | 177.4 s | C12 | gated | K+H+S+OH+CY | 450 | 446 | -0.01 | 1 / 6 | 24–28 | 14–16 |
+| 47 | 179.9 s | C12 | gated | K+H+S+OH+CY | 663 | 683 | +0.04 | 3 / 6 | 30–108 | 17–61 |
+| 48 | 182.4 s | C13 | gated | K+H+S+OH+CY | 8250 | 8361 | +0.02 | 4 / 6 | 88–97 | 50–55 |
+| 49 | 184.9 s | C13 | gated | K+H+S+OH+CY | 8173 | 8380 | +0.04 | 4 / 6 | 89–99 | 50–56 |
+| 50 | 187.4 s | C13 | gated | K+H+S+OH+CY | 7706 | 7767 | +0.01 | 2 / 6 | 29–95 | 16–54 |
+| 51 | 189.9 s | C13 | gated | K+H+S+OH+CY | 416 | 416 | +0.00 | 1 / 6 | 23–34 | 13–19 |
+| 52 | 192.4 s | C14 | gated | K+H+S+OH+CY | 873 | 849 | -0.04 | 3 / 6 | 29–42 | 16–24 |
+| 53 | 194.9 s | C14 | gated | K+H+S+OH+CY | 1051 | 1046 | -0.01 | 1 / 6 | 28–40 | 16–23 |
+| 54 | 197.4 s | C14 | gated | K+H+S+OH+CY | 654 | 639 | -0.03 | 1 / 6 | 32–44 | 18–25 |
+| 55 | 199.9 s | C14 | gated | K+H+S+OH+CY | 1015 | 1018 | +0.00 | 2 / 6 | 39–50 | 22–28 |
+| 56 | 202.4 s | C15 | gated | K+H+S+OH+CY | – | – | – | 0 / 6 | 28–95 | 16–54 |
+| 57 | 204.9 s | C15 | gated | K+H+S+OH+CY | – | – | – | 0 / 6 | 25–93 | 14–53 |
+| 58 | 207.5 s | C15 | gated | K 0 4 8 12 | 4074 | 4073 | -0.00 | 5 / 6 | 57–76 | 32–43 |
+| 59 | 210.0 s | C15 | gated | K 0 4 8 12 | 1055 | 1066 | +0.02 | 6 / 6 | 31–44 | 18–25 |
+| 60 | 212.5 s | C16 | gated | K 0 4 8 12 | 1173 | 1179 | +0.01 | 6 / 6 | 42–42 | 24–24 |
+| 61 | 215.0 s | C16 | gated | K 0 4 8 12 | 1893 | 1871 | -0.02 | 6 / 6 | 42–56 | 24–32 |
+| 62 | 217.5 s | C16 | gated | K 0 4 8 12 | 3279 | 3302 | +0.01 | 6 / 6 | 63–70 | 36–40 |
+| 63 | 220.0 s | C16 | gated | K 0 4 (end) | 3181 | 3157 | -0.01 | 6 / 6 | 62–64 | 35–36 |
+| 64 | 222.5 s | D01 | gated | – | 693 | 670 | -0.05 | 3 / 6 | 19–50 | 11–28 |
+| 65 | 225.0 s | D01 | gated | – | – | – | – | 0 / 6 | 15–24 | 9–14 |
+| 66 | 227.5 s | D01 | gated | – | – | – | – | 0 / 6 | 11–17 | 6–10 |
+| 67 | 230.0 s | D01 | gated | – | 215 | 215 | +0.00 | 2 / 6 | 12–18 | 7–10 |
+| 68 | 232.5 s | D02 | gated | – | 655 | 656 | +0.00 | 6 / 6 | 22–41 | 12–23 |
+| 69 | 235.0 s | D02 | gated | – | 1612 | 1592 | -0.02 | 6 / 6 | 38–69 | 22–39 |
+| 70 | 237.5 s | D02 | gated | – | 969 | 983 | +0.02 | 5 / 6 | 24–46 | 14–26 |
+| 71 | 240.0 s | D02 | gated | – | 434 | 434 | +0.00 | 6 / 6 | 24–36 | 14–20 |
+| 72 | 242.5 s | D03 | gated | – | 271 | 259 | -0.06 | 6 / 6 | 15–32 | 9–18 |
+| 73 | 245.0 s | D03 | gated | – | 2258 | 2246 | -0.01 | 6 / 6 | 41–96 | 23–54 |
 
 ## 2. The drums (A2): what the reference plays
 
@@ -202,11 +209,22 @@ The velocities were fitted in a **closed loop**:
 3. Correct each step's target by 0.8 × its log error.
 4. Repeat, three rounds.
 
-`m606.py gen iter` rewrites the `MF-DATA` block in rp_factory.c. Result: **per-bar error rms 0.036 octave, max 0.25
-octave (bar 34), 0 of 74 bars over 0.3 octave.**
+`m606.py gen iter` rewrote the `MF-DATA` block in rp_factory.c (the data lives in data/factory since ADR 0026).
+Result then: per-bar error rms 0.036 octave, max 0.25 octave (bar 34), 0 of 74 bars over 0.3 octave. **That figure no
+longer holds.** It was measured with the SERIES band limit at 11.6 kHz under the bright peaks, and with the reference's
+hats read as bass in the drum bars. With the current engine the same tool reads rms 0.092, max 0.56 octave. Per step,
+on the refit's estimator, it was rms 0.260, max 1.91 octave over the 526 readable steps.
 
-Bar 34 is the one place the chain falls short. Its pings do not open past ~6.5 kHz (median), against the reference's
-7.7 kHz, with single steps up to 9.5 kHz: the ping regime saturates there.
+**Refit, 18 Dec 2026, at the owner's request** (`python3 tools/render/m606.py refit`; notes/accent.md "Velocity refit"):
+* The loop works on velocity directly: −0.8 × error / the measured slope per round, at most 16 per round.
+* It changes only the `vel` of the bass's existing trigs in C01 – D03.
+* It ran four rounds plus two that did not improve. 245 of 667 velocities changed; the range is now 7–118.
+* **Per-step error over the 526 readable steps: rms 0.027 octave, max 0.11 octave, none over 0.15.**
+* The quantisation floor: ±0.018 octave at 6–13 kHz and ±0.043 octave at 0.2–1 kHz (half a velocity step).
+* Per bar (the table in section 1): at most 0.06 octave. The old tool reads rms 0.031, max 0.12.
+
+Bar 34 is no longer short. The earlier "ping regime saturates" was the hats in the old reading. Bar 34 now reads 7.6 kHz
+against the reference's 7.6 kHz.
 
 The three regimes:
 
@@ -349,7 +367,7 @@ master and soft clip, with the default effects. The reference figures are from s
 
 | quantity | ours | reference / target |
 |---|---|---|
-| sweep, per-bar error | **rms 0.036 oct, max 0.25 oct**, 0/74 bars over 0.3 | ≤ 0.3 oct |
+| sweep, per-step error (refit 18 Dec 2026, 526 readable steps) | **rms 0.027 oct, max 0.11 oct**, 0 steps over 0.15 (was 0.036 / 0.25 per bar, a figure that no longer held: notes/accent.md "Velocity refit") | rms ≤ 0.05, max ≤ 0.2 oct |
 | drum pattern | **370/370** track-bars right; onsets −0.2 ms from the grid | the transcription of §2 |
 | drums re bass (dry, RMS) | kick + hat −2.2 dB · + snare −2.2 · full kit −1.9 · four on the floor −4.3 | about −2.1 dB |
 | section RMS (after the effects) | legato −20.4 · gated −20.1 · pings −20.0 · kick + hat −19.2 · + snare −19.2 · **full kit −19.1** · floor −19.4 · after −20.5 dBFS | peak section about −17 dBFS |
@@ -394,7 +412,8 @@ Section 5 now expects the two ENDs, and the 26-row song table.
   accepted. The snare has too much low-mid; the cymbal is too strong at 3–4.5 kHz, and its lines are not the reference's.
 * **No high-pass**: the vactrol is a low pass (GATE mode keeps it open). Anything under a metallic voice's band comes
   from the spectrum itself, which is why the hats' low skirts are only shaped by TILT and the sliders.
-* **Bar 34** opens to 6.5 kHz instead of 7.7 kHz (steps up to 9.5 kHz): pings saturate there.
+* ~~**Bar 34** opens to 6.5 kHz instead of 7.7 kHz.~~ Since the refit (18 Dec 2026) it reads 7.6 kHz against 7.6. The
+  earlier shortfall was the reference's hats in the old reading.
 * **Tempo**: 95.9 bpm against the reference's 95.88. Over 185 s that is 44 ms; the analyses use our own grid.
 * **The voice-overs** (74.5–79 s, 100–104 s) are not reproduced. The sweep under them is interpolated.
 * **Level**: 2 dB under target (section 5). Our mix keeps its peaks out of the clipper; the reference clips.
@@ -442,7 +461,10 @@ Section 5 now expects the two ENDs, and the 26-row song table.
 ```
 sh tools/render/m606_build.sh                       # build/render/m606 (renderer + chain)
 python3 tools/render/m606.py chain                  # per-bar sweep table and error (renders the chain, bass solo)
-python3 tools/render/m606.py chain iter && python3 tools/render/m606.py gen iter   # one closed-loop round
+python3 tools/render/m606.py chain iter && python3 tools/render/m606.py gen iter   # one closed-loop round (the old fit)
+python3 tools/render/m606.py refit                  # the velocity refit (18 Dec 2026): bass trig velocities only
+python3 tools/render/m606.py refit-report           # per-step error of the current data, with why a step is unreadable
+python3 tools/render/m606.py bar-table              # the per-bar table of section 1
 python3 tools/render/m606.py drums                  # the drum transcription of our render
 python3 tools/render/m606.py level                  # section levels, true peak, drum / bass balance
 python3 tools/render/m606.py kit [voice …]          # the kit against the reference

@@ -17,21 +17,21 @@ track 1 MOTM ACID
   length 64
   scale 4
   step 1 trig F#1 vel 33
-  step 2 trig C3 vel 36
+  step 2 trig C3 vel 35
   step 3 trig F#1 vel 40
   step 4 trig F#2 vel 43
   step 5 trig C2 vel 48
   step 6 trig F#2 vel 50
   step 7 trig F#2 vel 50
   step 8 trig D#1 vel 50
-  step 9 trig F#1 vel 39
-  step 10 trig C3 vel 33
-  step 11 trig F#1 vel 32
-  step 12 trig F#2 vel 26
-  step 13 trig C2 vel 11
-  step 14 trig F#2 vel 22
-  step 15 trig F#2 vel 22
-  step 16 trig D#1 vel 23
+  step 9 trig F#1 vel 37
+  step 10 trig C3 vel 35
+  step 11 trig F#1 vel 33
+  step 12 trig F#2 vel 23
+  step 13 trig C2 vel 7
+  step 14 trig F#2 vel 19
+  step 15 trig F#2 vel 20
+  step 16 trig D#1 vel 20
   step 17 trig F#1 vel 24
   step 18 lock
   step 19 trig F#1 vel 26
@@ -66,7 +66,7 @@ track 1 MOTM ACID
   step 48 lock
   step 49 trig F#1 vel 80
   step 50 lock
-  step 51 trig F#1 vel 80
+  step 51 trig F#1 vel 79
   step 52 lock
   step 53 trig C2 vel 69 len 8
   step 54 lock
@@ -75,9 +75,9 @@ track 1 MOTM ACID
   step 57 lock
   step 58 lock
   step 59 lock
-  step 60 trig F#2 vel 50
+  step 60 trig F#2 vel 51
   step 61 lock
-  step 62 trig F#2 vel 54 len 8
+  step 62 trig F#2 vel 53 len 8
   step 63 lock
   step 64 lock
   lane 1 tune

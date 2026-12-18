@@ -7,6 +7,10 @@
 #                                                       build/render/out/m606_ref_steps.npy + the per-bar table
 #   python3 tools/render/m606.py gen [iter]             rewrite MOTM FULL's bass (data/factory/patterns/C01 .. D03) from the targets, the calibration
 #                                                       and (iter) the last measured per-step error (closed loop)
+#   python3 tools/render/m606.py refit                  the velocity refit (notes/accent.md "Velocity refit"): closed loop on
+#                                                       the bass's trig velocities only, then the per-step report
+#   python3 tools/render/m606.py refit-report           the per-step cutoff error of the current data (no change)
+#   python3 tools/render/m606.py bar-table              the per-bar summary of it (notes/motm-full.md s. 1)
 #   python3 tools/render/m606.py chain [secs]           render the chain (bass solo + full mix) and measure the per-bar
 #                                                       sweep against the reference -> table + rms error in octaves
 #   python3 tools/render/m606.py kit [voice …]          render each 606 voice alone and print its measurements next to
@@ -75,6 +79,92 @@ def step_fc(m, t0_bar0, nbars, cache=None, step=STEP):
                 if s.sum() >= 3: P[b, p] = np.percentile(fc[s], 90)
     if cache: np.save(cache, P)
     return P
+
+# ---- the refit's estimator (notes/accent.md, "Velocity refit"): the same harmonic bands and 2-pole fit as score.py,
+# applied identically to the reference and to our render, with three changes:
+#   - the cutoff grid is 1/24 octave and the best fit is refined by a parabola through its neighbours (the 1/12-octave
+#     grid alone quantised every step's error to 0.083 octave);
+#   - in the drum bars the bands under 250 Hz (the kick) are left out on both sides, as the reference fit always did;
+#   - the fit returns the 2-pole's resonant-peak frequency fc * sqrt(1 - 1/(2 Q^2)) next to fc.
+# The source is the full-bandwidth render (bands to 15 kHz, the reference codec's usable top).
+FC2 = 60 * 2 ** np.arange(0, np.log2(16000 / 60), 1 / 24)
+_MOD2 = None
+def _fit2(sc, B):
+    global _MOD2
+    if _MOD2 is None: _MOD2 = np.array([[sc.lp2(sc.CB, fc, q) for q in sc.QS] for fc in FC2])
+    ok = np.isfinite(B)
+    if ok.sum() < 6: return None
+    idx = np.where(ok)[0]; bb = B[idx]; ip = int(np.argmax(bb))
+    below = np.where(bb[ip:] < bb[ip] - 30)[0]
+    if len(below): ok = ok & (np.arange(len(B)) <= idx[ip + below[0]])
+    if ok.sum() < 4: return None
+    b = B[ok]; Mo = _MOD2[:, :, ok]; fl = b.max() - 60; unc = b > fl
+    G = ((b - Mo) * unc).sum(-1) / max(unc.sum(), 1)
+    err = ((np.maximum(b, fl) - np.maximum(Mo + G[..., None], fl)) ** 2).mean(-1)
+    i, j = np.unravel_index(np.argmin(err), err.shape)
+    d = 0.0
+    if 0 < i < len(FC2) - 1:
+        a, c, e2 = err[i - 1, j], err[i, j], err[i + 1, j]; den = a - 2 * c + e2
+        if den > 0: d = float(np.clip(0.5 * (a - e2) / den, -0.5, 0.5))
+    fc = FC2[i] * 2 ** (d / 24); Q = sc.QS[j]
+    return fc, Q, float(np.sqrt(err[i, j])), fc * np.sqrt(max(1 - 1 / (2 * Q * Q), 0.0))
+
+# Drum masking: a frame that overlaps a drum hit's ring is dropped, on both sides alike. The reference's hats read as a
+# ~11 kHz "cutoff" for the first ~55 ms of their step (C09 step 51, C10 step 3), and the 90th percentile picked that.
+# Ring lengths from the reference's own hits (REF_VOICE, the -20 / -30 dB times, plus a margin); the kick's body is
+# already outside the fit (bands under 250 Hz dropped), only its 2-8 kHz click (-20 dB at 10 ms) is masked.
+DRUM_RING = {1: 0.020, 2: 0.130, 3: 0.070, 4: 0.140, 5: 0.100}      # kick, snare, hat, open hat, cymbal (s)
+def _drum_masked(a, z, t0_bar0, step):
+    k0 = int(np.floor((a - t0_bar0) / step)) - 1
+    for k in (k0, k0 + 1, k0 + 2):
+        b, st = divmod(k, 16)
+        if not (0 <= b < NB) or not DRUM[b]: continue
+        h = t0_bar0 + k * step
+        for tr, ring in DRUM_RING.items():
+            if expect_mask(tr, b) >> st & 1 and a < h + ring and z > h - 0.002: return True
+    return False
+
+_M2 = None                                       # the signal, shared with the forked workers
+def _frames2(args):
+    step, t0_bar0, b0, b1, hop = args
+    m = _M2; sc = score_mod(); out = []
+    t = t0_bar0 + 16 * b0 * step + 0.5 * hop
+    while t < t0_bar0 + 16 * b1 * step:
+        k = int(np.floor((t - t0_bar0) / step)); b, p = divmod(k, 16)
+        f0 = PITCH_HZ[p % 8]; s0 = t0_bar0 + k * step; s1 = s0 + step; Lw = 2 / f0
+        if PITCH_HZ[(p + 1) % 8] == f0: s1 += step          # ties: the same pitch on the next / previous step (score.py)
+        if PITCH_HZ[(p - 1) % 8] == f0: s0 -= step
+        if t - Lw / 2 >= s0 + 0.003 and t + Lw / 2 <= s1 - 0.003 and not _drum_masked(t - Lw / 2, t + Lw / 2, t0_bar0, step):
+            H = sc.harmonics(m, t, f0)
+            if H is not None and H[0] > 0:
+                B = sc.bands(H, f0)
+                if DRUM[b]: B[sc.CB < 250] = np.nan
+                r = _fit2(sc, B)
+                if r is not None: out.append((t, k, f0) + r)
+        t += hop
+    return out
+
+def step_fc2(m, t0_bar0, step, cache=None, hop=0.005, pct=90):
+    """per-step 90th percentile of the refined fits -> (FC[NB,16], PEAK[NB,16], NFRAMES[NB,16]). A frame belongs to the
+    step whose time span holds its centre (score.py's rule); ties extend the window as score.py does."""
+    if cache and os.path.exists(cache): return tuple(np.load(cache))
+    import multiprocessing as mp
+    global _M2; _M2 = m
+    chunks = [(step, t0_bar0, b, min(NB, b + 2), hop) for b in range(0, NB, 2)]
+    with mp.get_context("fork").Pool(min(4, os.cpu_count() or 1)) as pool: rows = [r for c in pool.map(_frames2, chunks) for r in c]
+    R = np.array(rows); FCo = np.full((NB, 16), np.nan); PK = FCo.copy(); N = np.zeros((NB, 16))
+    t, k, f0, fc, Q, e, pk = R.T
+    for i in range(NB * 16):
+        s = (k == i) & (e < 3.5)
+        N.flat[i] = s.sum()
+        if s.sum() >= 3: FCo.flat[i] = np.percentile(fc[s], pct); PK.flat[i] = np.percentile(pk[s], pct)
+    out = np.array([FCo, PK, N])
+    if cache: np.save(cache, out)
+    return FCo, PK, N
+
+def ref_steps2():
+    c = os.path.join(OUT, "m606_ref_steps2.npy")
+    return step_fc2(ref_mono(), bar_t(0), STEP, cache=c)
 
 def ref_steps():
     c = os.path.join(OUT, "m606_ref_steps.npy")
@@ -189,6 +279,202 @@ def write_bass(vel, ping):
                     lock(o + st, 0.5)
         fac.write_pattern(path, slot, p, init, lib)
     print(f"wrote the bass of {fac.slot_name(MF_FIRST)} .. {fac.slot_name(MF_FIRST + (NB + 3) // 4 - 1)} in data/factory/patterns")
+
+
+# ---- the velocity refit (18 Dec 2026, notes/accent.md "Velocity refit") --------------------------------------------
+# `refit` changes nothing but the `vel` of the bass's existing trigs in C01 .. D03: it reads the patterns through
+# factory.py, sets the velocities and writes them back, so every other line stays as it is. The loop works in velocity
+# space: each round renders the chain, measures every trig step with step_fc2 (ours and the reference alike), and moves
+# each reliably measured step by -err / slope (slope = the measured d log2(fc) / d vel of that step), at most MAX_DV
+# per round, never below half a velocity quantum. It keeps the best round and stops when the rms stops improving.
+VOICE2 = [(74.3, 79.0), (99.9, 104.0)]     # speech over the reference (notes/motm-full.md s. 1)
+DARK = (224.0, 231.5)                      # the dark gated passage: the cutoff sits at the fundamental
+CEIL = 13500.0                             # above this the fit has no skirt left under the 15 kHz band top
+KICK_FLOOR = 400.0                         # drum bars: the bands under 250 Hz are dropped (the kick), so a cutoff
+                                           # under ~1.6 x 250 Hz has no peak left in the fit (C10 step 33, C12 step 3)
+def _pat_files():
+    sys.path.insert(0, os.path.join(ROOT, "tools", "factory"))
+    import factory as fac
+    init, lib = fac.read_sounds(os.path.join(fac.DATA, "sounds.txt"))
+    return fac, init, lib, [os.path.join(fac.DATA, "patterns", fac.slot_name(MF_FIRST + s) + ".txt") for s in range((NB + 3) // 4)]
+
+def bass_vel_read():
+    """(NB,16) velocities of the bass's trigs (0 where the step holds no trig)"""
+    fac, init, lib, files = _pat_files(); vel = np.zeros((NB, 16), int)
+    for sec, path in enumerate(files):
+        slot, p = fac.read_pattern(path, init, lib)
+        for st, x in p["tracks"][0]["steps"].items():
+            b = 4 * sec + st // 16
+            if b < NB and x[0] & 1: vel[b, st % 16] = x[2]
+    return vel
+
+def bass_vel_write(vel):
+    fac, init, lib, files = _pat_files(); n = 0
+    for sec, path in enumerate(files):
+        slot, p = fac.read_pattern(path, init, lib); tr = p["tracks"][0]
+        for st, x in sorted(tr["steps"].items()):
+            b = 4 * sec + st // 16
+            if b >= NB or not x[0] & 1: continue
+            v = int(np.clip(vel[b, st % 16], 1, 127))
+            if v != x[2]: tr["steps"][st] = x[:2] + (v,) + x[3:]; n += 1
+        fac.write_pattern(path, slot, p, init, lib)
+    return n
+
+def trig_steps(vel):
+    return [(b, p) for b in range(NB) for p in range(16) if vel[b, p] > 0]
+
+def measure_ours(px):
+    base = render_chain(px, solos="1,62")
+    b1 = load(base + ".solo1.f32").mean(axis=1); d = load(base + ".solo62.f32").mean(axis=1)
+    return step_fc2(b1, 0.0, OSTEP)[0], step_fc2(b1 + d, 0.0, OSTEP)[0]
+
+def reliability(steps, RF, RN, S, X):
+    """per trig step: '' (reliable) or the reason the reference's value cannot be read there. S, X: our bass solo and our
+    bass + drums, measured on the data BEFORE the refit (prior_fc), so the set of readable steps does not move with the
+    velocities."""
+    why = {}
+    L = np.log2(np.maximum(RF, 1.0))
+    for i, (b, p) in enumerate(steps):
+        t = bar_t(b, p); r = ""
+        if any(a <= t < c for a, c in VOICE2): r = "voice"
+        elif DARK[0] <= t < DARK[1]: r = "dark"
+        elif RN[b, p] < 5 or not np.isfinite(RF[b, p]): r = "frames"
+        elif RF[b, p] > CEIL: r = "ceiling"
+        elif DRUM[b] and not (np.isfinite(X[b, p]) and abs(np.log2(X[b, p] / S[b, p])) <= 0.1): r = "drums"
+        elif DRUM[b] and RF[b, p] < KICK_FLOOR: r = "kick band"
+        else:
+            nb = [L[bb, pp] for bb, pp in steps[max(0, i - 3):i] + steps[i + 1:i + 4]
+                  if RN[bb, pp] >= 5 and np.isfinite(RF[bb, pp]) and not any(a <= bar_t(bb, pp) < c for a, c in VOICE2)]
+            # a drum hit or a glitch: more than 1.5 octaves from the reference's own neighbours AND from the previous fit
+            if len(nb) >= 3 and abs(L[b, p] - np.median(nb)) > 1.5 and abs(L[b, p] - np.log2(S[b, p])) > 1.5:
+                r = "outlier"
+        why[(b, p)] = r
+    return why
+
+def fit_stats(steps, why, RF, S):
+    e = np.array([np.log2(S[b, p] / RF[b, p]) for b, p in steps if not why[(b, p)] and np.isfinite(S[b, p])])
+    return float(np.sqrt(np.mean(e ** 2))), float(np.abs(e).max()), len(e)
+
+def step_slope(px, vel, dv=6):
+    """d log2(fc) / d vel per trig step, from one render with every bass velocity moved by dv (down where it would clip)"""
+    S0 = measure_ours(px)[0]
+    v1 = vel.copy(); up = vel + dv <= 127; v1[vel > 0] = np.where(up, vel + dv, vel - dv)[vel > 0]
+    bass_vel_write(v1); build(); S1 = measure_ours(px + "_d")[0]; bass_vel_write(vel); build()
+    with np.errstate(invalid="ignore", divide="ignore"):
+        sl = np.log2(S1 / S0) / np.where(up, dv, -dv)
+    # a smooth law of slope vs cutoff (pooled over every step), for steps whose own slope is not usable
+    steps = trig_steps(vel); xs = np.array([np.log2(S0[b, p]) for b, p in steps]); ys = np.array([sl[b, p] for b, p in steps])
+    ok = np.isfinite(xs) & np.isfinite(ys) & (ys > 0.003) & (S0[vel > 0] < 14000) & (S1[vel > 0] < 14000)
+    edges = np.arange(6, 14.5, 0.5); law = []
+    for a in edges:
+        s = ok & (xs >= a - 0.5) & (xs < a + 0.5)
+        law.append(np.median(ys[s]) if s.sum() >= 4 else np.nan)
+    law = np.array(law); g = np.isfinite(law); law = np.interp(edges, edges[g], law[g])
+    np.save(os.path.join(OUT, "m606_slope.npy"), np.array([sl, S0]))
+    return sl, S0, (edges, law)
+
+def prior_fc(S, X):
+    """the reliability judgement is made once, on the data before the refit, and kept: (S, X) of that first run"""
+    c = os.path.join(OUT, "m606_prior.npy")
+    if not os.path.exists(c): np.save(c, np.array([S, X]))
+    return tuple(np.load(c))
+
+def step_name(b, p):
+    n = b // 4
+    return (f"C{n + 1:02d}" if n < 16 else f"D{n - 15:02d}") + f" step {16 * (b % 4) + p + 1}"
+
+def refit_report(px="rrep", lim=0.15):
+    """the per-step error table of the current data (every trig step) -> rms / max over the reliable steps"""
+    RF, RP, RN = ref_steps2(); vel = bass_vel_read(); steps = trig_steps(vel)
+    S, X = measure_ours(px); why = reliability(steps, RF, RN, *prior_fc(S, X))
+    rms, mx, n = fit_stats(steps, why, RF, S)
+    from collections import Counter
+    print(f"{len(steps)} trig steps; reliable {n}: rms {rms:.3f} oct, max |err| {mx:.2f} oct; "
+          f"over {lim} oct: {sum(1 for b, p in steps if not why[(b, p)] and abs(np.log2(S[b, p] / RF[b, p])) > lim)}")
+    print("not readable:", dict(Counter(w for w in why.values() if w)))
+    for b, p in steps:
+        e = np.log2(S[b, p] / RF[b, p]) if np.isfinite(S[b, p]) and np.isfinite(RF[b, p]) else np.nan
+        if why[(b, p)] or abs(e) > lim:
+            if why[(b, p)] and not (np.isfinite(e) and abs(e) > lim): continue
+            print(f"  {step_name(b, p):14s} {bar_t(b, p):6.2f} s vel {vel[b, p]:3d}  ref {RF[b, p]:6.0f} Hz  ours {S[b, p]:6.0f} Hz"
+                  f"  {e:+.2f} oct  {why[(b, p)] or 'reliable'}")
+    return S, why
+
+def bar_table(px="rbar"):
+    """the per-bar summary for notes/motm-full.md s. 1 (markdown): the median of the readable trig steps' cutoffs"""
+    RF, RP, RN = ref_steps2(); vel = bass_vel_read(); steps = trig_steps(vel)
+    S, X = measure_ours(px); why = reliability(steps, RF, RN, *prior_fc(S, X))
+    names = {"H": "legato", "G": "gated", "P": "pings"}
+    print("| bar | ref time | pattern | bass | ref cutoff | ours | error (oct) | readable steps | velocity | sweep (ENV→LPG = v·72/127) |")
+    print("|---|---|---|---|---|---|---|---|---|---|")
+    for b in range(NB):
+        st = [(bb, p) for bb, p in steps if bb == b]; ok = [(bb, p) for bb, p in st if not why[(bb, p)] and np.isfinite(S[bb, p])]
+        v = [vel[bb, p] for bb, p in st]
+        r = np.median([RF[x] for x in ok]) if ok else np.nan; o = np.median([S[x] for x in ok]) if ok else np.nan
+        e = f"{np.log2(o / r):+.2f}" if ok else "–"
+        n = b // 4; pat = f"C{n + 1:02d}" if n < 16 else f"D{n - 15:02d}"
+        rs = f"{r:.0f}" if ok else "–"; os_ = f"{o:.0f}" if ok else "–"
+        print(f"| {b} | {bar_t(b):.1f} s | {pat} | {names[REGIME[b]]} | {rs} | {os_} | {e} | {len(ok)} / {len(st)} | {min(v)}–{max(v)} |"
+              f" {round(min(v) * MF_AMT / 127)}–{round(max(v) * MF_AMT / 127)} |")
+
+def borrowed_targets(steps, why, RF, S0):
+    """a target for a step the reference cannot be read at, borrowed from readable steps: the median of their own
+    before-refit error log2(RF / S0), applied to this step's before-refit cutoff S0. First the readable trig steps around
+    it (three on each side, same bar or the next / previous one, within an octave of its cutoff); if none, every readable
+    step whose before-refit cutoff was within a quarter octave of its own (at least five; the overshoot depended on
+    brightness: -1.0 oct for steps read at 14 kHz or more, -0.5 at 10 kHz, -0.2 at 7 kHz, ~0 under 6 kHz). The dark
+    passage gets none (its check is the band-energy ratio, notes/accent.md)."""
+    T = {}; src = {}
+    ok = [(b, p) for b, p in steps if not why[(b, p)] and np.isfinite(S0[b, p])]
+    for i, (b, p) in enumerate(steps):
+        if not why[(b, p)] or why[(b, p)] == "dark" or not np.isfinite(S0[b, p]): continue
+        nb = [(bb, pp) for bb, pp in steps[max(0, i - 3):i] + steps[i + 1:i + 4] if (bb, pp) in ok and abs(bb - b) <= 1
+              and abs(np.log2(S0[bb, pp] / S0[b, p])) <= 1.0]
+        how = "neighbours"
+        if not nb: nb = [x for x in ok if abs(np.log2(S0[x] / S0[b, p])) <= 0.25]; how = "brightness"
+        if len(nb) >= (1 if how == "neighbours" else 5):
+            T[(b, p)] = S0[b, p] * 2 ** float(np.median([np.log2(RF[x] / S0[x]) for x in nb])); src[(b, p)] = how
+    return T, src
+
+def refit(rounds=10, gain=0.8, max_dv=16):
+    RF, RP, RN = ref_steps2()
+    vel = bass_vel_read(); steps = trig_steps(vel); v0 = vel.copy()
+    sl, S, (le, law) = step_slope("rfit", vel)
+    S, X = measure_ours("rfit")
+    S0, X0 = prior_fc(S, X)
+    why = reliability(steps, RF, RN, S0, X0)
+    BT, src = borrowed_targets(steps, why, RF, S0)
+    tgt = {x: RF[x] for x in steps if not why[x]}; tgt.update(BT)
+    from collections import Counter
+    print(f"targets: {len(steps) - len(tgt)} steps keep their velocity; borrowed: {dict(Counter(src.values()))}")
+    hist = []; best = (fit_stats(steps, why, RF, S)[0], vel.copy(), S.copy())
+    print(f"round 0: rms {best[0]:.3f} max {fit_stats(steps, why, RF, S)[1]:.2f} over {fit_stats(steps, why, RF, S)[2]} reliable steps")
+    lawf = lambda f: float(np.interp(np.log2(max(f, 64.0)), le, law))
+    stall = 0
+    for r in range(1, rounds + 1):
+        nv = vel.copy()
+        for (b, p), t in tgt.items():
+            if not np.isfinite(S[b, p]): continue
+            e = np.log2(S[b, p] / t); k = lawf(S[b, p])
+            if abs(e) < 0.5 * k: continue                       # inside half a velocity quantum: leave it
+            d = int(np.clip(np.round(-gain * e / k), -max_dv, max_dv)) or int(-np.sign(e))
+            nv[b, p] = int(np.clip(vel[b, p] + d, 1, 127))
+        if (nv == vel).all(): print(f"round {r}: nothing moves"); break
+        bass_vel_write(nv); build(); S2, X2 = measure_ours("rfit")
+        rms, mx, n = fit_stats(steps, why, RF, S2)
+        eb = [np.log2(S2[x] / t) for x, t in BT.items()]
+        print(f"round {r}: rms {rms:.3f} max {mx:.2f} over {n}; borrowed targets rms {np.sqrt(np.mean(np.square(eb))):.3f};"
+              f" {int((nv != vel).sum())} steps moved", flush=True)
+        hist.append((r, rms, mx))
+        vel, S, X = nv, S2, X2
+        if rms < best[0] - 0.002: best = (rms, vel.copy(), S.copy()); stall = 0
+        else:
+            stall += 1
+            if stall >= 2: break
+    bass_vel_write(best[1]); build()
+    np.save(os.path.join(OUT, "m606_refit.npy"), np.array([v0, best[1]]))
+    print(f"kept rms {best[0]:.3f}; {int((best[1] != v0).sum())} of {len(steps)} trig velocities changed")
+    return v0, best[1]
 
 
 # ---- the 606 voices: measurements (the same functions on the reference's averaged hits and on our renders) ---------
@@ -552,6 +838,9 @@ if __name__ == "__main__":
     if c == "gen":
         cp = os.path.join(OUT, "m606_corr.npy")
         gen(np.load(cp) if len(sys.argv) > 2 and os.path.exists(cp) else None, ping=int(os.environ.get("PING", "3"))); build()
+    elif c == "refit": refit(); refit_report()
+    elif c == "refit-report": refit_report()
+    elif c == "bar-table": bar_table()
     elif c == "level": level()
     elif c == "drums": drums()
     elif c == "listen": listen()

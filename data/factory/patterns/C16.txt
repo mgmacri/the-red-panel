@@ -20,7 +20,7 @@ track 1 MOTM ACID
   step 2 lock
   step 3 trig F#1 vel 42
   step 4 lock
-  step 5 trig C2 vel 41 len 8
+  step 5 trig C2 vel 42 len 8
   step 6 lock
   step 7 lock
   step 8 trig D#1 vel 42 len 12
@@ -34,7 +34,7 @@ track 1 MOTM ACID
   step 16 lock
   step 17 trig F#1 vel 42
   step 18 lock
-  step 19 trig F#1 vel 52
+  step 19 trig F#1 vel 51
   step 20 lock
   step 21 trig C2 vel 51 len 8
   step 22 lock
@@ -48,7 +48,7 @@ track 1 MOTM ACID
   step 30 trig F#2 vel 42 len 8
   step 31 lock
   step 32 lock
-  step 33 trig F#1 vel 64
+  step 33 trig F#1 vel 65
   step 34 lock
   step 35 trig F#1 vel 69
   step 36 lock
@@ -64,20 +64,20 @@ track 1 MOTM ACID
   step 46 trig F#2 vel 63 len 8
   step 47 lock
   step 48 lock
-  step 49 trig F#1 vel 65
+  step 49 trig F#1 vel 64
   step 50 lock
   step 51 trig F#1 vel 64
   step 52 lock
-  step 53 trig C2 vel 62 len 8
+  step 53 trig C2 vel 63 len 8
   step 54 lock
   step 55 lock
   step 56 trig D#1 vel 64 len 12
   step 57 lock
   step 58 lock
   step 59 lock
-  step 60 trig F#2 vel 64
+  step 60 trig F#2 vel 63
   step 61 lock
-  step 62 trig F#2 vel 61 len 8
+  step 62 trig F#2 vel 62 len 8
   step 63 lock
   step 64 lock
   lane 1 tune

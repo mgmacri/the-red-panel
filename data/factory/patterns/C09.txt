@@ -18,64 +18,64 @@ track 1 MOTM ACID
   scale 4
   step 1 trig F#1 vel 47 len 3
   step 2 trig C3 vel 47 len 3
-  step 3 trig F#1 vel 49 len 3
+  step 3 trig F#1 vel 46 len 3
   step 4 trig F#2 vel 45 len 3
   step 5 trig C2 vel 46 len 3
   step 6 trig F#2 vel 50 len 3
   step 7 trig F#2 vel 50 len 3
-  step 8 trig D#1 vel 51 len 3
+  step 8 trig D#1 vel 52 len 3
   step 9 trig F#1 vel 64 len 3
-  step 10 trig C3 vel 81 len 3
-  step 11 trig F#1 vel 123 len 3
-  step 12 trig F#2 vel 86 len 3
-  step 13 trig C2 vel 87 len 3
-  step 14 trig F#2 vel 85 len 3
-  step 15 trig F#2 vel 123 len 3
-  step 16 trig D#1 vel 91 len 3
-  step 17 trig F#1 vel 115 len 3
-  step 18 trig C3 vel 87 len 3
-  step 19 trig F#1 vel 112 len 3
-  step 20 trig F#2 vel 88 len 3
+  step 10 trig C3 vel 80 len 3
+  step 11 trig F#1 vel 85 len 3
+  step 12 trig F#2 vel 85 len 3
+  step 13 trig C2 vel 85 len 3
+  step 14 trig F#2 vel 84 len 3
+  step 15 trig F#2 vel 86 len 3
+  step 16 trig D#1 vel 89 len 3
+  step 17 trig F#1 vel 91 len 3
+  step 18 trig C3 vel 86 len 3
+  step 19 trig F#1 vel 87 len 3
+  step 20 trig F#2 vel 87 len 3
   step 21 trig C2 vel 87 len 3
-  step 22 trig F#2 vel 89 len 3
-  step 23 trig F#2 vel 123 len 3
+  step 22 trig F#2 vel 86 len 3
+  step 23 trig F#2 vel 87 len 3
   step 24 trig D#1 vel 87 len 3
-  step 25 trig F#1 vel 123 len 3
-  step 26 trig C3 vel 87 len 3
-  step 27 trig F#1 vel 123 len 3
-  step 28 trig F#2 len 3
+  step 25 trig F#1 vel 91 len 3
+  step 26 trig C3 vel 86 len 3
+  step 27 trig F#1 vel 88 len 3
+  step 28 trig F#2 vel 87 len 3
   step 29 trig C2 vel 87 len 3
-  step 30 trig F#2 vel 93 len 3
-  step 31 trig F#2 vel 123 len 3
-  step 32 trig D#1 vel 92 len 3
-  step 33 trig F#1 vel 97 len 3
-  step 34 trig C3 vel 87 len 3
-  step 35 trig F#1 vel 123 len 3
-  step 36 trig F#2 vel 94 len 3
-  step 37 trig C2 vel 93 len 3
-  step 38 trig F#2 vel 123 len 3
-  step 39 trig F#2 vel 11 len 3
-  step 40 trig D#1 vel 120 len 3
-  step 41 trig F#1 vel 123 len 3
+  step 30 trig F#2 vel 86 len 3
+  step 31 trig F#2 vel 86 len 3
+  step 32 trig D#1 vel 89 len 3
+  step 33 trig F#1 vel 89 len 3
+  step 34 trig C3 vel 86 len 3
+  step 35 trig F#1 vel 88 len 3
+  step 36 trig F#2 vel 86 len 3
+  step 37 trig C2 vel 92 len 3
+  step 38 trig F#2 vel 98 len 3
+  step 39 trig F#2 vel 15 len 3
+  step 40 trig D#1 vel 116 len 3
+  step 41 trig F#1 vel 117 len 3
   step 42 trig C3 vel 118 len 3
-  step 43 trig F#1 vel 123 len 3
-  step 44 trig F#2 vel 123 len 3
-  step 45 trig C2 vel 117 len 3
-  step 46 trig F#2 vel 123 len 3
-  step 47 trig F#2 vel 123 len 3
-  step 48 trig D#1 vel 81 len 3
-  step 49 trig F#1 vel 69
+  step 43 trig F#1 vel 117 len 3
+  step 44 trig F#2 vel 117 len 3
+  step 45 trig C2 vel 109 len 3
+  step 46 trig F#2 vel 117 len 3
+  step 47 trig F#2 vel 103 len 3
+  step 48 trig D#1 vel 80 len 3
+  step 49 trig F#1 vel 68
   step 50 lock
-  step 51 trig F#1 vel 114
+  step 51 trig F#1 vel 82
   step 52 lock
-  step 53 trig C2 vel 84 len 8
+  step 53 trig C2 vel 83 len 8
   step 54 lock
   step 55 lock
-  step 56 trig D#1 vel 87 len 12
+  step 56 trig D#1 vel 85 len 12
   step 57 lock
   step 58 lock
   step 59 lock
-  step 60 trig F#2 vel 54
+  step 60 trig F#2 vel 71
   step 61 lock
   step 62 trig F#2 vel 42 len 8
   step 63 lock

@@ -18,7 +18,7 @@ track 1 MOTM ACID
   scale 4
   step 1 trig F#1 vel 27
   step 2 lock
-  step 3 trig F#1 vel 27
+  step 3 trig F#1 vel 26
   step 4 lock
   step 5 trig C2 vel 26 len 8
   step 6 lock
@@ -34,44 +34,44 @@ track 1 MOTM ACID
   step 16 lock
   step 17 trig F#1 vel 29 len 3
   step 18 trig C3 vel 32 len 3
-  step 19 trig F#1 vel 33 len 3
-  step 20 trig F#2 vel 35 len 3
+  step 19 trig F#1 vel 34 len 3
+  step 20 trig F#2 vel 36 len 3
   step 21 trig C2 vel 37 len 3
   step 22 trig F#2 vel 38 len 3
   step 23 trig F#2 vel 39 len 3
   step 24 trig D#1 vel 41 len 3
   step 25 trig F#1 vel 42 len 3
-  step 26 trig C3 vel 45 len 3
+  step 26 trig C3 vel 44 len 3
   step 27 trig F#1 vel 47 len 3
   step 28 trig F#2 vel 48 len 3
   step 29 trig C2 vel 50 len 3
   step 30 trig F#2 vel 51 len 3
   step 31 trig F#2 vel 55 len 3
   step 32 trig D#1 vel 59 len 3
-  step 33 trig F#1 vel 61 len 3
+  step 33 trig F#1 vel 60 len 3
   step 34 trig C3 vel 60 len 3
   step 35 trig F#1 vel 61 len 3
   step 36 trig F#2 vel 62 len 3
-  step 37 trig C2 vel 64 len 3
-  step 38 trig F#2 vel 66 len 3
-  step 39 trig F#2 vel 60 len 3
+  step 37 trig C2 vel 63 len 3
+  step 38 trig F#2 vel 65 len 3
+  step 39 trig F#2 vel 61 len 3
   step 40 trig D#1 vel 56 len 3
-  step 41 trig F#1 vel 56 len 3
+  step 41 trig F#1 vel 55 len 3
   step 42 trig C3 vel 52 len 3
   step 43 trig F#1 vel 50 len 3
-  step 44 trig F#2 vel 47 len 3
+  step 44 trig F#2 vel 48 len 3
   step 45 trig C2 vel 46 len 3
-  step 46 trig F#2 vel 44 len 3
+  step 46 trig F#2 vel 45 len 3
   step 47 trig F#2 vel 43 len 3
   step 48 trig D#1 vel 41 len 3
   step 49 trig F#1 vel 39 len 3
   step 50 trig C3 vel 37 len 3
   step 51 trig F#1 vel 36 len 3
   step 52 trig F#2 vel 34 len 3
-  step 53 trig C2 vel 33 len 3
+  step 53 trig C2 vel 32 len 3
   step 54 trig F#2 vel 30 len 3
   step 55 trig F#2 vel 30 len 3
-  step 56 trig D#1 vel 29 len 3
+  step 56 trig D#1 vel 30 len 3
   step 57 trig F#1 vel 31 len 3
   step 58 trig C3 vel 33 len 3
   step 59 trig F#1 vel 35 len 3

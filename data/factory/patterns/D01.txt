@@ -16,7 +16,7 @@ track 1 MOTM ACID
   route PRESS LPG 40
   length 64
   scale 4
-  step 1 trig F#1 vel 49
+  step 1 trig F#1 vel 50
   step 2 lock
   step 3 trig F#1 vel 33
   step 4 lock

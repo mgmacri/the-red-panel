@@ -36,7 +36,7 @@ track 1 MOTM ACID
   step 18 lock
   step 19 trig F#1 vel 45
   step 20 lock
-  step 21 trig C2 vel 51 len 8
+  step 21 trig C2 vel 52 len 8
   step 22 lock
   step 23 lock
   step 24 trig D#1 vel 55 len 12
@@ -48,9 +48,9 @@ track 1 MOTM ACID
   step 30 trig F#2 vel 62 len 8
   step 31 lock
   step 32 lock
-  step 33 trig F#1 vel 63
+  step 33 trig F#1 vel 62
   step 34 lock
-  step 35 trig F#1 vel 58
+  step 35 trig F#1 vel 59
   step 36 lock
   step 37 trig C2 vel 38 len 8
   step 38 lock
@@ -61,7 +61,7 @@ track 1 MOTM ACID
   step 43 lock
   step 44 trig F#2 vel 28
   step 45 lock
-  step 46 trig F#2 vel 31 len 8
+  step 46 trig F#2 vel 30 len 8
   step 47 lock
   step 48 lock
   step 49 trig F#1 vel 28

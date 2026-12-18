@@ -335,7 +335,9 @@ static void test_demo_mix(void)
 /* ---- 5. the factory project: MOTM FULL the only demo, song mode on, A01 the MOTM loop (ADR 0024, ADR 0025) ------ */
 #define MF_FIRST  32                                  /* C01: MOTM FULL, song rows 1 .. 19 (section 8) */
 #define MF_ROWS   19
-#define MF_HASH   0xfcdf4a8bu                         /* C01-D03, whole structs, as at 6d4aedf (before ADR 0024) */
+#define MF_HASH   0xe4270c8au                         /* C01-D03, whole structs, after the bass velocity refit of 18 Dec 2026
+                                                       (notes/accent.md "Velocity refit"; it was 0xfcdf4a8b, as at 6d4aedf,
+                                                       before ADR 0024: only the bass trigs' velocities changed) */
 
 /* 5a. the data: the song table is MOTM FULL's 19 rows with one END; bank B is empty; the old content untouched */
 static uint32_t fnv(const void *d, size_t n, uint32_t h) { const uint8_t *b = d; for (size_t i = 0; i < n; i++) { h ^= b[i]; h *= 16777619u; } return h; }
@@ -852,8 +854,8 @@ static int onset(void) { for (int i = 0; i < (int)(1.5f * SR); i++) if (fabsf(mo
 static void test_606_sounds(void)
 {
   boot();
-  /* the kit and the chain are bit-identical to what they were before LANTERN was removed (taken at that commit,
-     6d4aedf: the kit was sounds 30 .. 35 then; the whole structs, all 57 parameters) */
+  /* the kit is bit-identical to what it was before LANTERN was removed (taken at that commit, 6d4aedf: the kit was
+     sounds 30 .. 35 then; the whole structs, all 57 parameters); the chain is pinned at its velocity refit (MF_HASH) */
   static const uint32_t KH[6] = { 0x967e15dcu, 0x84d24df2u, 0x18196d7au, 0x1556b9feu, 0x7819ac8au, 0x869593d0u };
   for (int i = 0; i < 6; i++) { rp_sound o; rp_factory_sound(K606 + i, &o); uint32_t g = fnv(&o, sizeof o, 2166136261u); CHECK(g == KH[i], "sound %d changed (hash %08x)", K606 + i, g); }
   uint32_t h = 2166136261u;

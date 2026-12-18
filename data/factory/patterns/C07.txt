@@ -33,21 +33,21 @@ track 1 MOTM ACID
   step 15 trig F#2 vel 38 len 3
   step 16 trig D#1 vel 39 len 3
   step 17 trig F#1 vel 40 len 3
-  step 18 trig C3 vel 39 len 3
+  step 18 trig C3 vel 40 len 3
   step 19 trig F#1 vel 41 len 3
   step 20 trig F#2 vel 42 len 3
   step 21 trig C2 vel 45 len 3
   step 22 trig F#2 vel 46 len 3
   step 23 trig F#2 vel 46 len 3
-  step 24 trig D#1 vel 42 len 3
+  step 24 trig D#1 vel 43 len 3
   step 25 trig F#1 vel 38 len 3
   step 26 trig C3 vel 44 len 3
   step 27 trig F#1 vel 46 len 3
   step 28 trig F#2 vel 49 len 3
   step 29 trig C2 vel 52 len 3
-  step 30 trig F#2 vel 55 len 3
+  step 30 trig F#2 vel 53 len 3
   step 31 trig F#2 vel 48 len 3
-  step 32 trig D#1 vel 51 len 3
+  step 32 trig D#1 vel 50 len 3
   step 33 trig F#1 vel 53 len 3
   step 34 trig C3 vel 51 len 3
   step 35 trig F#1 vel 52 len 3
@@ -57,29 +57,29 @@ track 1 MOTM ACID
   step 39 trig F#2 vel 46 len 3
   step 40 trig D#1 vel 49 len 3
   step 41 trig F#1 vel 56 len 3
-  step 42 trig C3 vel 63 len 3
-  step 43 trig F#1 vel 62 len 3
+  step 42 trig C3 vel 62 len 3
+  step 43 trig F#1 vel 61 len 3
   step 44 trig F#2 vel 58 len 3
-  step 45 trig C2 vel 62 len 3
+  step 45 trig C2 vel 61 len 3
   step 46 trig F#2 vel 58 len 3
-  step 47 trig F#2 vel 55 len 3
+  step 47 trig F#2 vel 54 len 3
   step 48 trig D#1 vel 55 len 3
   step 49 trig F#1 vel 61 len 3
   step 50 trig C3 vel 66 len 3
-  step 51 trig F#1 vel 71 len 3
-  step 52 trig F#2 vel 70 len 3
-  step 53 trig C2 vel 70 len 3
-  step 54 trig F#2 vel 70 len 3
-  step 55 trig F#2 vel 79 len 3
-  step 56 trig D#1 vel 86 len 3
-  step 57 trig F#1 vel 83 len 3
-  step 58 trig C3 vel 81 len 3
-  step 59 trig F#1 vel 83 len 3
-  step 60 trig F#2 vel 117 len 3
-  step 61 trig C2 vel 99 len 3
-  step 62 trig F#2 vel 123 len 3
-  step 63 trig F#2 vel 123 len 3
-  step 64 trig D#1 vel 109 len 3
+  step 51 trig F#1 vel 70 len 3
+  step 52 trig F#2 vel 69 len 3
+  step 53 trig C2 vel 69 len 3
+  step 54 trig F#2 vel 69 len 3
+  step 55 trig F#2 vel 78 len 3
+  step 56 trig D#1 vel 84 len 3
+  step 57 trig F#1 vel 82 len 3
+  step 58 trig C3 vel 80 len 3
+  step 59 trig F#1 vel 82 len 3
+  step 60 trig F#2 vel 91 len 3
+  step 61 trig C2 vel 97 len 3
+  step 62 trig F#2 vel 99 len 3
+  step 63 trig F#2 vel 99 len 3
+  step 64 trig D#1 vel 111 len 3
   lane 1 tune
   lock 1 1 0.5000
   lock 1 2 0.5000

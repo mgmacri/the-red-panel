@@ -54,8 +54,10 @@ static const rp_file *factory_file(const char *n)
   for (int i = 0; i < RP_FACTORY_NFILES; i++) if (!strcmp(RP_FACTORY_FILES[i].name, n)) return &RP_FACTORY_FILES[i];
   return 0;
 }
-/* 6. the pin: FNV-1a 64 of the bytes (git 8ccd626: old.rp.bin and old.pool.bin of tools/factory/extract.c) */
-#define PIN_RP      0xa584d14601558c61ull
+/* 6. the pin: FNV-1a 64 of the bytes (git 8ccd626: old.rp.bin and old.pool.bin of tools/factory/extract.c).
+   PIN_RP re-pinned 18 Dec 2026 for the velocity refit of MOTM FULL's bass (C01 - D03, track 1, trig velocities only;
+   notes/accent.md "Velocity refit"); it was 0xa584d14601558c61. The library is unchanged. */
+#define PIN_RP      0x2e34e0f352fb5fb4ull
 #define PIN_LIBRARY 0x2d38b4db8887cc28ull
 static uint64_t fnv64(const void *d, size_t n, uint64_t h)
 {
