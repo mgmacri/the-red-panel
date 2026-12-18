@@ -184,7 +184,7 @@ The screen is 480 × 320 pixels. From top to bottom:
 | Pattern | `A01` | The pattern that plays. A cued pattern has a frame and a pulsing arrow until it takes over. |
 | Tempo | `96 BPM` | The tempo in use, rounded to a whole number. A01 stores 95.9 BPM. |
 | Transport | a box | A triangle = playing. A square = stopped. A red disc = REC armed. |
-| Possum | the mascot: an opossum, hissing | It opens its jaws with the sound, from a low hiss to a full gape. It rests in silence and in MOTION CALM. |
+| Possum | the mascot: an opossum, hissing, seen from above | It opens its jaws with the sound, from a low hiss to a full gape (pink inside, with rows of small teeth). It rests in silence; in MOTION CALM it holds still: mouth closed when idle, wide open while playing. |
 | Badge | `LOCK S5` (filled) or `S5 HELD` (outlined) | A sequencer step is latched. Filled: the four values lock that step. Outlined: the values on this page do not lock. |
 
 **The soft keys**

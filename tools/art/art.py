@@ -165,7 +165,7 @@ def read_drawing(path, cmap, files):
         if line:
             lines.append((where, line))
     for where, line in lines:
-        head, _, pts = line.partition(":") if line.split()[0] in ("region", "fill", "line", "dots") else (line, "", "")
+        head, _, pts = line.partition(":") if line.split()[0] in ("region", "fill", "line", "dots", "teeth") else (line, "", "")
         t = head.split()
         if t[0] == "group":
             o = kv(t[2:], where)
@@ -178,7 +178,7 @@ def read_drawing(path, cmap, files):
                 fail(where, "rot=<a0>,<a1> move=<dx0>,<dy0>,<dx1>,<dy1>")
             groups[t[1]] = g
             continue
-        if t[0] in ("region", "fill", "line", "dots"):
+        if t[0] in ("region", "fill", "line", "dots", "teeth"):
             o = kv([x for x in t[1:] if "=" in x], where)
             words = [x for x in t[1:] if "=" not in x]
             pl = [parse_point(p, where) for p in pts.split()]
@@ -220,6 +220,24 @@ def read_drawing(path, cmap, files):
                     fail(where, "unknown region '%s'" % op["clip"])
             elif t[0] == "dots":
                 op["r"] = float(o.get("r", 1))
+            elif t[0] == "teeth":
+                try:
+                    op["n"] = int(o.get("n", 8))
+                    op["len"] = tuple(float(v) for v in o.get("len", "3,3").split(","))
+                    op["w"] = tuple(float(v) for v in o.get("w", "1,1").split(","))
+                    op["lean"] = tuple(float(v) for v in o.get("lean", "0,-1").split(","))
+                    op["canine"] = float(o.get("canine", 1))
+                    op["halo"] = float(o.get("halo", 0))
+                    op["jit"] = float(o.get("jit", 0))
+                    op["seed"] = int(o.get("seed", 1))
+                except ValueError:
+                    fail(where, "teeth: bad number")
+                if len(pl) < 2 or op["n"] < 1 or len(op["len"]) != 2 or len(op["w"]) != 2 or len(op["lean"]) != 2:
+                    fail(where, "teeth <colour> n=<count> len=<front>,<back> w=<front>,<back> lean=<dx>,<dy> "
+                                "[canine=<scale>] [halo=<extra width>] [edge=<colour>] [jit=<share> seed=<n>] : a gum line of 2+ points")
+                if "edge" in o and o["edge"] not in cmap:
+                    fail(where, "unknown colour '%s'" % o["edge"])
+                op["edge"] = cmap.get(o.get("edge", ""), 0)
             ops.append(op)
             continue
         if t[0] in ("fur", "speck", "shade"):
@@ -486,6 +504,8 @@ def render_drawing(dr, cv, ox, oy, h, mood, detail=1.0, minw=0.0):
             for part in stroke_parts(pts, w0, w1, op.get("smooth")):
                 sp = cv.spans(part)
                 cv.paint(cv.clip(sp, clip) if clip is not None else sp, op["c"])
+        elif kind == "teeth":
+            teeth(cv, op, P, k, minpx, mood)
         elif kind == "dots":
             r = max(op["r"] * k, 0.5 * S)
             for p in op["pts"]:
@@ -506,6 +526,42 @@ def render_drawing(dr, cv, ox, oy, h, mood, detail=1.0, minw=0.0):
         elif kind == "outline":
             pass                                  # done on the pixels, after the downsampling (render_frame)
     return pose
+
+
+def teeth(cv, op, P, k, minpx, mood):
+    """a row of teeth: n tapered points spaced evenly along a gum line (drawing units, in the line's group), each
+    standing out along `lean`; the first (the front) scaled by `canine`; `len` and `w` go from the front to the back;
+    jit = a share by which each tooth's length differs, the same in every frame (seeded, never shimmering).
+    halo > 0 draws each tooth first in the `edge` colour that much wider, so a white tooth reads on pale flesh."""
+    g = op["g"]
+    pts = [(p[1][0] + (p[2][0] - p[1][0]) * mood, p[1][1] + (p[2][1] - p[1][1]) * mood) for p in op["pts"]]
+    L = [0.0]
+    for i in range(1, len(pts)):
+        L.append(L[-1] + math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]))
+    tot = L[-1] or 1.0
+    d = math.hypot(*op["lean"]) or 1.0
+    lx, ly = op["lean"][0] / d, op["lean"][1] / d
+    n = op["n"]
+    for i in range(n):
+        f = i / (n - 1) if n > 1 else 0.0
+        at = f * tot
+        j = 1
+        while j < len(L) - 1 and L[j] < at:
+            j += 1
+        seg = (L[j] - L[j - 1]) or 1.0
+        u = (at - L[j - 1]) / seg
+        bx = pts[j - 1][0] + (pts[j][0] - pts[j - 1][0]) * u
+        by = pts[j - 1][1] + (pts[j][1] - pts[j - 1][1]) * u
+        sc = op["canine"] if i == 0 else 1.0
+        ln = (op["len"][0] + (op["len"][1] - op["len"][0]) * f) * sc * (1.0 + op["jit"] * (2.0 * hash01(i, 7, op["seed"]) - 1.0))
+        w = (op["w"][0] + (op["w"][1] - op["w"][0]) * f) * (sc if sc > 1 else 1.0)
+        base = P(g, (None, (bx, by), (bx, by)))
+        tip = P(g, (None, (bx + lx * ln, by + ly * ln), (bx + lx * ln, by + ly * ln)))
+        for c, extra in ((op["edge"], op["halo"]), (op["c"], 0.0)):
+            if not c or (extra <= 0 and c == op["edge"]):
+                continue
+            ww = minpx((w + extra) * k)
+            cv.paint(cv.spans(stroke_outline([base, tip], ww, extra * k * 0.6)), c)
 
 
 def point_in(poly, x, y):

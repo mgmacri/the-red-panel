@@ -2,8 +2,9 @@
 # tools/art/art.py reads this manifest and the drawings it names, rasterises every frame of every size, and builds them
 # into the firmware (build/gen/rp_art_data.c); `art.py icon` draws the hub tile from the same drawings.
 #
-# An original drawing of a Virginia opossum hissing (the defensive gape), three-quarter view, facing left: rough ink,
-# wiry guard hairs, a dithered tone, hard light from the upper left. Not traced or derived from any photograph.
+# An original drawing of a Virginia opossum hissing (the defensive gape), seen from a raised three-quarter camera
+# (isometric: about 30 degrees up, turned about 45), the snout to the lower left: rough ink, wiry guard hairs, a
+# dithered tone, hard light from the upper left, the open mouth in pale flesh. Not traced or derived from any photograph.
 
 art mascot                                   # the C symbol RP_ART_MASCOT; rpw_possum() shows it
 
@@ -16,8 +17,9 @@ colour smoke      A69D93      # light fur in shadow
 colour bone       ECE4D2      # the white face, the teeth
 colour flesh      E3959A      # nose, lips, gums
 colour blush      EBC8C0      # the pale ear tips
-colour mouthred   5E1418      # the throat
-colour mouthpink  B8606A      # palate and tongue
+colour mouthpale  EDB3B3      # the open mouth: palate, gums, the floor of the jaw (pale flesh, as in life)
+colour mouthpink  D98A93      # the tongue
+colour mouthshade B9687A      # the mouth's shading: folds, the far wall, deep at the hinge
 # the tile's setting only (icon.txt): the panel's reds (rp_ui.h RPC_PANEL, RPC_PANEL_DK), its lettering, a patch cord
 colour panel      B3221B
 colour paneldk    6E130F

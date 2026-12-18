@@ -4,10 +4,10 @@
 
 | | |
 |---|---|
-| Status | accepted (the owner asked for the redraw; acceptance of the drawing itself is SRS OI-43) |
+| Status | accepted (the owner asked for the redraw and accepted the first drawing, SRS OI-43; the second drawing, from above with a pale mouth, awaits acceptance, SRS OI-44; see the addendum) |
 | Date | 2026-12-18 |
 | Deciders | Owner ("The mascot should look more true to life and gritty"; CLAUDE.md rule 1); ART |
-| Relates to | CLAUDE.md rules 1 to 3; ADR 0014, ADR 0018, ADR 0026; SRS F2.4.2 (S2.4.2.1, S2.4.2.2), REQ-ART-004 to REQ-ART-006, OI-43; `rp_art.h`, `rp_mascot.c`, `data/art/possum/`, `tools/art/`, `tests/fixtures/art/`, `docs/CONTENT.md` |
+| Relates to | CLAUDE.md rules 1 to 3; ADR 0014, ADR 0018, ADR 0026; SRS F2.4.2 (S2.4.2.1 to S2.4.2.3), REQ-ART-004 to REQ-ART-007, OI-43, OI-44; `rp_art.h`, `rp_mascot.c`, `data/art/possum/`, `tools/art/`, `tests/fixtures/art/`, `docs/CONTENT.md` |
 
 ## Context
 
@@ -40,7 +40,7 @@ The old mascot was a front-on cartoon: six flat colours, a round head, written a
 
 | Good | Bad or costly |
 |---|---|
-| The mascot reads as a real opossum, gritty, at both sizes and in the icon (`art/preview/`) | The owner has not yet accepted the drawing (OI-43, CLAUDE.md rule 3) |
+| The mascot reads as a real opossum, gritty, at both sizes and in the icon (`art/preview/`) | The owner had to accept the drawing (OI-43, CLAUDE.md rule 3; accepted 18 Dec 2026) |
 | No art in C; the guard keeps it so | The drawing language is ours: one more format to document (`docs/CONTENT.md`) |
 | Draw cost falls: 0.014 ms a mascot at 88 px, 0.002 ms at 32 px (`art-bench.json`, `art-bench-32.json`), against about 0.09 ms before | The `.wasm` grows by 56 309 bytes (1 271 556 → 1 327 865; 64.6 kB of pixel runs and row offsets) |
 | Builds on a clean checkout with Python 3 only, in about 4 s; skipped when nothing changed | The art cannot be smoothly scaled: other heights are nearest-neighbour from 32 or 88 px |
@@ -58,3 +58,29 @@ The old mascot was a front-on cartoon: six flat colours, a round head, written a
 | Author the frames as indexed pixel text by hand | 16 frames of 96 × 88 and 10 of 35 × 32 by hand: the jaw's motion would not be continuous, and the icon would need a third drawing |
 | A jaw layer rotated at run time | Nearest-neighbour rotation of 1-pixel fur makes it crawl and shimmer; precomputed frames cost 65 kB and nothing at run time |
 | Draw the pixels with `vg_rect` runs instead of into the framebuffer | Allowed but slower (a call per run); the contract already hands the firmware the framebuffer |
+
+## Addendum, 18 Dec 2026 – seen from above, the mouth in pale flesh
+
+**The owner's words.** After accepting the first drawing (OI-43) and asking for the mouth to open all the way, the owner asked: "Can we remove the dark red patch behind the mascots mouth and switch to isometric point of view."
+
+**Our reading** (an interpretation; the owner confirms or corrects it, SRS OI-44):
+
+1. *The dark red patch* is the dark maw-red (`mouthred`, #5E1418) that filled the open mouth, and in the icon the hard edge of the shaded cheek. It is gone. A real hissing opossum's open mouth is pale flesh throughout (palate, gums, tongue), as in the reference photograph, which we looked at again for anatomy only. The mouth is now three pinks: `mouthpale` (palate, gums, the floor of the jaw), `mouthpink` (the tongue, a little deeper) and `mouthshade` (folds and the far wall, a mid pink), with ink lines and the teeth carrying the edges. There is no dark mass anywhere in it. At 32 px the far wall is the mid pink so that the white teeth read against it.
+2. *Isometric point of view* is a raised three-quarter camera as in isometric game art: about 30 degrees above the horizon and turned about 45 degrees. We look down onto the top of the skull and along the snout, which points to the lower left; both ears show (the far one partly behind the crown), both eyes show (the far one a slit at the skull's edge), the top of the snout and head is lit and foreshortened, the near side is in shade, and the lower jaw drops toward the lower left, showing the tongue and both rows of lower teeth in it, with the upper row along the lip. The back recedes to the upper right. It is still a real animal in rough ink and scratchboard texture, not a tiled sprite: no ground tile and no cast-shadow diamond (they would fight the red panel and the box).
+
+**What changed.**
+
+| | |
+|---|---|
+| Drawings | `possum-88.txt` and `possum-32.txt` redrawn in the new view; `icon.txt` places the new drawing, bleeding off the tile's right edge, and its lettering has an even stroke |
+| Palette | `mouthred` removed; `mouthpale`, `mouthpink`, `mouthshade` (14 colours of the 15 the format allows) |
+| Tool | `art.py` gains one generic instruction, `teeth` (a row of n teeth along a gum line, with a front canine, optional seeded length jitter and an edge colour); documented in `docs/CONTENT.md` |
+| Motion | unchanged in kind: the head lifts 9 degrees and the jaw turns from 3 to 40 degrees (88 px; 5 to 38 at 32 px) about its hinge, in 16 and 10 frames; the mouth area grows monotonically (`art.py check`) |
+| Flash check | the mouth boxes moved onto the new gape: PLAY (386, 140, 410, 164) to (382, 120, 406, 144), header (444, 16, 454, 26) to (445, 18, 455, 28); limits unchanged; both pass |
+| Size | `.wasm` 1 328 081 to 1 333 555 bytes (+5 474; the pixel table is 70 155 bytes) |
+| Previews | `art/previews.py` (committed) makes `before-after.png`, `mascot-in-ui.png` and `icon-240.png`; `art/build-preview.sh` runs it |
+
+**Consequences.** The rules of this ADR are unchanged (the art is data, the blitter is generic, the guard holds). The pale mouth swings the mean luminance of the mouth boxes less than the dark maw did (about 37 units of 255 instead of 71), which is still far above the check's threshold. Until the owner accepts the second drawing, S2.4.2.3 stays in progress (CLAUDE.md rule 3).
+
+**Alternatives considered.** A true isometric projection of a 3D model (rejected: no model and no 3D tooling within the standard-library build; and an exact 2:1 projection reads as a game sprite, not as the gritty animal the owner asked for in the first place); a ground tile or cast shadow under the head (rejected: it would add a shape the UI's boxes cut through and that reads on neither ground); keeping a small dark throat accent at the hinge (not needed: the mid pink fold reads at both sizes without it).
+

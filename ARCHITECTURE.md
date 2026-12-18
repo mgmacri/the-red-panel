@@ -54,7 +54,7 @@ red-panel/
   tools/factory/             the content pipeline: factory.py (text), rpfac.c (the firmware's own store writer), guard.sh
   tools/art/                 the art pipeline: art.py (stdlib rasteriser -> build/gen/rp_art_data.c, icon.png), guard.sh
   tools/private-build.sh     a private wasm of a subset of files (+ stubs)
-  art/                       mascot previews for the owner (art/preview/), build-preview.sh, test.sh (the mascot tests)
+  art/                       mascot previews for the owner (art/preview/), build-preview.sh, previews.py, test.sh (the mascot tests)
   docs/                      SRS, operator manual, ADRs, playbook artefacts
   notes/                     one file per agent: contract issues, decisions, what is left (integration.md: the integrator)
 ```
