@@ -228,8 +228,8 @@ One instruction a line; `#` starts a comment.
 
 ### 9.4 The drawing language
 
-Units: the box is 110 wide and 100 tall (100 = the height h); y points down; the opossum is seen from about 40 degrees above and turned 45 degrees, its snout
-to the lower left, and nothing is drawn between its open jaws (ADR 0027, second addendum). Later lines paint
+Units: the box is 110 wide and 100 tall (100 = the height h); y points down; the opossum is in three-quarter view, facing left, and nothing is drawn between
+its open jaws (ADR 0027, third addendum). Later lines paint
 over earlier ones. A point is `x,y`; `x,y>x2,y2` moves with mood from the first to the second; `group:x,y` puts one
 point in another group than the line's. A line ending in `\` continues on the next.
 
@@ -237,8 +237,8 @@ point in another group than the line's. A line ending in `\` continues on the ne
 |---|---|
 | `group <name> [parent=<g>] pivot=x,y rot=<a0>,<a1> [move=dx0,dy0,dx1,dy1]` | A part that turns about its pivot from a0 to a1 degrees as mood goes 0 → 1 (positive = anticlockwise on screen), and moves; a child follows its parent (the jaw follows the head) |
 | `region <name> [g=<group>] [smooth=1] : points` | A named closed shape, for fills, fur, shading and clipping (`smooth=1`: a spline through the points) |
-| `fill <colour> <region>` or `fill <colour> [g=…] [smooth=1] [clip=<region>] [pattern=dither\|grain density=…] : points` | A filled shape |
-| `line <colour> [g=…] w=<w0>,<w1> [smooth=1] [clip=<region>] : points` | A stroke tapering from w0 to w1 |
+| `fill <colour> <region>` or `fill <colour> [g=…] [smooth=1] [clip=<region>] [pattern=dither\|grain density=…] : points` | A filled shape. The colour `none` (reserved, not a palette name) cuts a see-through hole through everything drawn before it: the open mouth |
+| `line <colour> [g=…] w=<w0>,<w1> [smooth=1] [clip=<region>] : points` | A stroke tapering from w0 to w1 (`none`: a see-through cut) |
 | `teeth <colour> [g=…] n=<count> len=<front>,<back> w=<front>,<back> lean=<dx>,<dy> [canine=<scale>] [halo=<extra> edge=<colour>] [jit=<share> seed=<n>] : points` | A row of n teeth spaced evenly along a gum line, each a tapered point standing out along `lean`; length and width go from the front (the first point) to the back; the front tooth is scaled by `canine`; `halo` draws each tooth first in the `edge` colour that much wider (an ink edge so white teeth read on pink); `jit` varies each tooth's length by that share, the same in every frame |
 | `dots <colour> [g=…] r=<r> : points` | Round dots |
 | `fur <colour> <region> angle= ajit= len= ljit= step= w= bend= keep= seed= [clip=<region>]` | Wiry hairs rooted on a jittered grid inside the region, all leaning one way: direction (degrees, 0 = right, 90 = down) ± ajit, length ± ljit, grid step, root width, curl, share kept, a fixed seed (the same hairs in every frame) |
@@ -260,4 +260,4 @@ point in another group than the line's. A line ending in `\` continues on the ne
 5. **`test_art`** (the blitter, on the test pictures): nothing outside the box at any size or mood, nor outside the display; the authored sizes cover their box; mood clamped (NaN = 0); the mouth never shrinks as mood grows and never jumps more than a frame; the same call draws the same pixels; alpha blends; no target draws nothing. **`test_art_shipped`**: 32 and 88 px are authored at the box's width, have at least 6 frames, every frame draws, moves, stays in its box.
 6. **`sh tests/a11y/flash-check.sh`**: the mascot's motion stays under the flash limits (ADR 0018).
 
-**Before it ships.** A changed mascot is done only when the owner has looked at it and accepted it (`CLAUDE.md` rule 3; SRS OI-43 for the first drawing, accepted; OI-44 for the third; the owner asked for changes to the second). The previews for that are in `art/preview/`.
+**Before it ships.** A changed mascot is done only when the owner has looked at it and accepted it (`CLAUDE.md` rule 3; SRS OI-43 for the first drawing, accepted; OI-44 for the fourth: the owner asked for changes to the second and chose to go back to the first's view rather than the third). The previews for that are in `art/preview/`.

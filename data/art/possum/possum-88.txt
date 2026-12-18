@@ -1,126 +1,115 @@
 # The mascot at 88 px (the PLAY page's panel) – also drawn large for the hub tile (icon.txt).
-# Units: the box is 110 wide and 100 tall (100 = h). y points down.
-# The view: from above and in front-left (isometric: about 40 degrees above the horizon, turned 45 degrees). The animal
-# lunges toward the lower left: the top of the skull is the largest shape, a broad wedge narrowing to the snout; both
-# eyes sit on its two edges, both ears stand as cups on its back corners; the back and shoulders recede up and to the
-# right. In this view the snout's axis runs along (-0.866, 0.5) on the screen and the head's cross axis along
-# (0.866, 0.5): the skull's two edges below are laid out on those axes.
-# The open mouth: nothing is drawn between the jaws, so the ground shows through; inside, the lower jaw is seen from
-# above like an open drawer (the tongue in its trough, the U of the lower teeth), the upper teeth hang from the lip.
+# Units: the box is 110 wide and 100 tall (100 = h). y points down. Facing left, three-quarter view.
 # Light: hard, from the upper left. The language is in docs/CONTENT.md ("The mascot").
 
-# ---- what moves with mood: the head lifts about the neck (the hiss throws it back); the lower jaw turns down about
-# the mouth's corner, and its band widens (lerped points) as we see more of its inside
-group head pivot=84,66 rot=0,-12
-group jaw  parent=head pivot=62,60.5 rot=4,38
+# ---- what moves with mood: the head lifts a little about the neck, the lower jaw drops about its hinge
+group head pivot=80,72 rot=0,-7
+group jaw  parent=head pivot=54,63 rot=4,53
 
-# ---- the throat and chest, below the lower jaw (its top edge follows the jaw, so the gap between the jaws stays open)
-region throat : jaw:60,65.5>60,77.1 jaw:50,67.5>50,79.1 jaw:40,69.7>40,81.3 jaw:30,71.9>30,83.5 jaw:22,73.5>22,85.1 jaw:17.6,73.9>17.6,85.5 \
-                22,100>34,100 96,100 96,60 90,40 72,52
-fill ash throat
-shade soot throat pattern=grain density=0.3 seed=23
-fur soot throat angle=100 ajit=25 len=9 step=2.6 w=1.0 bend=14 seed=25 keep=0.7
-fur smoke throat angle=95 ajit=30 len=9 step=3.2 w=0.9 bend=16 seed=21 keep=0.6
+# ---- the body: shoulders and scruff behind the head (does not move)
+region body smooth=1 : 58,34 76,26 92,30 100,42 104,58 108,76 109,99 40,99 36,90 50,78 64,62
+fill ash body
+shade soot body pattern=grain density=0.35 seed=14
+fur soot body angle=100 ajit=25 len=9 step=2.6 w=1.1 bend=12 seed=11
+fur bone body angle=95 ajit=30 len=8 step=3.2 w=0.9 bend=14 seed=12 keep=0.7
+fur smoke body angle=110 ajit=25 len=6 step=3.6 w=0.8 seed=13 keep=0.6
 
-# ---- the back and shoulders, behind the head, receding up and to the right (do not move)
-region body smooth=1 : 64,20 76,9 94,2 110,0 110,100 72,100 76,86 78,66 82,56 88,44 90,32
-fill soot body
-fur ash body angle=-35 ajit=18 len=13 step=2.6 w=1.3 bend=14 seed=11
-fur smoke body angle=-30 ajit=28 len=14 step=3.6 w=1.0 bend=22 seed=12 keep=0.55
-fur bone body angle=-38 ajit=30 len=15 step=6.0 w=1.0 bend=24 seed=13 keep=0.45
+# ---- the far ear (behind the crown)
+fill ink g=head smooth=1 : 46,24 45,14 48,6 53,1.5 58,4 61,13 61,22
+fill soot g=head smooth=1 : 48,20 48,12 51,6 54,4 57,8 58,16 56,21
+region farear g=head smooth=1 : 48,20 48,12 51,6 54,4 57,8 58,16 56,21
+shade ink farear pattern=grain density=0.25 seed=53
+line blush g=head w=2.0,0.6 : 48.5,8 51.5,3.2 55.5,2.4 58.4,5.6
 
-# ---- the corner of the mouth: a little pink cheek skin at the hinge, where the jaws meet (the gap itself stays open)
-region corner : head:55,62.9 head:62,60.6 head:66,61.4 jaw:63,64 jaw:61,63 jaw:56,61.6
-fill mouthshade corner
+# ---- the throat under the jaw (seen when the jaw drops)
+region throat g=head smooth=1 : 48,62 66,64 74,76 66,92 48,97 32,92 30,80 38,70
+fill smoke throat
+shade ash throat pattern=grain density=0.55 seed=23
+shade soot throat pattern=grain density=0.3 seed=24
+fur soot throat angle=70 ajit=25 len=5 step=2.4 w=0.8 seed=25 keep=0.6
+fur bone throat angle=80 ajit=30 len=6 step=2.6 w=0.8 seed=21 keep=0.7
+fur soot throat angle=95 ajit=25 len=6 step=3.4 w=0.8 seed=22 keep=0.6
 
-# ---- the lower jaw: a band from the mouth's corner to the chin. Closed, it lies under the snout and its inside is
-# shut; as it drops, the band widens (we look down into it, like an open drawer): the far rim with its teeth on top,
-# the tongue in the trough, the near rim with its teeth below, the jaw's skin under that
-region jawout g=jaw smooth=1 : 62,59 60,59.6 50,61.6 40,63.8 30,66 22,67.6 17.6,68 15.6,69 14,71>13.6,74.6 14.6,73>14.6,83.5 17.6,73.9>17.6,85.5 22,73.5>22,85.1 30,71.9>30,83.5 40,69.7>40,81.3 50,67.5>50,79.1 60,65.5>60,77.1
-fill bone jawout
-shade smoke jawout pattern=dither density=0.15
-fur ash jawout angle=165 ajit=15 len=5 step=2.0 w=0.8 bend=10 seed=41 keep=0.6 clip=jawout
-line soot g=jaw w=1.0,1.6 smooth=1 : 60,65.5>60,77.1 50,67.5>50,79.1 40,69.7>40,81.3 30,71.9>30,83.5 22,73.5>22,85.1 17.6,73.9>17.6,85.5
-region trough g=jaw smooth=1 : 60,59.6 50,61.6 40,63.8 30,66 22,67.6 17.6,68 16.4,69>15.8,75.2 60,61>60,71.6 50,63>50,73.6 40,65.2>40,75.8 30,67.4>30,78 22,69>22,79.6 17.6,69.4>17.6,80
-fill mouthpale trough
-region tongue g=jaw smooth=1 : 60,60.16>60,63.44 50,62.16>50,65.44 40,64.36>40,67.64 30,66.56>30,69.84 22,68.16>22,71.44 22,68.58>22,76.24 30,66.98>30,74.64 40,64.78>40,72.44 50,62.58>50,70.24 60,60.58>60,68.24
-fill mouthpink tongue
-shade mouthshade tongue pattern=grain density=0.12 seed=72
-line mouthshade g=jaw clip=trough w=1.3,0.6 smooth=1 : 60,60.58>60,68.24 50,62.58>50,70.24 40,64.78>40,72.44 30,66.98>30,74.64 22,68.58>22,76.24
-line mouthshade g=jaw clip=tongue w=0.9,0.3 smooth=1 : 60,60.37>60,65.84 50,62.37>50,67.84 40,64.57>40,70.04 30,66.77>30,72.24 22,68.37>22,73.84
-# the far row of lower teeth along the band's top edge (smaller), the near row along its lower edge, canines in front
-line mouthshade g=jaw w=1.4,0.9 smooth=1 : 17.6,68 22,67.6 30,66 40,63.8 50,61.6 60,59.6
-teeth bone g=jaw n=7 len=5.0,3.4 w=2.6,2.0 lean=0.1,-1 canine=1.35 halo=1.1 edge=ink jit=0.18 seed=81 : 19,67.6 \
-      30,65.8 44,62.8 58,60
-line flesh g=jaw w=1.4,1.0 smooth=1 : 60,61>60,71.6 50,63>50,73.6 40,65.2>40,75.8 30,67.4>30,78 22,69>22,79.6 17.6,69.4>17.6,80
-teeth bone g=jaw n=7 len=6.0,4.0 w=3.0,2.3 lean=0.1,-1 canine=1.35 halo=1.1 edge=ink jit=0.18 seed=82 \
-      : 19.4,69.2>19.4,79.2 30,67.4>30,77.4 44,64.4>44,74.4 58,61.4>58,71.4
-
-
-# ---- the skull: the top seen from above (lit), the near side of the face below its edge (in shade)
-region skull g=head smooth=1 : 12.5,63 15,59 19.5,55.9 28.1,47.4 35.8,38.3 44.8,30 55.5,22.7 68.5,19.5 81.3,20 89.5,25.5 \
-                               92,33 90,42 85,52 76,58 67,61 62,60.6 52,62.6 42,64.8 31,67.2 22,69.4 16,69 12.6,66.6
-region top g=head smooth=1 : 12.5,63 15,59 19.5,55.9 28.1,47.4 35.8,38.3 44.8,30 55.5,22.7 68.5,19.5 81.3,20 89.5,25.5 \
-                             91,33 86.7,40.7 74.2,47 60,52.3 44.5,56.9 29.9,61.9 19,65.7 13.6,65.4
-region side g=head smooth=1 : 19,65.7 29.9,61.9 44.5,56.9 60,52.3 74.2,47 86.7,40.7 90,42 85,52 76,58 67,61 62,60.6 \
-                              52,62.6 42,64.8 31,67.2 22,69.4 16,69
+# ---- the skull: muzzle, brow, crown, cheek; its lower edge from the nose to the mouth's corner is the upper lip
+region skull g=head smooth=1 : 2,50 4,46 12,43 22,39.5 30,35.5 37,29 48,21 64,17 78,20 88,30 91,45 85,58 68,65 53,64 40,61 26,58 14,56 5,54
+region backhead g=head : 52,18 78,20 90,31 92,46 85,58 70,65 64.6,55.2 66.2,55.3 60.6,51.2 62.2,51.3 56.6,47.2 59.2,46.8 54.6,42.2 57.2,41.8 52.6,37.2 55.2,36.8 50.6,32.2 53.2,31.8 50,28
+region cheek g=head smooth=1 : 34,46 52,44 64,52 62,62 50,63 36,58
 fill bone skull
-fur smoke top angle=-30 ajit=10 len=6 step=2.4 w=0.7 bend=8 seed=31 keep=0.45 clip=top
-shade smoke side pattern=dither density=0.4 clip=skull
-fur ash side angle=-24 ajit=14 len=7 step=2.6 w=0.8 bend=10 seed=34 keep=0.55 clip=skull
-fur soot side angle=-20 ajit=16 len=6 step=4.4 w=0.7 bend=12 seed=35 keep=0.3 clip=skull
-# the dark wedge of fur that runs back over the crown from between the eyes to between the ears
-region crown g=head smooth=1 : 45,45.2 50,39 58,31.6 67,25 77,21.6 86,24 89,31 85,37.6 76,41.4 64,44.6 53,46.4
-fill smoke crown
-shade ash crown pattern=grain density=0.35 seed=36
-fur ash crown angle=-30 ajit=18 len=8 step=2.2 w=1.0 bend=14 seed=32 clip=top
-fur soot crown angle=-30 ajit=18 len=7 step=4.0 w=0.9 bend=14 seed=37 keep=0.5 clip=top
-fur bone crown angle=-32 ajit=22 len=8 step=3.4 w=0.8 bend=16 seed=33 keep=0.5 clip=top
-line smoke g=head w=0.8,0.4 smooth=1 : 15,63.2 26,57 36,51.4 45,46
-# the edge where the lit top turns down into the shaded side
-line ash g=head w=0.9,0.3 smooth=1 : 86.7,40.7 74.2,47 60,52.3 44.5,56.9 29.9,61.9 19,65.7
+fur smoke skull angle=12 ajit=20 len=5 step=2.4 w=0.7 bend=10 seed=31 keep=0.55 clip=skull
+shade smoke backhead pattern=grain density=0.45 seed=36 clip=skull
+shade ash backhead pattern=grain density=0.2 seed=37 clip=skull
+fur ash backhead angle=40 ajit=30 len=7 step=2.2 w=0.9 bend=15 seed=32
+fur bone backhead angle=30 ajit=30 len=7 step=3 w=0.8 bend=15 seed=33 keep=0.6
+fur smoke cheek angle=8 ajit=18 len=6 step=2.2 w=0.8 bend=10 seed=34 keep=0.8 clip=skull
+fur ash cheek angle=14 ajit=14 len=4 step=3.2 w=0.7 seed=35 keep=0.5 clip=skull
+region crown g=head smooth=1 : 40,27 50,19 64,15.5 78,18.5 88,28 92,40 86,40 78,26 64,21 52,24 44,30
+fur bone crown angle=-40 ajit=30 len=5 step=1.8 w=0.8 bend=15 seed=38
+fur smoke crown angle=-30 ajit=30 len=5 step=2.6 w=0.7 bend=15 seed=39 keep=0.6
+line ash g=head w=1.0,0.2 : 53,63.5 58,59.5 61,54
+line smoke g=head w=1.0,0.2 : 31,43.5 40,44 48,42
 
-# ---- the upper jaw from above: a strip of pink gum along the near lip, the upper teeth hanging from it, canine in front
-line flesh g=head w=1.4,1.0 smooth=1 : 15,68.6 22,69.6 31,67.6 42,65.2 52,63 61,61
-teeth bone g=head n=9 len=6.4,3.6 w=2.6,2.0 lean=0,1 canine=1.4 halo=1.1 edge=ink jit=0.18 seed=83 : 17.4,69 \
-      28,68.2 40,65.6 52,63.2 59,61.6
+# ---- the open mouth: between the upper lip (head) and the lower lip (jaw) NOTHING is drawn – a see-through hole
+# through the throat behind it, so the ground shows (the owner, 18 Dec 2026: "no background where the mouth opens").
+# What we see of the inside sits on the jaws: the tongue and the lower teeth on the lower jaw, the gum and the upper
+# teeth on the upper; a thin strip of cheek skin closes the corner.
+region cavity : head:6,54 head:14,56 head:26,58 head:40,61 head:53,64 head:56,64.5 jaw:52.4,65 jaw:42.8,62 jaw:31.6,59 jaw:22,57.5 jaw:17.2,57
+fill none cavity
 
-# ---- the ears: leathery cups standing on the back corners of the skull, open toward the front; pale rims
-region farear g=head smooth=1 : 48,27 43.6,19 44.4,10 50,4 58,3.4 63.6,9 64,19 60,24.6
-fill soot farear
-shade ash farear pattern=grain density=0.18 seed=53
-fill ink g=head smooth=1 : 49,24 46.6,17 48,10.6 53,7.6 57.6,10 57.6,18 55,23
-line blush g=head w=2.4,0.8 smooth=1 : 43.8,14 46,6.6 51.6,3.2 58.4,3.4 63,7.6
-region nearear g=head smooth=1 : 84,43 89,31 94,24 101,21.6 106,26 106,35 101,43 93,47.4
-fill soot nearear
-shade ash nearear pattern=grain density=0.18 seed=52
-fill ink g=head smooth=1 : 87.6,41 91,33 95.6,27.6 100.4,26.4 101.6,31.6 98.6,38.6 93,42.6
-line blush g=head w=2.6,0.8 smooth=1 : 92,25.6 97,22 102.6,22 106,26.4 106.4,32
+# ---- the lower jaw
+region jawbone g=jaw smooth=1 : 15.6,57 26.8,58.5 38,61 49.2,64.5 56.4,66 58.8,72 52.4,77 41.2,73.5 30,68.5 21.2,64 16.5,61
+fill bone jawbone
+shade smoke jawbone pattern=dither density=0.3
+fur smoke jawbone angle=15 ajit=15 len=4 step=1.8 w=0.8 seed=42 clip=jawbone
+fur ash jawbone angle=20 ajit=20 len=4 step=2.4 w=0.7 seed=41 keep=0.6 clip=jawbone
+line flesh g=jaw w=1.8,1.2 : 17.2,57.6 26.8,59 38,61.6 49.2,65
+# the tongue, lying in the jaw and showing above its lip
+fill mouthpink clip=cavity g=jaw smooth=1 : 21,58.6 33.2,60 46,63.6 51.6,66.4 50,61.2>50,60.2 44,58.2>44,57.2 36,56.8>36,55.8 28,57>28,56 24,57.6>24,56.6
+line mouthshade clip=cavity g=jaw w=0.8,0.5 smooth=1 : 24.5,57.4>24.5,56.4 28,57>28,56 36,56.8>36,55.8 44,58.3>44,57.3 50,61.4>50,60.4
+# lower teeth: a row of small points standing on the pink gum, spaced so the tongue shows between them, a longer
+# canine at the front
+teeth bone g=jaw n=8 len=5.6,4.4 w=2.4,2.0 lean=0.1,-1 canine=1.3 jit=0.15 seed=5 : 20.4,58.2 26.5,59.2 34.8,60.8 46,63.6
+# the cheek skin at the corner of the mouth, stretched wider as the jaw drops
+fill mouthshade clip=cavity smooth=1 : head:50,63.4>47,62.6 head:56,64.5 jaw:52.4,65 jaw:50,64>47,63.2
 
-# ---- the eyes, on the two edges of the skull: the near one larger, the far one smaller, both hard and half-shut
-region nearring g=head smooth=1 : 50,53 52.6,48.6 57.6,46.2 63,46.6 64,50 59,53.4 53.6,54.6
-fur soot nearring angle=-30 ajit=25 len=3 step=1.1 w=0.9 seed=61
-fill ink g=head smooth=1 : 52.4,52.4 55,49.6 58.8,48.2 62,48.6 60.4,50.6 56,52.4
-dots bone g=head r=0.5 : 58.8,49.4
-line ink g=head w=1.5,0.4 smooth=1 : 63.4,46.4 58.4,46.4 53.6,48.4 50.4,51.6
-region farring g=head smooth=1 : 33.6,42.6 35.6,38.8 39.8,36.6 44,36.8 44.4,39.8 40.4,42.6 36,43.4
-fur soot farring angle=-30 ajit=25 len=2.6 step=1.1 w=0.9 seed=63
-fill ink g=head smooth=1 : 35.4,42 37.4,39.6 40.6,38.4 43.2,38.8 41.8,40.6 38.2,42
-dots bone g=head r=0.4 : 40.8,39.4
-line ink g=head w=1.3,0.4 smooth=1 : 44,36.8 40,36.8 36.4,38.6 34,41.4
+# ---- the upper lip, gums and teeth (hanging from the skull's lower edge)
+line flesh g=head w=1.3,0.9 : 6,54.3 14,56.2 26,58.2 40,61.2 52,64
+line bone g=head w=1.90,0 : 10.5,55.4 11.0,62.5
+line bone g=head w=1.25,0 : 14.5,56.3 14.9,60.5
+line bone g=head w=1.25,0 : 18,57 18.3,61.0
+line bone g=head w=1.25,0 : 21.5,57.6 21.6,61.4
+line bone g=head w=1.25,0 : 25,58.2 25.0,61.8
+line bone g=head w=1.25,0 : 28.5,58.8 28.5,62.3
+line bone g=head w=1.25,0 : 32,59.5 31.9,62.9
+line bone g=head w=1.25,0 : 35.5,60.2 35.4,63.4
+line bone g=head w=1.25,0 : 39,60.9 38.7,64.0
+line bone g=head w=1.25,0 : 42.5,61.6 42.1,64.6
+line bone g=head w=1.25,0 : 46,62.4 45.6,65.1
 
-# ---- the nose pad, from above and in front, at the tip of the snout
-region nose g=head smooth=1 : 8.6,64.6 10.2,60.6 14.6,58.8 18.8,60.6 19,64.8 15,68 11,67.8
+# ---- the near ear: thin black leather, pale at the rim
+fill ink g=head smooth=1 : 69,28 70,19 75,11 83,5 92,3 98,6 99,14 95,23 87,30 78,33
+fill soot g=head smooth=1 : 74,26 76,17 82,10 90,7 95,9 95,16 90,23 82,28
+line ink g=head w=1.4,0.3 : 76,28 81,19 88,13 93,10
+region nearear g=head smooth=1 : 74,26 76,17 82,10 90,7 95,9 95,16 90,23 82,28
+shade ink nearear pattern=grain density=0.25 seed=52
+line ink g=head w=0.6,0.2 : 80,24 86,19 92,16
+line ink g=head w=0.6,0.2 : 79,20 83,14 88,10
+line blush g=head w=2.4,0.6 : 84,6 91,3.6 97,5.8 98.6,11 97.5,16
+
+# ---- the face: eye, nose, whiskers
+region eyering g=head smooth=1 : 30,39.5 35,35 42,34 47,37.5 44,42 35,42.5
+fur soot eyering angle=10 ajit=25 len=3.2 step=1.1 w=0.9 seed=61
+line ink g=head w=1.1,0.5 : 30.4,33.4 33.6,31.6
+fill ink g=head smooth=1 : 33.5,39.4 37,37.3 41.5,37.1 44,38.6 41,40.3 36.5,40.6
+dots bone g=head r=0.45 : 40.6,38
+region nose g=head smooth=1 : 0.6,49 3,44.8 9,44.6 12,48.5 10,53.6 3.5,54.6
 fill flesh nose
-shade mouthshade nose pattern=grain density=0.2 seed=62
-line ink g=head w=1.2,0.6 smooth=1 : 10.4,65.6 12.4,66.8 14.2,66.2
-line mouthshade g=head w=0.9,0.3 smooth=1 : 12,61.4 16.6,61.6
+shade nostril nose pattern=grain density=0.25 seed=62
+line ink g=head w=1.1,0.5 : 2.2,49.4 5.4,50.6
+line nostril g=head w=0.9,0.3 : 5,46.2 10.4,47.8
+line soot g=head w=0.7,0 : 16,50 4,44 -4,40
+line soot g=head w=0.7,0 : 17,51.5 5,49 -4,48
+line soot g=head w=0.6,0 : 18,52.5 8,54 1,57.5
+line bone g=head w=1.25,0 : 20,49 9.2,38.2 6,35
 
-# ---- whiskers: out to the sides of the snout, away from the open mouth
-line soot g=head w=0.7,0 smooth=1 : 21,62 12,58 3,57
-line soot g=head w=0.7,0 smooth=1 : 22,64 12,63 2,64
-line bone g=head w=1.0,0 smooth=1 : 24,56 16,50 9,47
-line bone g=head w=0.9,0 smooth=1 : 26,55 20,47 15,42
-
-# ---- a rim of ink where light fur or the mouth meets the ground (and around the open gap)
-outline ink on=bone,smoke,blush,flesh,mouthpale,mouthpink,mouthshade
+# ---- a rim of ink where light fur meets the ground
+outline ink on=bone,smoke,blush,flesh,mouthpink,mouthshade

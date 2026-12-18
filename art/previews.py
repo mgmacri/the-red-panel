@@ -6,9 +6,9 @@
 #   python3 art/previews.py [--before <rev>[,<rev>…]] [<out folder>]      (default: art/preview)
 #
 # writes
-#   before-after.png  earlier drawings (from git; default: the first and the second drawing) beside the current one:
+#   before-after.png  earlier drawings (from git; default: the first drawing the owner accepted) beside the current one:
 #                     both sizes (88, 32), moods 0 / 0.5 / 1, on RPC_PANEL and RPC_BG, at 1x and enlarged
-#   mouth-proof.png   the current drawing at moods 0.5 and 1, both sizes, on a loud green ground at 1x and enlarged:
+#   mouth-proof.png   the current drawing at moods 0, 0.5 and 1, both sizes, on a loud green ground at 1x and enlarged:
 #                     the gap between the jaws is see-through, so the green shows there
 #   mascot-in-ui.png  real screens of build/red-panel.wasm (sdk/tools/wasmtest.mjs): PLAY idle (mood 0), the demo
 #                     playing in MOTION FULL at the shot whose panel mascot is nearest mood 0.5, and the demo in
@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools", "art"))
 import art                                         # noqa: E402  (the art tool: the frames, the palette)
 from PIL import Image, ImageDraw                   # noqa: E402
 
-BEFORE = "5966cfd,15a4038"   # the first drawing (side view) and the second (raised view, pale mouth); --before overrides
+BEFORE = "5966cfd"           # the first drawing the owner accepted (side view, dark maw); --before a,b,… overrides
 PROOF = (0x20, 0xF0, 0x20)   # mouth-proof.png's ground: a green that is nowhere in the palette
 WASM = os.path.join(ROOT, "build", "red-panel.wasm")
 WASMTEST = os.path.join(ROOT, "sdk", "tools", "wasmtest.mjs")

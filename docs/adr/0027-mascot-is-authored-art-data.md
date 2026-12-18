@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| Status | accepted (the owner asked for the redraw and accepted the first drawing, SRS OI-43; the owner looked at the second drawing, from above with a pale mouth, and asked for changes; the third drawing, clearly from above with a see-through mouth, awaits acceptance, SRS OI-44; see the two addenda) |
+| Status | accepted (the owner asked for the redraw and accepted the first drawing, SRS OI-43; the owner looked at the second and third drawings, seen from above, and chose to go back to the first drawing's side view with the see-through mouth; that fourth drawing awaits acceptance, SRS OI-44; see the three addenda) |
 | Date | 2026-12-18 |
 | Deciders | Owner ("The mascot should look more true to life and gritty"; CLAUDE.md rule 1); ART |
 | Relates to | CLAUDE.md rules 1 to 3; ADR 0014, ADR 0018, ADR 0026; SRS F2.4.2 (S2.4.2.1 to S2.4.2.3), REQ-ART-004 to REQ-ART-007, OI-43, OI-44; `rp_art.h`, `rp_mascot.c`, `data/art/possum/`, `tools/art/`, `tests/fixtures/art/`, `docs/CONTENT.md` |
@@ -107,3 +107,25 @@ The old mascot was a front-on cartoon: six flat colours, a round head, written a
 **Consequences.** The rules of this ADR are unchanged (the art is data, the blitter is generic, the guard holds). Because the gap is the ground, the mouth's luminance swing depends on the ground: on the red panel it is smaller than the pale mouth's was, and the flash boxes were moved to where the jaw and teeth swing most. Until the owner accepts the third drawing, S2.4.2.4 stays in progress (CLAUDE.md rule 3).
 
 **Alternatives considered.** Filling the gap with `RPC_PANEL` red (the owner's fallback; rejected because transparency works, and a fill matches only one of the two grounds the mascot stands on); a 3D hinge (projecting the jaw's turn through the camera; tried and removed: at these sizes it did not open a gap and added code); deriving any of it from the owner's photograph (rejected as before: rights unknown, it was looked at for anatomy only).
+
+## Addendum, 18 Dec 2026 – back to the side view, with the see-through mouth
+
+**The owner's choice.** Offered "Go back to the first drawing, optionally with the see-through mouth", the owner chose it. The wishes of the earlier rounds still stand: "remove the dark red patch behind the mascots mouth" and "make it so there's no background where the mouth opens I want to see inside the mouth if you can't do no background then match the red".
+
+**Our reading** (the owner confirms or corrects it, SRS OI-44): the first drawing's view, face, ears, eye and fur, as accepted (OI-43), unchanged; only the mouth changes. The views of the second and third drawings (from above) are rejected; they stay in the git history (branch `mascot-isometric`).
+
+**What changed against the first drawing.**
+
+| | |
+|---|---|
+| Drawings | `possum-88.txt`, `possum-32.txt` and `icon.txt` restored from git `5966cfd` (the icon keeps the even lettering of the second drawing). Only the mouth is redrawn: the cavity between the jaws is cut see-through (`fill none`); the dark maw, the palate and the dark throat accent are gone. The lower jaw keeps its bone underside and ink rim; on its upper edge sit a pink gum line, the tongue (`mouthpink`, edged in `mouthshade`) and a row of small bone teeth with a longer canine in front, standing up into the gap; the upper jaw keeps its pink gum strip and its row of small teeth with a canine. A small strip of cheek skin (`mouthshade`) closes the corner at the hinge. At 32 px: a jaw sliver with a white tooth edge and a pink tongue line, the ground between the jaws. |
+| Motion | as the first drawing: the head lifts 7 degrees (6 at 32 px), the jaw turns from 4 to 53 degrees (6 to 50 at 32 px) about its hinge, in 16 and 10 frames; the tongue rises a little with the mood |
+| Palette | `mouthred` and `mouthpale` gone; `mouthpink` D98A93 and `mouthshade` B9687A (the mouth), `nostril` B8606A (the nose's grain, which used the old mouth pink, so the nose looks as it did and is not counted as mouth) |
+| Tool | `art.py`: the colour word `none` in `fill` and `line` paints index 0, a see-through hole (documented in `docs/CONTENT.md`); `none` may not be a palette name. The `gap=` check (second addendum) now watches boxes on this wedge: 88 px (19,53)–(38,64), 0 → 162 see-through pixels; 32 px (8,56)–(32,70), 0 → 38 |
+| Flash check | the mouth boxes moved back onto the side view's jaw: PLAY (387, 124, 411, 148) to (386, 139, 410, 163), header (450, 16, 460, 26) to (444, 14, 454, 24); limits unchanged; both pass (MOTION FULL ranges 43.4 and 53.9; CALM 70.2 and 53.9, one step each; no cycles) |
+| Size | `.wasm` 1 331 249 (third drawing) to 1 327 169 bytes; the pixel table is 63 721 bytes |
+| Previews | `before-after.png` shows the first drawing beside this one; `mouth-proof.png` shows moods 0, 0.5 and 1 on green |
+
+**Consequences.** The rules of this ADR are unchanged. The tongue's area is measured through a clip with the teeth over it, so its pixel count wobbles by a few pixels from frame to frame; the drawing was tuned (the tongue's rise, the teeth's seed) until the mouth's colours grow monotonically, and that check is fragile: a small change to the lower jaw can trip it. The see-through gap is the stronger measure of the opening.
+
+**Alternatives considered.** Filling the gap with `RPC_PANEL` red (the owner's fallback: not needed, transparency works on both grounds); keeping the round-3 `teeth` row of long spikes (rejected: the owner asked for the small teeth of the first drawing); dropping the "mouth colours grow" check now that the gap check exists (rejected: it would weaken a guard; the drawing was tuned instead).

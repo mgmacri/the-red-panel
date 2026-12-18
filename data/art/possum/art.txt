@@ -2,10 +2,9 @@
 # tools/art/art.py reads this manifest and the drawings it names, rasterises every frame of every size, and builds them
 # into the firmware (build/gen/rp_art_data.c); `art.py icon` draws the hub tile from the same drawings.
 #
-# An original drawing of a Virginia opossum hissing (the defensive gape), seen from a raised three-quarter camera
-# (isometric: about 40 degrees up, turned 45), the snout to the lower left: rough ink, wiry guard hairs, a
-# dithered tone, hard light from the upper left. The open mouth is see-through: the ground shows between the jaws, and
-# inside it the tongue and the teeth sit on the jaws. Not traced or derived from any photograph.
+# An original drawing of a Virginia opossum hissing (the defensive gape), three-quarter view, facing left: rough ink,
+# wiry guard hairs, a dithered tone, hard light from the upper left. The open mouth is see-through: the ground shows
+# between the jaws, and the tongue and the teeth sit on the jaws. Not traced or derived from any photograph.
 
 art mascot                                   # the C symbol RP_ART_MASCOT; rpw_possum() shows it
 
@@ -18,7 +17,7 @@ colour smoke      A69D93      # light fur in shadow
 colour bone       ECE4D2      # the white face, the teeth
 colour flesh      E3959A      # nose, lips, gums
 colour blush      EBC8C0      # the pale ear tips
-colour mouthpale  EDB3B3      # inside the mouth: the gums and the floor of the lower jaw (pale flesh, as in life)
+colour nostril    B8606A      # the nose's darker grain and the nostril
 colour mouthpink  D98A93      # the tongue
 colour mouthshade B9687A      # the mouth's shading: the tongue's edge, folds, the cheek skin at the corner
 # the tile's setting only (icon.txt): the panel's reds (rp_ui.h RPC_PANEL, RPC_PANEL_DK), its lettering, a patch cord
@@ -33,8 +32,8 @@ colour yellow     F4C61A
 # play_draw) reaches 9 px into the box on rows 64..78, so the jaw must never sweep through x < 13, y 70..92
 # (`art.py check` fails otherwise); gap = a rectangle (drawing units) between the jaws: the open mouth is see-through
 # (nothing drawn between the jaws), so `art.py check` requires the transparent pixels in it to grow from frame to frame
-size 32 frames=10 draw=possum-32.txt supersample=4 gap=18,62,42,78
-size 88 frames=16 draw=possum-88.txt supersample=4 keepout=0,70,13,92 gap=18,62,42,78
+size 32 frames=10 draw=possum-32.txt supersample=4 gap=8,56,32,70
+size 88 frames=16 draw=possum-88.txt supersample=4 keepout=0,70,13,92 gap=19,53,38,64
 
 # the hub tile (firmware/red-panel/icon.png): the setting and where the large opossum sits
 icon scene=icon.txt w=960 h=540 supersample=2

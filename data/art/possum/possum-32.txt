@@ -1,61 +1,71 @@
 # The mascot at 32 px (the header, on every page). Its own drawing: at 0.32 px a unit, only what survives at that
-# size – the white wedge of a face seen from above, two black ear cups, two eye dots, the pink nose tip, a separate
-# lower jaw with a white edge of teeth and a pink tongue, and the ground showing between the jaws. Units and view as
-# possum-88.txt: 110 x 100, y down, seen from above and in front-left, the snout to the lower left.
+# size – the white wedge of a face, a black ear with a pale rim, the pink nose, one dark eye, the gape (see-through: the
+# ground shows between the jaws) with a line of teeth on each jaw and the pink tongue, a few wiry hairs. Units as possum-88.txt: 110 x 100, y down, facing left.
 
-group head pivot=84,66 rot=0,-12
-group jaw  parent=head pivot=62,60.5 rot=4,42
+group head pivot=80,72 rot=0,-6
+group jaw  parent=head pivot=54,64 rot=6,50
 
-# ---- the throat, below the jaw (its top follows the jaw: the gap stays open)
-region throat : jaw:60,65.6>60,77 jaw:40,69.8>40,81.2 jaw:22,73.6>22,85 jaw:17.6,74>17.6,85.4 \
-                22,100>34,100 96,100 96,60 90,40 72,52
-fill ash throat
-fur soot throat angle=95 ajit=20 len=12 step=8 w=3.2 seed=21 keep=0.6
-
-# ---- the back and shoulders
-region body smooth=1 : 64,20 76,9 94,2 110,0 110,100 72,100 76,86 78,66 82,56 88,44 90,32
+# ---- the body
+region body smooth=1 : 56,36 76,26 94,32 104,50 109,72 109,99 38,99 36,88 50,76 62,62
 fill ash body
-fur soot body angle=-35 ajit=14 len=16 step=8 w=3.4 bend=8 seed=11 keep=0.7
-fur smoke body angle=-35 ajit=18 len=16 step=11 w=3.2 bend=10 seed=12 keep=0.5
+fur soot body angle=100 ajit=20 len=14 step=7 w=3.3 bend=8 seed=11 keep=0.7
+fur bone body angle=95 ajit=25 len=12 step=9 w=3.2 bend=10 seed=12 keep=0.55
 
-# ---- the corner of the mouth: a little pink cheek skin at the hinge, where the jaws meet (the gap itself stays open)
-region corner : head:55,62.9 head:62,60.6 head:66,61.4 jaw:63,64 jaw:61,63 jaw:56,61.6
-fill mouthshade corner
+# ---- the far ear
+fill ink g=head smooth=1 : 44,26 43,13 48,4 55,1 61,6 62,18 61,26
+fill soot g=head smooth=1 : 47,22 47,13 51,7 55,5 58,10 58,19
+dots blush g=head r=1.6 : 53,2.6
 
-# ---- the lower jaw: a band that widens as it drops (we look into it): teeth on its top edge, the tongue, the chin
-region jawout g=jaw smooth=1 : 62,59 60,59.6 40,63.8 22,67.6 17.6,68 14.6,70 13.6,72>13.2,80 15,75>15,85 \
-                               17.6,74>17.6,85.4 22,73.6>22,85 40,69.8>40,81.2 60,65.6>60,77
-fill bone jawout
-region trough g=jaw smooth=1 : 60,59.6 40,63.8 22,67.6 17.6,68 15.6,69.4>15,76 17.6,70>17.6,80 22,69.6>22,80 \
-                               40,65.8>40,76 60,61.6>60,72
-fill mouthpink trough
-fill mouthpale clip=trough g=jaw smooth=1 : 16,69>16,79 22,69.4>22,79.6 40,65.6>40,75.6 60,61.4>60,71.6 \
-                                            60,62.6>60,74.4 40,66.8>40,78.4 22,70.6>22,82.4 16,70.4>16,82
-teeth bone g=jaw n=5 len=9,7 w=4,3.4 lean=0.1,-1 canine=1.2 halo=2.0 edge=ink : 18,67.8 30,65.8 44,63 58,60
+# ---- the throat
+region throat g=head smooth=1 : 46,62 66,64 74,78 64,94 46,98 30,92 30,80 38,70
+fill smoke throat
+fur ash throat angle=80 ajit=20 len=11 step=8 w=3.2 seed=21 keep=0.7
 
-# ---- the skull from above: the white top, the near side in shade, the grey crown between the ears
-region skull g=head smooth=1 : 12.5,63 15,59 19.5,55.9 28.1,47.4 35.8,38.3 44.8,30 55.5,22.7 68.5,19.5 81.3,20 89.5,25.5 \
-                               92,33 90,42 85,52 76,58 67,61 62,60.6 52,62.6 42,64.8 31,67.2 22,69.4 16,69 12.6,66.6
+# ---- the skull
+region skull g=head smooth=1 : 0,51 3,45.5 14,41.5 26,36 36,29 48,20 64,16 79,19 90,30 92,46 86,59 68,66 53,65 40,62 26,59 13,56.5 4,55
+region backhead g=head smooth=1 : 54,18 79,19 90,30 92,46 86,59 70,66 64,56 58,46 54,32
 fill bone skull
-fill smoke clip=skull g=head smooth=1 : 30,66 44.5,58 60,53.4 74.2,48 86.7,41.6 90,44 85,54 64,62 30,70
-fill ash clip=skull g=head smooth=1 : 45,45.2 50,39 58,31.6 67,25 77,21.6 86,24 89,31 85,37.6 76,41.4 64,44.6 53,46.4
-fur smoke skull angle=-35 ajit=20 len=12 step=10 w=3.2 bend=8 seed=33 keep=0.4 clip=skull
-teeth bone g=head n=5 len=9,6.4 w=3.6,3.2 lean=0,1 canine=1.4 halo=2.4 edge=ink : 17.4,68.8 30,67.4 44,64.4 58,61.4
+fill smoke backhead clip=skull
+fur ash backhead angle=40 ajit=25 len=13 step=7.5 w=3.2 bend=10 seed=32 keep=0.75
+fur bone backhead angle=30 ajit=25 len=11 step=9 w=3.2 seed=33 keep=0.4
+fur smoke skull angle=10 ajit=10 len=12 step=9 w=3.0 seed=31 keep=0.35 clip=skull
 
-# ---- the ears: black cups on the back corners of the skull, pale rims
-region farear g=head smooth=1 : 48,27 43.6,19 44.4,10 50,4 58,3.4 63.6,9 64,19 60,24.6
-fill soot farear
-fill ink g=head smooth=1 : 49,23 47,16 49,10 54,8 57.6,11 57.6,18 55,22
-line blush g=head w=3.6,1.6 smooth=1 : 44.4,12 47,5.4 53,3 60,4.6
-region nearear g=head smooth=1 : 84,43 89,31 94,24 101,21.6 106,26 106,35 101,43 93,47.4
-fill soot nearear
-fill ink g=head smooth=1 : 88,41 91.6,33 96,28 100.6,27.4 101.6,32 98.6,38.6 93,42.6
-line blush g=head w=3.6,1.6 smooth=1 : 94,24 99,21.6 104,22.6 106.4,28
+# ---- the mouth: nothing is drawn between the jaws (a see-through hole, the ground shows); a strip of cheek at the
+# corner
+region cavity : head:4,55 head:13,56.5 head:26,59 head:40,62 head:53,65 head:57,65.5 jaw:52,66 jaw:40,63 jaw:26,60 jaw:13,58 jaw:6,57.5
+fill none cavity
+fill mouthshade clip=cavity : head:44,63>38,61.6 head:57,65.5 jaw:52,66 jaw:44,64>36,61.6
 
-# ---- the eyes (one on each edge of the skull) and the nose
-fill ink g=head smooth=1 : 51.6,53 54,48 59.6,46 64,47.4 62.6,51.6 56.6,54.4
-fill ink g=head smooth=1 : 34,43 36,38.4 40.6,36.4 45,37.4 43.6,41.4 38.4,43.8
-region nose g=head smooth=1 : 7.6,64.6 9.6,59.6 14.6,57.6 19.6,60 19.6,65 15,68.6 10,68.2
-fill flesh nose
+# ---- the lower jaw, its teeth: one pixel each, a pixel apart, a canine at the front
+region jawbone g=jaw smooth=1 : 5,57.5 20,59 34,61.5 48,65 58,67 61,73 52,78 38,74 24,69 12,64.5 6,61.5
+fill bone jawbone
+fill smoke clip=jawbone g=jaw : 10,64 30,66 56,70 56,80 10,80
+line flesh g=jaw w=2.6,2.0 : 6,58.8 40,64.2
+# the tongue, lying in the jaw behind the teeth
+fill mouthpink clip=cavity g=jaw smooth=1 : 16,58 30,60 48,64.5 52,66 48,60.6>48,58.4 36,58>36,55.8 24,57.4>24,55.6 18,57.8>18,56.4
+line bone g=jaw w=3.4,0 : 12,58.6 12.6,49
+line bone g=jaw w=3.1,1.5 : 19.5,59.6 19.8,54.5
+line bone g=jaw w=3.1,1.5 : 26,60.6 26.2,55.5
+line bone g=jaw w=3.1,1.5 : 32.5,61.8 32.6,56.8
+line bone g=jaw w=3.1,1.5 : 39,63 39,58
+line bone g=jaw w=3.1,1.5 : 45.5,64.3 45.4,59.5
 
-outline ink on=bone,smoke,blush,flesh,mouthpale,mouthpink,mouthshade
+# ---- the upper lip's teeth (a canine at the front)
+line flesh g=head w=2.6,2.0 : 4,55.2 50,64.4
+line bone g=head w=3.6,0 : 10,56 10.6,67.8
+line bone g=head w=3.1,1.5 : 17,57.2 17.2,63.8
+line bone g=head w=3.1,1.5 : 23.5,58.4 23.6,65
+line bone g=head w=3.1,1.5 : 30,59.8 30,66.4
+line bone g=head w=3.1,1.5 : 36.5,61 36.4,67.6
+line bone g=head w=3.1,1.5 : 43,62.4 42.8,68.8
+
+# ---- the near ear
+fill ink g=head smooth=1 : 67,30 68,18 74,9 84,3 94,2 100,8 99,18 92,27 82,33
+fill soot g=head smooth=1 : 74,26 77,16 84,9 92,7 95,12 92,20 84,26
+line blush g=head w=3.4,1.2 : 85,3.8 94,2.4 99.6,7 99.6,14
+
+# ---- eye and nose
+fill ink g=head smooth=1 : 33,39 37,35.5 43,35.5 46,38.5 42,42 36,42
+fill flesh g=head smooth=1 : -1,49 2,43.5 9,43.4 12,48 10,54.5 2,55.5
+
+outline ink on=bone,smoke,blush,flesh,mouthpink,mouthshade

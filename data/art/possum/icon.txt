@@ -33,4 +33,4 @@ dots ink r=1.7 : 16,80 30,80 44,80 58,80
 line yellow w=1.6,1.6 smooth=1 : 30,80 34,86 42,87.5 52,85 58,80
 dots yellow r=1.4 : 30,80 58,80
 
-use possum-88.txt x=476 y=50 h=440 mood=1 detail=3
+use possum-88.txt x=448 y=50 h=440 mood=1 detail=3

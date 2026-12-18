@@ -28,6 +28,7 @@ FORMAT_VERSION = 1      # bump with rp_art.h when the packed layout changes
 BOX_W_NUM, BOX_W_DEN = 11, 10    # rpw_possum's box: width = h * 11 / 10 (rp_ui.h): the API, not content
 UNITS = 100.0                    # drawing units per box height (docs/CONTENT.md)
 BAYER4 = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]   # the ordered-dither matrix (Bayer 1973)
+NONE = "none"                    # the colour word for index 0: `fill none …` / `line none …` cut a see-through hole
 
 
 class ArtError(Exception):
@@ -91,6 +92,8 @@ def read_manifest(folder):
                 fail(where, "colour <name> <RRGGBB> [alpha 0..255]")
             if t[1] in m["cmap"]:
                 fail(where, "colour '%s' twice" % t[1])
+            if t[1] == NONE:
+                fail(where, "'%s' is reserved: it means transparent (fill none / line none)" % NONE)
             a = int(t[3]) if len(t) == 4 else 255
             if not (1 <= a <= 255):
                 fail(where, "alpha 1..255")
@@ -200,9 +203,12 @@ def read_drawing(path, cmap, files):
                     fail(where, "a region needs 3 points")
                 regions[words[0]] = op
                 continue
-            if len(words) < 1 or words[0] not in cmap:
+            if words and words[0] == NONE and t[0] in ("fill", "line"):
+                op["c"] = 0                               # transparent: a hole through everything drawn before
+            elif len(words) < 1 or words[0] not in cmap:
                 fail(where, "unknown colour '%s'" % (words[0] if words else ""))
-            op["c"] = cmap[words[0]]
+            else:
+                op["c"] = cmap[words[0]]
             if t[0] == "fill":
                 if len(words) == 2:
                     if words[1] not in regions:

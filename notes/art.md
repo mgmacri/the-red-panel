@@ -1,11 +1,13 @@
 # ART – the mascot and the icon
 
 Redrawn 18 Dec 2026 at the owner's request, "The mascot should look more true to life and gritty" (ADR 0027, SRS
-F2.4.2); that drawing was accepted (OI-43). The same day the owner asked: "Can we remove the dark red patch behind the
-mascots mouth and switch to isometric point of view." (the second drawing, ADR 0027 addendum, SRS S2.4.2.3). Having
-seen it, the owner asked: "Push it further and make it so there's no background where the mouth opens I want to see
-inside the mouth if you can't do no background then match the red". This is the third drawing (ADR 0027, second
-addendum; SRS S2.4.2.4). The owner has not yet accepted it (OI-44, `CLAUDE.md` rule 3).
+F2.4.2); that drawing was accepted (OI-43). The same day the owner asked for the dark red patch behind the mouth to go
+and for an isometric view (the second drawing), then: "Push it further and make it so there's no background where the
+mouth opens I want to see inside the mouth if you can't do no background then match the red" (the third drawing, seen
+from above). Offered "Go back to the first drawing, optionally with the see-through mouth", the owner chose it. This is
+the fourth drawing: the first drawing's side view, face and fur, with the open mouth see-through (ADR 0027, third
+addendum; SRS S2.4.2.5). The views from above stay in git (branch `mascot-isometric`). The owner has not yet accepted
+this drawing (OI-44, `CLAUDE.md` rule 3).
 
 ## What is here
 
@@ -32,49 +34,37 @@ addendum; SRS S2.4.2.4). The owner has not yet accepted it (OI-44, `CLAUDE.md` r
 `sh art/build-preview.sh` makes all of `art/preview/` (after `sh tools/build.sh`, which it needs for the real screens).
 `mascot-in-ui.png` holds real wasmtest screens of `build/red-panel.wasm`: PLAY idle, the demo in MOTION FULL at the shot
 whose panel mascot is nearest mood 0.5, and the demo in MOTION CALM (the playing pose, the full gape); the mood shown
-is found by matching the screen against the frames and printed above each screen. `before-after.png` puts the first,
-side-on drawing (git `5966cfd`) and the second, pale-mouthed one (git `15a4038`; `--before a,b` picks others) beside the
-current one, both sizes, moods 0 / 0.5 / 1, both grounds, enlarged and 1x. `mouth-proof.png` shows the current drawing
+is found by matching the screen against the frames and printed above each screen. `before-after.png` puts the first
+drawing the owner accepted (git `5966cfd`, with the dark maw; `--before a,b` picks others) beside the current one, both sizes, moods 0 / 0.5 / 1, both grounds, enlarged and 1x. `mouth-proof.png` shows the current drawing
 at moods 0 / 0.5 / 1, both sizes, on a loud green: wherever green shows between the jaws, nothing is drawn.
 
 ## The character
 
-A Virginia opossum hissing – the defensive gape – seen from above and in front-left: the camera about 40° above the
-horizon and turned 45°. The test: within a second a viewer should see that we look down on the animal. Drawn like a
-rough ink / scratchboard / photocopied-zine illustration:
+A Virginia opossum hissing – the defensive gape – in three-quarter view facing left, head and shoulders, drawn like a
+rough ink / scratchboard / photocopied-zine illustration: a long narrow snout with a pink, grainy nose; a white face
+broken by grey guard hairs; a small dark squinting eye in a ragged dark ring; black leathery ears with grain, veins and
+pale pink-white rims; wiry grizzled fur on the shoulders (ash ground, soot and bone hairs, grain). Hard light from the
+upper left; a one-pixel ink rim where light fur or the pink mouth meets the ground. All of this is the first drawing,
+unchanged.
 
-- the top plane of the head is the largest shape: a broad wedge of skull laid out on the two isometric axes (the snout
-  along (-0.866, 0.5) on screen, the cross axis along (0.866, 0.5)), narrowing to the snout at the lower left; lit bone
-  with fine grey hairs running back; the near side of the face a narrow plane in shade;
-- a dark wedge of grizzled fur over the crown between the ears (smoke with ash and soot hairs), against the pale face
-  mask, as in the animal;
-- both eyes: full, half-shut ink almonds in ragged dark rings, one on each edge of the skull, under an ink brow;
-- both ears: leathery cups on the back corners of the skull (soot with grain, an ink hollow, pale pink rims);
-- a pink, grainy nose pad at the tip, seen from above and in front;
-- the open mouth is see-through: **nothing is drawn between the jaws**, so the red panel or the dark ground shows. The
-  inside is drawn on the jaws, as seen from above. The lower jaw hangs open toward the viewer as a separate band with an
-  ink outline: a bone-white rim, the pale trough (`mouthpale`), the tongue (`mouthpink`, edged and grained in
-  `mouthshade`), the U of lower teeth with canines in front, a far and a near row. The upper jaw carries a thin pink
-  gum strip and the upper teeth hanging from the lip. A thin strip of cheek skin (`mouthshade`) closes the corner at the
-  hinge. Each tooth is bone white with an ink edge;
-- dark grizzled fur on the back and shoulders, receding to the upper right: soot underfur, long ash, smoke and bone
-  guard hairs; ash throat and chest below the jaw;
-- hard light from the upper left; a one-pixel ink rim where light fur or the pink mouth meets the ground.
+The mouth (new in the fourth drawing): **nothing is drawn between the jaws** (`fill none` cuts the wedge through the
+throat behind it), so the red panel or the dark ground shows. What we see of the inside sits on the jaws: the upper
+lip's pink gum strip with a row of small bone teeth and a longer canine; the lower jaw, its own shape with a bone
+underside and an ink rim, carrying a pink gum line, the tongue lying in it (`mouthpink`, edged in `mouthshade`, rising
+a little as the jaw drops) and a row of small bone teeth with a longer canine, standing up into the gap; a small strip
+of cheek skin (`mouthshade`) at the corner. No dark red anywhere. At 32 px: the upper teeth as a white edge, the lower
+jaw a sliver with a white tooth edge and a pink tongue line, the ground showing between them from mood 0.33.
 
-At 32 px a drawing of its own in the same view: the white wedge of the face, a grey crown, two black ear cups, two eye
-dots, a pink nose; the lower jaw a separate band with a white tooth edge and the pink tongue, five big teeth a jaw; the
-ground showing between the jaws from mood 0.5.
+Palette (`art.txt`): ink, soot, ash, smoke, bone, flesh, blush, nostril (the nose's grain), mouthpink, mouthshade; four
+more for the icon's setting (15, the most the format allows). No gradients: tone is hatching, Bayer dither and grain of
+whole pixels.
 
-Palette (`art.txt`): ink, soot, ash, smoke, bone, flesh, blush, mouthpale, mouthpink, mouthshade; four more for the
-icon's setting. No gradients: tone is hatching, Bayer dither and grain of whole pixels.
+The owner's reference photograph was used for anatomy, pose and mood only. Nothing was traced, sampled or derived from
+it, no code reads it, and its composition (flowers, pot) is not copied: its rights are unknown (ADR 0027).
 
-The owner's reference photograph was used for anatomy and mood only. Nothing was traced, sampled or derived from it, no
-code reads it, and its composition (flowers, pot) is not copied: its rights are unknown (ADR 0027).
-
-**Mood:** 0 = a low hiss, the jaws together with the teeth showing; 1 = the full gape. The head lifts up to 12° about
-the neck; the jaw turns from 4° to 38° (4° to 42° at 32 px) about its hinge, and its band widens (points that move with
-mood) so the gap opens like a drawer. Frames are rendered at fixed moods; the firmware shows frame
-`round(mood × (frames − 1))`.
+**Mood:** 0 = a low hiss, mouth nearly closed with the teeth showing; 1 = the full gape. The head lifts 7° (6° at
+32 px) about the neck, the jaw drops from 4° to 53° (6° to 50°) about its hinge. Frames are rendered at fixed moods;
+the firmware shows frame `round(mood × (frames − 1))`.
 
 ## For the UI
 
@@ -98,41 +88,41 @@ mood) so the gap opens like a drawer. Frames are rendered at fixed moods; the fi
 
 | | |
 |---|---|
-| `.wasm` | 1 333 555 (second drawing) → 1 331 249 bytes (−2 306); the generated table is about 68 kB of runs and row offsets; 1 328 081 with the first drawing, 1 271 556 with the old cartoon |
-| draw at 88 px | 200 a frame: 2.36 ms mean, 4.03 ms worst → **≈ 0.012 ms** each (`art-bench.json`, the wasm host on the build machine) |
-| draw at 32 px | 200 a frame: 0.46 ms mean → **≈ 0.002 ms** each (`art-bench-32.json`) |
+| `.wasm` | 1 331 249 (third drawing) → 1 327 169 bytes; the pixel table is 63 721 bytes; 1 328 081 with the first drawing, 1 271 556 with the old cartoon |
+| draw at 88 px | 200 a frame: 2.11 ms mean, 3.83 ms worst → **≈ 0.011 ms** each (`art-bench.json`, the wasm host on the build machine) |
+| draw at 32 px | 200 a frame: 0.44 ms mean → **≈ 0.002 ms** each (`art-bench-32.json`) |
 | build | `art.py build` ≈ 4 s, skipped when nothing changed; `art.py icon` ≈ 3 s; `art.py check` ≈ 9 s |
 
 Not measured on the Cortex-A53.
 
-## Checks run (18 Dec 2026, third drawing)
+## Checks run (18 Dec 2026, fourth drawing)
 
-- `python3 tools/art/art.py check` – the mouth's colours grow monotonically: 32 px 1 → 57 pixels over 10 frames, 88 px
-  18 → 335 over 16. New: the see-through pixels in the `gap` box (units 18,62..42,78) grow monotonically: 32 px
-  0 0 0 0 0 3 6 18 23 27, 88 px 0 0 0 5 14 29 46 71 97 131 159 180 198 228 249 260. The keep-out holds in every frame;
-  the generated table and the icon are what the data gives.
-- `art/preview/mouth-proof.png` – green between the jaws at moods 0.5 and 1, both sizes.
+- `python3 tools/art/art.py check` – the mouth's colours (mouthpink, mouthshade) grow monotonically: 32 px
+  0 0 0 3 5 7 7 11 11 12, 88 px 8 18 27 36 45 52 58 60 62 69 70 70 76 76 76 81. The see-through pixels in the `gap` box
+  grow monotonically: 32 px (8,56..32,70) 0 0 0 5 13 16 20 28 32 38, 88 px (19,53..38,64)
+  0 0 0 4 22 36 62 77 91 115 128 135 139 143 156 162. The keep-out holds in every frame; the generated table and the
+  icon are what the data gives.
+- `art/preview/mouth-proof.png` – green between the jaws from mood 0.5 on, both sizes.
 - `sh art/test.sh` – `test_art` PASS, `test_art_shipped` PASS.
-- `sh tests/a11y/flash-check.sh` – PASSED, 0 cycles in FULL and CALM. The mouth boxes moved onto the new gape:
-  `possum-mouth` (382, 120, 406, 144) → (387, 124, 411, 148), `header-mouth` (445, 18, 455, 28) → (450, 16, 460, 26).
-  Limits unchanged. Ranges: FULL 26.7 (panel mouth, biggest step 6.6) and 46.8 (header mouth); CALM 40.7 and 46.8 (one
-  step each).
-- Look and revise, every round viewed enlarged and at 1x on red, dark and green: ten at 88 px (the skull rebuilt on the
-  isometric axes; the far eye made a full eye; the ears made cups; the crown wedge, first too dark (it read as a
-  badger), then smoke with grey hairs; the trough moved so it no longer filled the gap; the jaw made a band that widens
-  with mood; holes at the hinge closed with the throat and a cheek strip; whiskers routed away from the gap; checked in
-  the PLAY screen), five at 32 px (big eye dots, ash crown, five big teeth with ink halos, the ground showing between
-  the jaws, checked in the header), four on the icon (a seam between throat and body removed by drawing the throat
-  first, the crown lightened, the chin and gap checked on the red tile).
+- `sh tests/a11y/flash-check.sh` – PASSED, 0 cycles in FULL and CALM. The mouth boxes moved back onto the side view's
+  jaw: `possum-mouth` (387, 124, 411, 148) → (386, 139, 410, 163), `header-mouth` (450, 16, 460, 26) → (444, 14, 454,
+  24). Limits unchanged. Ranges: FULL 43.4 (panel mouth) and 53.9 (header mouth); CALM 70.2 and 53.9 (one step each).
+- Look and revise, enlarged and at 1x on red, dark and green: six at 88 px (the cavity cut through; the lower teeth
+  first lost in the tongue, then given room to stand up into the gap; an ink halo tried on them and dropped, it ate the
+  teeth; the tongue's rise and the cheek strip sized so the gap stays the main shape at full gape), four at 32 px (the
+  cut; the upper teeth lengthened; the tongue kept below the lower teeth's tips; the jaw's gum line shortened so it no
+  longer shows as pink dashes on the cheek), two on the icon (slivers between the tongue and the jaw closed; the cheek
+  strip shrunk to a sliver at the hinge).
 
 ## Known gaps
 
-- **The view** now reads as from above (the skull's top plane, both eyes, both ear cups, the crown wedge), but it is
-  drawn, not projected: the jaw turns in the picture plane, with its widening band standing in for the foreshortening.
-- **88 px:** at the full gape the lower jaw can read as a pink bar or a stick more than a jaw seen from above; the far
-  row of lower teeth is small.
-- **32 px:** grey stripes of shade across the face; the gap is a few pixels (27 at the full gape), so on the dark ground
-  the opening reads more by the teeth and the tongue than by the gap; the ears are oval blobs.
-- **Icon:** the chin is squarish at 440 px; the ink rim is one pixel, thin at that size; the lettering a plain stencil.
+- **The "mouth colours grow" check is fragile here:** the tongue is clipped by the gap and partly covered by the lower
+  teeth, so its pixel count wobbles; the drawing was tuned (the tongue's rise, the teeth's seed) until it passes. A
+  small change to the lower jaw can trip it again; the `gap` check is the robust measure of the opening.
+- **88 px:** the lower teeth are 2–3 pixels each, a white edge more than separate teeth; at mood 0 the closed mouth is a
+  dashed pink-and-ink line (as in the first drawing).
+- **32 px:** the upper teeth merge into a white edge at the full gape; the closed mouth shows pink dashes on the cheek
+  (as in the first drawing).
+- **Icon:** the ink rim is one pixel at 440 px, thin; the lettering a plain stencil.
 - Other heights are nearest-neighbour scaled, chunky at 47–64 px.
 - No idle animation (stateless by design).
