@@ -102,6 +102,11 @@ float rpui_calm(rpui_level *s, float level);
 /* a lamp / mood: rpui_calm in MOTION FULL; in MOTION CALM a steady 0 or `on_level`: it lights at most once a second
    and goes dark only after 1.5 s of quiet */
 float rpui_lamp(rpui_level *s, float level, float on_level);
+/* the mascot's mouth: rpui_lamp, scaled so that a smoothed level of `full_at` is the full gape (mood 1). In MOTION CALM the
+   pose is still: shut, or the full gape while there is sound. */
+#define RPUI_GAPE_PANEL  0.50f   /* the page panel: loud playing smooths to about 0.6 (measured, notes/art.md), so loud notes reach the full gape */
+#define RPUI_GAPE_HEADER 0.25f   /* the header follows the master peak, which smooths to about 0.3 in the demo (measured, notes/art.md) */
+float rpui_mouth(rpui_level *s, float level, float full_at);
 float rpui_glow(int track);                            /* ST.glow[track] as every lamp / pad shows it (rpui_lamp, one state a track) */
 int   rpui_motion_calm(void);                          /* RP.keys.motion == RP_MOTION_CALM */
 void  rpui_motion_toggle(void);                        /* FULL <-> CALM, saved with the project, toast "MOTION: CALM / FULL" */

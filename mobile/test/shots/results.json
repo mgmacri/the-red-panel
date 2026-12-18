@@ -33,8 +33,8 @@
   "name": "pad 1 makes sound",
   "ok": true,
   "info": {
-   "peak": 0.3112,
-   "rms": 0.05173
+   "peak": 0.3115,
+   "rms": 0.0518
   }
  },
  {
@@ -54,7 +54,7 @@
   "ok": true,
   "info": {
    "peak": 0.2522,
-   "rms": 0.03844
+   "rms": 0.03843
   }
  },
  {
@@ -66,15 +66,15 @@
   "name": "PLAY: the demo (MOTM FULL) sounds",
   "ok": true,
   "info": {
-   "peak": 0.2809,
-   "rms": 0.09957
+   "peak": 0.2818,
+   "rms": 0.09834
   }
  },
  {
   "name": "K3 changes the page (header differs)",
   "ok": true,
   "info": {
-   "changed": 0.049
+   "changed": 0.059
   }
  },
  {
@@ -158,7 +158,7 @@
   "name": "status (info)",
   "ok": true,
   "info": {
-   "cpu": 1.2,
+   "cpu": 1.7,
    "underruns": 0,
    "buffer": 2048
   }

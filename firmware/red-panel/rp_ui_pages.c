@@ -104,7 +104,7 @@ static void play_draw(void)
   vg_text(RP_PARAM[RP_LPG_MODE].choices ? RP_PARAM[RP_LPG_MODE].choices[rp_param_choice(RP_LPG_MODE, pv(RP_LPG_MODE))] : "", 328, BY + 94,
           VG_SMALL, RPC_CREAM, VG_LEFT);       /* (R19: left-aligned inside the panel; LOWPASS no longer pokes out) */
   /* it shrieks when the gate opens – smoothed so it never flashes; in MOTION CALM it sits still (idle / playing pose) */
-  rpw_possum(374, BY + 30, 88, rpui_lamp(&mood, raw > pk ? raw : pk, 0.45f));
+  rpw_possum(374, BY + 30, 88, rpui_mouth(&mood, raw > pk ? raw : pk, RPUI_GAPE_PANEL));
   vg_rect(372, BY + 118, 92, 1, RPC_CREAM);                        /* the ledge it sits on */
   if (rpui_motion_calm()) {                                        /* the lasting state, not only the toast */
     vg_round(326, BY + 113, 40, 15, 3, RPC_CREAM);

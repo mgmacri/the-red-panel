@@ -103,3 +103,10 @@ Not measured on the Cortex-A53.
 - **Icon:** the cheek's grey patch still has a visible edge; the stencil lettering is crude by design.
 - Other heights are nearest-neighbour scaled, chunky at 47–64 px.
 - No idle animation (stateless by design).
+
+## Accepted, and the mouth opens all the way (18 Dec 2026)
+
+The owner accepted the drawing and asked for the full gape. The pages call `rpui_mouth(state, level, full_at)`:
+`rpui_lamp` divided by `full_at` and clamped, so a smoothed level of `full_at` is mood 1. `RPUI_GAPE_PANEL` 0.50 and
+`RPUI_GAPE_HEADER` 0.25 sit just under the loud-play levels measured above (about 0.6 and 0.3). In MOTION CALM the playing
+pose is the full gape, held still. Flash check after the change: 0 cycles in both modes.

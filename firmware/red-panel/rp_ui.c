@@ -166,6 +166,11 @@ float rpui_lamp(rpui_level *s, float level, float on_level)
 }
 
 static rpui_level glow_lv[RP_TRACKS];
+float rpui_mouth(rpui_level *s, float level, float full_at)
+{
+  float m = rpui_lamp(s, level, full_at) / full_at;
+  return m < 0.0f ? 0.0f : m > 1.0f ? 1.0f : m;
+}
 float rpui_glow(int track) { return rpui_lamp(&glow_lv[track & 7], ST.glow[track & 7], 0.7f); }
 
 int rpui_steps(int slot, float turn)
@@ -720,7 +725,7 @@ static void draw_header(const rp_page *pg)
   if (RP.rec) vg_circle(421.0f, 18.5f, 6.5f, RPC_REC);
   else { vg_circle(421.0f, 18.5f, 6.5f, RPC_DIM); vg_circle(421.0f, 18.5f, 4.5f, RPC_BLACK); }
   /* the mascot listens to the output – calmly (R02): smoothed, or in MOTION CALM a still pose, idle or playing */
-  { static rpui_level lv; rpw_possum(442, 2, 32, rpui_lamp(&lv, ST.peak_l > ST.peak_r ? ST.peak_l : ST.peak_r, 0.45f)); }
+  { static rpui_level lv; rpw_possum(442, 2, 32, rpui_mouth(&lv, ST.peak_l > ST.peak_r ? ST.peak_l : ST.peak_r, RPUI_GAPE_HEADER)); }
 }
 
 /* a step held / latched for locks (UI.held_step): drawn after the page, which tells (locks_shown) whether its four
