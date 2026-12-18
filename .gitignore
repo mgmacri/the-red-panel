@@ -4,3 +4,4 @@ sdk
 out/
 tests/out/
 __pycache__/
+dist/
