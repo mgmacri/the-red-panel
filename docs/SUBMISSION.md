@@ -12,8 +12,8 @@
 | 2 | Runs in the VIBE FM Playground and plugin without crashing in normal use | **partly checked** | `vibe-check` PASSED; 60 s random-event fuzz clean; boots and draws in the SDK's browser emulator (2026-12-16, no page errors; the only 404s are optional icon, seed and Editor-page files). **Not yet tried in the hub's Playground or the VIBE FM VST plugin.** Owner: drop `dist/red-panel-vibe.zip` on the plugin window and play for ten minutes. |
 | 3 | Uses at least one or two things the FM-1 cannot do | **met** | 480 × 320 colour screen with touch, 16 pads (trigs, matrix routes), four encoders plus A / B / DATA, the DAW's song position, loops and tempo, host parameters and mixer. It does **not** use the audio inputs or CV. Do not claim them. |
 | 4 | Yours; no rights problems | **met** | Mascot, icon and all code are original. The mascot (redrawn 18 Dec 2026, ADR 0027, and changed the same day at the owner's request: the side view kept, the open mouth made see-through, ADR 0027 addenda) is our own drawing, made as text in `data/art/possum/`; a photograph the owner showed was used only as a reference for anatomy and mood, nothing was traced or taken from it. Inspirations are named as inspirations only (`NOTICE`). No samples. |
-| 5 | Source published under an OSI licence by the deadline | **ready** | GPL-3.0-or-later: `LICENSE` and `NOTICE` added 2026-12-16; every source file has an SPDX header. Needs the public repo. |
-| 6 | Public GitHub repo, a release with the `.wasm` (+ screenshot), name, one-line description, features used | **owner** | Texts below. The cloud session has no working GitHub login. |
+| 5 | Source published under an OSI licence by the deadline | **met** (19 Dec 2026: public at https://github.com/mgmacri/the-red-panel) | GPL-3.0-or-later: `LICENSE` and `NOTICE` added 2026-12-16; every source file has an SPDX header. Needs the public repo. |
+| 6 | Public GitHub repo, a release with the `.wasm` (+ screenshot), name, one-line description, features used | **repo done; release and hub form are the owner's** | Texts below. The cloud session has no working GitHub login. |
 
 ## Texts to paste
 
