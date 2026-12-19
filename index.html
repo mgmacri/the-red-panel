@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Red Panel · phone player</title>
+<meta name="claude:search" content="A phone player page for The Red Panel, a West Coast synthesiser with a 480 × 320 display, pads, knobs and keys, played by touch. It runs the instrument's firmware right in the browser of an iPhone or Android phone. Also known as a Buchla-style, modular-inspired synth player.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1A0706">
+<style>
+:root {
+  --ground: #1A0706; --panel: #B3221B; --panel-dk: #7E1712; --cream: #F3E9D2; --ink: #120403;
+  --blue: #3A7BE0; --orange: #F08A24; --yellow: #F2C531; --green: #3FB55A;
+  --key: #2A0E0B; --key-hi: #3B1511; --line: #4A1A15;
+  --gap: 6px;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: var(--ground); color: var(--cream); overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none;
+  overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
+button { font: inherit; color: inherit; }
+#app { position: fixed; inset: 0; display: flex; flex-direction: column;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+#screenCol { flex: none; display: flex; flex-direction: column; }
+#screenWrap { position: relative; width: 100%; aspect-ratio: 480 / 320; background: #000; }
+#lcd { display: block; width: 100%; height: 100%; image-rendering: auto; touch-action: none; }
+#status { flex: none; display: flex; align-items: center; gap: 8px; padding: 2px 8px; min-height: 30px;
+  font-size: 11px; letter-spacing: .04em; color: #CBB9A0; font-variant-numeric: tabular-nums; }
+#status .brand { font-weight: 800; color: var(--cream); letter-spacing: .08em; }
+#status .sp { flex: 1; }
+#status .dot { width: 7px; height: 7px; border-radius: 50%; background: #5A2A25; display: inline-block; }
+#status .dot.on { background: var(--green); box-shadow: 0 0 6px var(--green); }
+#infoBtn { min-height: 30px; min-width: 64px; border: 1px solid #6A2A22; background: var(--key); border-radius: 15px;
+  font-size: 12px; font-weight: 700; letter-spacing: .06em; padding: 0 10px; }
+#controls { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--gap); padding: 2px 8px 8px; }
+.row { display: flex; gap: var(--gap); flex: none; }
+.b { position: relative; flex: 1; min-width: 0; min-height: 46px; border: 0; border-radius: 9px; background: var(--key);
+  box-shadow: inset 0 -3px 0 rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06); color: var(--cream);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2px 1px;
+  font-weight: 800; font-size: 13px; letter-spacing: .03em; line-height: 1.05; touch-action: none; cursor: pointer; }
+.b small { font-size: 9px; font-weight: 700; letter-spacing: .05em; opacity: .75; margin-top: 2px; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.b.down { background: var(--key-hi); transform: translateY(1px); box-shadow: inset 0 -1px 0 rgba(0,0,0,.45); }
+.b.red { background: var(--panel); }
+.b.red.down { background: #D2342B; }
+.b.cream { background: var(--cream); color: var(--ink); }
+.b .led { position: absolute; top: 4px; left: 50%; width: 22px; margin-left: -11px; height: 3px; border-radius: 2px; background: #3A1712; }
+.b.latched { outline: 2px solid var(--yellow); outline-offset: -2px; }
+.b.k { background: var(--panel); }
+.b.k.down { background: #D2342B; }
+#tabs { display: flex; gap: 4px; flex: none; background: #2A0D0A; border-radius: 10px; padding: 3px; }
+#tabs .t { flex: 1; min-height: 40px; border: 0; border-radius: 8px; background: transparent; color: #CBB9A0;
+  font-weight: 800; font-size: 13px; letter-spacing: .08em; touch-action: none; }
+#tabs .t.on { background: var(--cream); color: var(--ink); }
+#deck { flex: 1; min-height: 0; position: relative; }
+.view { position: absolute; inset: 0; display: none; }
+.view.on { display: flex; }
+/* pads */
+#pads { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr); gap: var(--gap);
+  width: 100%; height: 100%; touch-action: none; }
+.pad { border-radius: 10px; background: #2A0F0C; box-shadow: inset 0 0 0 1px #4A1A15, inset 0 -4px 0 rgba(0,0,0,.35);
+  position: relative; min-height: 44px; }
+.pad span { position: absolute; left: 6px; bottom: 4px; font-size: 10px; font-weight: 800; opacity: .55; color: var(--cream); }
+.pad.down { box-shadow: inset 0 0 0 3px var(--cream); }
+/* keys */
+#keysView { flex-direction: column; gap: var(--gap); }
+#keysTop { display: flex; gap: var(--gap); flex: none; }
+#keysTop .b { flex: 0 0 64px; }
+#minimap { flex: 1; min-height: 46px; position: relative; background: #2A0D0A; border-radius: 9px; overflow: hidden; touch-action: none; }
+#minimap canvas { width: 100%; height: 100%; display: block; }
+#mmWin { position: absolute; top: 2px; bottom: 2px; border: 2px solid var(--yellow); border-radius: 6px; pointer-events: none;
+  background: rgba(242,197,49,.12); }
+#mmHint { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 9px; font-weight: 800;
+  letter-spacing: .08em; color: var(--yellow); pointer-events: none; text-shadow: 0 0 3px #000; }
+#piano { flex: 1; min-height: 0; position: relative; overflow: hidden; border-radius: 9px; background: #000; touch-action: none; }
+#pianoIn { position: absolute; top: 0; bottom: 0; left: 0; will-change: transform; }
+.wk { position: absolute; top: 0; bottom: 0; background: var(--cream); border-right: 1px solid #B9AE95;
+  border-radius: 0 0 6px 6px; }
+.wk.down { background: #F2C531; }
+.wk i { position: absolute; bottom: 6px; left: 0; right: 0; text-align: center; font-size: 10px; font-weight: 800;
+  color: #8A7C63; font-style: normal; }
+.bk { position: absolute; top: 0; height: 58%; background: #1B0907; border-radius: 0 0 5px 5px; z-index: 2;
+  box-shadow: inset 0 -4px 0 #3A1712; }
+.bk.down { background: var(--orange); }
+/* knobs */
+#knobsView { flex-direction: column; gap: var(--gap); overflow: hidden; }
+#encGrid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gap); }
+.enc { background: #2A0D0A; border-radius: 10px; padding: 4px; display: flex; flex-direction: column; gap: 4px; min-height: 0; }
+.enc h4 { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 10px; letter-spacing: .08em; text-align: center; color: #CBB9A0; font-weight: 800; }
+.enc .pair { display: flex; gap: 4px; flex: 1; min-height: 0; }
+.enc .b { min-height: 44px; font-size: 18px; }
+.enc .b small { font-size: 8px; }
+#frow .b { min-height: 44px; }
+/* overlays */
+.ov { position: fixed; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center; flex-direction: column;
+  background: rgba(26,7,6,.93); padding: calc(env(safe-area-inset-top) + 16px) 20px calc(env(safe-area-inset-bottom) + 16px); text-align: center; }
+.ov.on { display: flex; }
+#start .big { border: 0; background: var(--panel); color: var(--cream); font-weight: 900; font-size: 26px; letter-spacing: .12em;
+  padding: 26px 36px; border-radius: 18px; box-shadow: 0 6px 0 var(--panel-dk), 0 0 40px rgba(179,34,27,.5); min-width: 240px; }
+#start h1 { margin: 0 0 6px; font-size: 22px; letter-spacing: .14em; font-weight: 900; }
+#start p { margin: 8px 0; max-width: 320px; font-size: 13px; color: #CBB9A0; line-height: 1.4; }
+#start .note { color: var(--yellow); font-weight: 700; }
+#loadState { font-size: 12px; color: #CBB9A0; min-height: 18px; }
+#err { text-align: left; }
+#err .box { max-width: 420px; width: 100%; background: #2A0D0A; border: 2px solid var(--panel); border-radius: 14px; padding: 16px; }
+#err h2 { margin: 0 0 8px; color: var(--cream); font-size: 18px; }
+#err p { font-size: 14px; line-height: 1.45; color: #E6D8BC; margin: 6px 0; -webkit-user-select: text; user-select: text; }
+.pill { border: 0; border-radius: 12px; min-height: 46px; padding: 0 18px; font-weight: 800; letter-spacing: .06em; font-size: 14px;
+  background: var(--cream); color: var(--ink); margin: 8px 8px 0 0; }
+.pill.red { background: var(--panel); color: var(--cream); }
+.pill.dark { background: var(--key); color: var(--cream); border: 1px solid #6A2A22; }
+#help { background: #1A0706; align-items: stretch; justify-content: flex-start; text-align: left; overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+#help .sheet { max-width: 560px; margin: 0 auto; width: 100%; }
+#help h2 { margin: 4px 0 10px; letter-spacing: .1em; font-size: 18px; }
+#help h3 { margin: 14px 0 4px; font-size: 13px; letter-spacing: .1em; color: var(--yellow); }
+#help p, #help li { font-size: 14px; line-height: 1.45; color: #E6D8BC; margin: 4px 0; }
+#help ul { padding-left: 18px; margin: 4px 0; }
+#help table { border-collapse: collapse; width: 100%; font-size: 13px; }
+#help td { border-top: 1px solid var(--line); padding: 5px 4px; vertical-align: top; color: #E6D8BC; }
+#help td:first-child { color: var(--cream); font-weight: 700; white-space: nowrap; }
+#confirm .box { max-width: 340px; background: #2A0D0A; border: 2px solid var(--panel); border-radius: 14px; padding: 18px; }
+#confirm p { font-size: 15px; line-height: 1.45; }
+#toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 16px); transform: translateX(-50%); z-index: 30;
+  background: var(--cream); color: var(--ink); font-weight: 700; font-size: 13px; border-radius: 10px; padding: 8px 14px; display: none; }
+/* landscape: display left, controls right */
+@media (orientation: landscape) and (max-height: 560px) {
+  #app { flex-direction: row; }
+  #screenCol { width: min(52vw, calc((100vh - 34px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 1.5)); }
+  #controls { padding: 6px 8px 6px 6px; display: grid; grid-template-columns: 58px 1fr; grid-template-rows: auto auto 1fr;
+    grid-template-areas: "k k" "n n" "t d"; }
+  #krow { grid-area: k; } #navrow { grid-area: n; } #tabs { grid-area: t; flex-direction: column; } #deck { grid-area: d; }
+  #tabs .t { min-height: 44px; font-size: 11px; letter-spacing: .04em; padding: 0; }
+  .b { min-height: 44px; }
+  :root { --gap: 4px; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="screenCol">
+    <div id="screenWrap"><canvas id="lcd" width="960" height="640" aria-label="The Red Panel display: tap and drag it"></canvas></div>
+    <div id="status">
+      <span class="dot" id="runDot"></span><span class="brand">RED PANEL</span>
+      <span id="stRate">–</span><span id="stCpu">CPU –</span><span id="stUnd">XRUN 0</span>
+      <span class="sp"></span><button id="infoBtn" type="button">ⓘ HELP</button>
+    </div>
+  </div>
+  <div id="controls">
+    <div class="row" id="krow"></div>
+    <div class="row" id="navrow"></div>
+    <div id="tabs">
+      <button class="t on" data-view="padsView" type="button">PADS</button>
+      <button class="t" data-view="keysView" type="button">KEYS</button>
+      <button class="t" data-view="knobsView" type="button">KNOBS</button>
+    </div>
+    <div id="deck">
+      <div class="view on" id="padsView"><div id="pads"></div></div>
+      <div class="view" id="keysView">
+        <div id="keysTop">
+          <button class="b" data-btn="7" type="button">OCT −<small>lower</small></button>
+          <div id="minimap"><canvas id="mm" width="300" height="46"></canvas><div id="mmWin"></div><div id="mmHint">SLIDE ◀ ▶</div></div>
+          <button class="b" data-btn="8" type="button">OCT +<small>higher</small></button>
+        </div>
+        <div id="piano"><div id="pianoIn"></div></div>
+      </div>
+      <div class="view" id="knobsView">
+        <div class="row" id="frow"></div>
+        <div id="encGrid"></div>
+        <div class="row" id="mrow"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="ov on" id="start">
+  <h1>THE RED PANEL</h1>
+  <p>A West Coast synthesiser in your hand.</p>
+  <button class="big" id="startBtn" type="button">TAP TO START</button>
+  <p id="loadState">Loading the firmware…</p>
+  <p class="note">iPhone: turn the ring/silent switch off, or no sound plays.</p>
+</div>
+
+<div class="ov" id="err"><div class="box">
+  <h2 id="errTitle">The synth could not start</h2>
+  <p id="errText"></p>
+  <p id="errBrowser"></p>
+  <button class="pill" id="copyDiag" type="button">COPY DIAGNOSTICS</button>
+  <button class="pill dark" id="errReload" type="button">TRY AGAIN</button>
+</div></div>
+
+<div class="ov" id="help"><div class="sheet">
+  <h2>HOW TO PLAY</h2>
+  <h3>THE DISPLAY</h3>
+  <ul>
+    <li><b>Drag a value column up/down to turn it.</b> The four columns above the bottom keys are encoders 1–4 (5 display pixels = one step).</li>
+    <li><b>Tap the tab row to change tabs</b> (just under the header). Taps on plates, steps and rows select them.</li>
+    <li>The bottom strip of the display is <b>F1–F6</b>: touch a field to press that soft key.</li>
+  </ul>
+  <h3>THE BUTTONS</h3>
+  <table>
+    <tr><td>K1–K6</td><td>The pages: SOUND · GATE · MATRIX · KEYS · FX · SEQ (the captions come from the firmware).</td></tr>
+    <tr><td>SHIFT</td><td>Tap once to latch it (the display says SHIFT LATCH, the button gets a yellow frame), tap again to let go. Hold it while you use another control for a momentary SHIFT (encoders then turn in fine steps).</td></tr>
+    <tr><td>HOME</td><td>What every control does on the open page. HOME again or RETURN closes it.</td></tr>
+    <tr><td>RETURN</td><td>Back to the PLAY page.</td></tr>
+    <tr><td>ENTER</td><td>Confirm; hold it for FOCUS (walk the display with DATA).</td></tr>
+    <tr><td>REC STOP PLAY</td><td>The sequencer. PLAY starts the demo, MOTM FULL (3 minutes). STOP ends it.</td></tr>
+  </table>
+  <h3>THE DECK</h3>
+  <table>
+    <tr><td>PADS</td><td>16 pads, lit by the firmware. Several fingers at once; touch higher on a pad to play louder.</td></tr>
+    <tr><td>KEYS</td><td>Two octaves (25 keys). Slide the yellow window above them to see the rest. OCT −/+ move the keyboard.</td></tr>
+    <tr><td>KNOBS</td><td>F1–F6, encoders 1–4, A (track), B (browse sounds), DATA: ↺ turns left, ↻ right; hold to repeat. DATA PUSH, ◀ MENU ▶.</td></tr>
+  </table>
+  <h3>GOOD TO KNOW</h3>
+  <ul>
+    <li>iPhone: turn the ring/silent switch off, or no sound plays.</li>
+    <li>Your project saves itself on this phone, in this browser.</li>
+    <li>Status line: sample rate, CPU (time spent making sound), XRUN (late audio buffers: clicks).</li>
+  </ul>
+  <button class="pill" id="helpClose" type="button">CLOSE</button>
+  <button class="pill red" id="resetBtn" type="button">RESET PROJECT…</button>
+  <p id="storeInfo" style="font-size:12px;color:#9C8A70"></p>
+  <p id="buildInfo" style="font-size:12px;color:#9C8A70"></p>
+</div></div>
+
+<div class="ov" id="confirm"><div class="box">
+  <p><b>Reset the project?</b><br>Everything this player saved on this phone (sounds, patterns, settings) is deleted, and The Red Panel starts fresh with its factory project.</p>
+  <button class="pill red" id="confYes" type="button">DELETE AND RESTART</button>
+  <button class="pill dark" id="confNo" type="button">CANCEL</button>
+</div></div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+(function () {
+/* ---------- constants: the protocol (vibe.h) ---------- */
+var EV_PAD = 1, EV_KEY = 2, EV_BUTTON = 3, EV_ENCODER = 4, EV_SAVE = 18, EV_TOUCH = 16;
+var T_DOWN = 0, T_MOVE = 1, T_UP = 2;
+var B = { F1: 0, SHIFT: 6, OCT_DOWN: 7, OCT_UP: 8, ENTER: 9, K1: 10, RETURN: 16, HOME: 17, LEFT: 18, MENU: 19, RIGHT: 20,
+  REC: 21, STOP: 22, PLAY: 23, DATA_PUSH: 24, COUNT: 25 };
+var E_A = 4, E_B = 5, E_DATA = 6;
+var W = 480, H = 320, MAXBLOCK = 256, BLOCK = 128;
+var STORE_PREFIX = 'redpanel-mobile.v1:';
+
+var $ = function (id) { return document.getElementById(id); };
+var inst = null, X = null, mod = null, ready = false, running = false, faulted = false;
+var actx = null, node = null, bufSize = 1024;
+var lastError = null, phase = 'loading';
+
+/* ---------- test hook / meters ---------- */
+var meter = { peak: 0, rms: 0, underruns: 0, sampleRate: 0, cpu: 0, frames: 0, storage: 'memory', bufferSize: 0, blocks: 0, maxPeak: 0 };
+window.__rp = meter;
+
+/* ---------- storage: localStorage (base64) when it works, else memory ---------- */
+var files = new Map(), lsOK = false, blockWrites = false;
+try {
+  var probe = STORE_PREFIX + '__probe';
+  window.localStorage.setItem(probe, '1'); window.localStorage.removeItem(probe); lsOK = true;
+  for (var i = 0; i < window.localStorage.length; i++) {
+    var k = window.localStorage.key(i);
+    if (k && k.indexOf(STORE_PREFIX) === 0 && k !== probe) {
+      try { files.set(k.slice(STORE_PREFIX.length), b64dec(window.localStorage.getItem(k) || '')); } catch (e) { /* a broken entry: skip */ }
+    }
+  }
+} catch (e) { lsOK = false; }
+meter.storage = lsOK ? 'local' : 'memory';
+function b64enc(u8) {
+  var s = '', CH = 0x8000;
+  for (var i = 0; i < u8.length; i += CH) s += String.fromCharCode.apply(null, u8.subarray(i, i + CH));
+  return btoa(s);
+}
+function b64dec(s) { var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+function lsPut(name, u8) {
+  if (!lsOK || blockWrites) return;
+  try { window.localStorage.setItem(STORE_PREFIX + name, b64enc(u8)); }
+  catch (e) { meter.storage = 'memory (storage full)'; }
+}
+function lsDel(name) { if (!lsOK) return; try { window.localStorage.removeItem(STORE_PREFIX + name); } catch (e) { } }
+function clearStore() {
+  blockWrites = true; files.clear();
+  if (!lsOK) return;
+  try {
+    var del = [];
+    for (var i = 0; i < window.localStorage.length; i++) { var k = window.localStorage.key(i); if (k && k.indexOf(STORE_PREFIX) === 0) del.push(k); }
+    del.forEach(function (k) { window.localStorage.removeItem(k); });
+  } catch (e) { }
+}
+
+/* ---------- memory helpers ---------- */
+var memBuf = null, u8 = null, dv = null, ioL = null, ioR = null;
+function mem() {
+  var b = X.memory.buffer;
+  if (b !== memBuf) {
+    memBuf = b; u8 = new Uint8Array(b); dv = new DataView(b);
+    var io = X.vibe_wasm_io();
+    ioL = new Float32Array(b, io + MAXBLOCK * 4, MAXBLOCK); ioR = new Float32Array(b, io + MAXBLOCK * 8, MAXBLOCK);
+  }
+}
+function str(p, n) { mem(); var s = ''; for (var i = 0; i < n; i++) s += String.fromCharCode(u8[p + i]); return s; }
+
+/* ---------- imports (wasmtest.mjs is the reference host) ---------- */
+function hostStore(op, np, nl, dp, len) {
+  try {
+    mem();
+    var name = str(np, nl), f = files.get(name);
+    if (op === 0) { if (!f) return -1; var n = Math.min(len, f.length); u8.set(f.subarray(0, n), dp); return n; }
+    if (op === 1) { var c = u8.slice(dp, dp + len); files.set(name, c); lsPut(name, c); return 0; }
+    if (op === 2) return f ? f.length : -1;
+    if (op === 3) { if (!f) return -1; files.delete(name); lsDel(name); return 0; }
+    if (op === 4) {
+      var keys = Array.from(files.keys()).sort(), out = '';
+      for (var i = 0; i < keys.length; i++) { if (out.length + keys[i].length + 1 > len) break; out += keys[i] + '\n'; }
+      for (var j = 0; j < out.length; j++) u8[dp + j] = out.charCodeAt(j) & 255;
+      return out.length;
+    }
+    if (op === 5) {
+      if (!f) return -1;
+      var off = dv.getUint32(dp, true), m = Math.max(0, Math.min(len, f.length - off));
+      if (m) u8.set(f.subarray(off, off + m), dp);
+      return m;
+    }
+    return -1;   /* media, device, scale, folders: this host has none – "an older host" answer */
+  } catch (e) { return -1; }
+}
+var imports = { env: {
+  vibe_host_log: function () { /* quiet on purpose */ },
+  vibe_host_request: function () { },
+  vibe_host_store: hostStore
+} };
+
+/* ---------- loading ---------- */
+function browserName() {
+  var ua = navigator.userAgent || '';
+  var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  var m;
+  if (ios) {
+    var v = (m = ua.match(/OS (\d+)_(\d+)/)) ? m[1] + '.' + m[2] : '?';
+    if (/CriOS/.test(ua)) return 'Chrome on iOS ' + v + ' (Apple WebKit engine)';
+    if (/FxiOS/.test(ua)) return 'Firefox on iOS ' + v + ' (Apple WebKit engine)';
+    if (/EdgiOS/.test(ua)) return 'Edge on iOS ' + v + ' (Apple WebKit engine)';
+    return 'Safari on iOS ' + v;
+  }
+  if ((m = ua.match(/Edg\/(\d+)/))) return 'Edge ' + m[1];
+  if ((m = ua.match(/Chrome\/(\d+)/))) return 'Chrome ' + m[1] + (/Android/.test(ua) ? ' on Android' : '');
+  if ((m = ua.match(/Firefox\/(\d+)/))) return 'Firefox ' + m[1];
+  if ((m = ua.match(/Version\/(\d+[.\d]*).*Safari/))) return 'Safari ' + m[1];
+  return 'an unknown browser';
+}
+function diag() {
+  var lines = [
+    'The Red Panel phone player – diagnostics', 'time: ' + new Date().toISOString(), 'phase: ' + phase,
+    'browser: ' + browserName(), 'userAgent: ' + navigator.userAgent,
+    'WebAssembly: ' + (typeof WebAssembly), 'SharedArrayBuffer: ' + (typeof SharedArrayBuffer),
+    'crossOriginIsolated: ' + (typeof crossOriginIsolated === 'undefined' ? 'n/a' : crossOriginIsolated),
+    'AudioContext: ' + (typeof (window.AudioContext || window.webkitAudioContext)),
+    'audio state: ' + (actx ? actx.state : 'none') + ', running: ' + running + ', ready: ' + ready + ', faulted: ' + faulted,
+    'build: ' + buildId, 'sampleRate: ' + meter.sampleRate, 'buffer: ' + meter.bufferSize, 'storage: ' + meter.storage,
+    'screen: ' + innerWidth + 'x' + innerHeight + ' @' + devicePixelRatio,
+    'error: ' + (lastError ? (lastError.name + ': ' + lastError.message) : 'none'),
+    'stack: ' + (lastError && lastError.stack ? String(lastError.stack).slice(0, 800) : '')
+  ];
+  return lines.join('\n');
+}
+function showError(title, text, err) {
+  lastError = err || lastError;
+  running = false;
+  $('errTitle').textContent = title;
+  $('errText').textContent = text;
+  $('errBrowser').textContent = 'Browser: ' + browserName() + '.';
+  $('start').classList.remove('on');
+  $('err').classList.add('on');
+}
+function explainInstantiate(e) {
+  var msg = String(e && e.message || e);
+  if (typeof WebAssembly === 'undefined') return 'This browser has no WebAssembly, which the synth needs to run.';
+  if (/shared|SharedArrayBuffer|atomics/i.test(msg)) return 'The firmware asks for shared memory, which this browser only allows on specially isolated pages. (' + msg + ')';
+  if (/memory|out of memory|Cannot allocate|RangeError/i.test(msg)) return 'The browser could not give the synth enough memory. Close other tabs and try again. (' + msg + ')';
+  if (/Import|import/.test(msg)) return 'The firmware asks for something this player does not offer. (' + msg + ')';
+  if ((typeof WebAssembly === 'object' && e instanceof WebAssembly.CompileError) || /compile|unsupported|invalid/i.test(msg)) return 'The firmware file is damaged, or this browser cannot run this kind of WebAssembly (it may be too old). (' + msg + ')';
+  return 'WebAssembly refused to start the firmware: ' + msg;
+}
+var wasmBytes = null, buildId = '?';
+var loadPromise = (function () {
+  if (typeof WebAssembly !== 'object') {
+    var e0 = new Error('WebAssembly is not available');
+    phase = 'no-wasm'; lastError = e0;
+    return Promise.reject(e0);
+  }
+  return fetch('red-panel.wasm?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+    if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { fetchFail: true });
+    return r.arrayBuffer();
+  }, function (e) { throw Object.assign(new Error(String(e && e.message || e)), { fetchFail: true }); })
+  .then(function (bytes) {
+    phase = 'instantiate';
+    wasmBytes = bytes;
+    try { var u = new Uint8Array(bytes), h = 2166136261; for (var i = 0; i < u.length; i++) { h ^= u[i]; h = Math.imul(h, 16777619); } buildId = ('0000000' + (h >>> 0).toString(16)).slice(-8) + ' / ' + u.length; } catch (e) { }
+    return WebAssembly.instantiate(bytes, imports);
+  }).then(function (res) {
+    inst = res.instance; X = inst.exports;
+    var need = ['memory', 'vibe_wasm_init', 'vibe_wasm_event', 'vibe_wasm_audio', 'vibe_wasm_draw', 'vibe_wasm_io'];
+    for (var i = 0; i < need.length; i++) if (!X[need[i]]) throw new Error('missing export ' + need[i]);
+    phase = 'loaded';
+    $('loadState').textContent = 'Ready.';
+  });
+})();
+loadPromise.catch(function (e) {
+  lastError = e;
+  if (e && e.fetchFail) showError('The firmware file is missing', 'Could not load red-panel.wasm (' + e.message + '). It has to sit next to this page (index.html) when the page is published.', e);
+  else showError('The synth could not start', explainInstantiate(e), e);
+});
+
+/* ---------- start (inside the click: iOS needs it) ---------- */
+function unlock(ctx) {
+  try { var b = ctx.createBuffer(1, 1, ctx.sampleRate), s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(0); } catch (e) { }
+}
+function makeNode() {
+  if (node) { try { node.onaudioprocess = null; node.disconnect(); } catch (e) { } }
+  node = actx.createScriptProcessor(bufSize, 1, 2);   /* (one unused input: some WebKit versions never call a node without one) */
+  node.onaudioprocess = onAudio;
+  node.connect(actx.destination);
+  meter.bufferSize = bufSize;
+}
+function start() {
+  if (phase === 'running' || phase === 'starting') return;
+  var AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) { showError('No audio in this browser', 'This browser has no Web Audio, so the synth cannot play.', new Error('no AudioContext')); return; }
+  try {
+    if (!actx) actx = new AC({ latencyHint: 'interactive' });
+  } catch (e) { try { actx = new AC(); } catch (e2) { showError('Audio could not start', String(e2.message || e2), e2); return; } }
+  try { if (actx.resume) actx.resume(); } catch (e) { }
+  unlock(actx);
+  phase = 'starting';
+  $('loadState').textContent = 'Starting…';
+  loadPromise.then(function () {
+    try {
+      meter.sampleRate = actx.sampleRate;
+      if (!ready) { X.vibe_wasm_init(actx.sampleRate); ready = true; }
+      if (/iPhone|iPad|iPod/.test(navigator.userAgent)) bufSize = 2048;   /* iOS: the main thread is busier – a safer buffer */
+      makeNode();
+      running = true; phase = 'running';
+      $('start').classList.remove('on');
+      $('runDot').classList.add('on');
+      $('stRate').textContent = (actx.sampleRate / 1000).toFixed(1) + ' kHz';
+      wake();
+      requestAnimationFrame(frame);
+    } catch (e) { fault(e); }
+  }, function () { });
+}
+$('startBtn').addEventListener('click', start);
+$('start').addEventListener('click', function (e) { if (e.target === $('start')) start(); });
+
+function fault(e) {
+  if (faulted) return;
+  faulted = true; lastError = e;
+  showError('The firmware stopped', 'The synth hit an internal error and had to stop: ' + (e && e.message || e) + '. Reload the page to start again.', e);
+}
+var wakeLock = null;
+function wake() { try { if (navigator.wakeLock && !wakeLock) navigator.wakeLock.request('screen').then(function (w) { wakeLock = w; w.addEventListener('release', function () { wakeLock = null; }); }, function () { }); } catch (e) { } }
+
+/* ---------- audio ---------- */
+var lastCb = 0, cbWin = [], winSum = 0, winPeak = [], LATE = 1.6;
+function onAudio(ev) {
+  var ob = ev.outputBuffer, L = ob.getChannelData(0), R = ob.numberOfChannels > 1 ? ob.getChannelData(1) : null, n = L.length;
+  if (!running || faulted) { L.fill(0); if (R) R.fill(0); return; }
+  var t0 = performance.now(), dur = n / actx.sampleRate * 1000;
+  if (lastCb && t0 - lastCb > dur * LATE) { meter.underruns++; underrunCheck(); }
+  lastCb = t0;
+  var pk = 0, ss = 0;
+  try {
+    for (var i = 0; i < n;) {
+      var f = Math.min(BLOCK, n - i);
+      X.vibe_wasm_audio(f, 0);
+      mem();
+      for (var j = 0; j < f; j++) {
+        var l = ioL[j], r = ioR[j];
+        if (!(l > -1e9 && l < 1e9)) l = 0; if (!(r > -1e9 && r < 1e9)) r = 0;   /* NaN / infinity: silence */
+        l = l > 1 ? 1 : l < -1 ? -1 : l; r = r > 1 ? 1 : r < -1 ? -1 : r;
+        L[i + j] = l; if (R) R[i + j] = r;
+        var a = l < 0 ? -l : l, b2 = r < 0 ? -r : r; if (a > pk) pk = a; if (b2 > pk) pk = b2;
+        ss += l * l + r * r;
+      }
+      i += f;
+      meter.blocks++;
+    }
+    drainMidi();
+  } catch (e) { L.fill(0); if (R) R.fill(0); fault(e); return; }
+  meter.frames += n;
+  /* meters over the last ~0.5 s */
+  var ms = ss / (2 * n);
+  cbWin.push(ms); winPeak.push(pk); winSum += ms;
+  var keep = Math.max(1, Math.round(0.5 * actx.sampleRate / n));
+  while (cbWin.length > keep) { winSum -= cbWin.shift(); winPeak.shift(); }
+  meter.rms = Math.sqrt(Math.max(0, winSum / cbWin.length));
+  meter.peak = Math.max.apply(null, winPeak);
+  if (pk > meter.maxPeak) meter.maxPeak = pk;
+  var used = performance.now() - t0;
+  meter.cpu = meter.cpu ? meter.cpu * 0.9 + (used / dur * 100) * 0.1 : used / dur * 100;
+}
+var undT = [];
+function underrunCheck() {   /* many late buffers early on: switch to a bigger buffer, once */
+  var now = performance.now(); undT.push(now); while (undT.length && now - undT[0] > 8000) undT.shift();
+  if (undT.length >= 4 && bufSize < 4096) { bufSize *= 2; undT = []; try { makeNode(); } catch (e) { } }
+}
+function drainMidi() {   /* this host has no MIDI port: keep the firmware's queue empty */
+  if (!X.vibe_wasm_midi_out) return;
+  var base = X.vibe_wasm_midi_out(); mem();
+  var w = dv.getUint32(base, true); dv.setUint32(base + 4, w, true); dv.setUint32(base + 12, 0, true);
+}
+
+/* ---------- events ---------- */
+function send(type, id, down, value) {
+  if (!ready || faulted) return;
+  try { X.vibe_wasm_event(type, id, down ? 1 : 0, type === EV_BUTTON ? 0 : (+value || 0), 0); } catch (e) { fault(e); }
+}
+var shiftOther = false;
+function btn(id, down) { if (id !== B.SHIFT && down) { shiftOther = true; shiftAct(); } send(EV_BUTTON, id, down, 0); }
+
+/* ---------- display ---------- */
+var lcd = $('lcd'), g = lcd.getContext('2d', { alpha: false });
+var off = document.createElement('canvas'); off.width = W; off.height = H;
+var og = off.getContext('2d', { alpha: false }), img = og.createImageData(W, H), img32 = new Uint32Array(img.data.buffer);
+var LUT = new Uint32Array(65536);
+(function () {
+  var le = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
+  for (var v = 0; v < 65536; v++) {
+    var r = (v >> 11) << 3, gg = ((v >> 5) & 63) << 2, b = (v & 31) << 3;
+    r |= r >> 5; gg |= gg >> 6; b |= b >> 5;
+    LUT[v] = le ? (0xFF000000 | (b << 16) | (gg << 8) | r) >>> 0 : ((r << 24) | (gg << 16) | (b << 8) | 0xFF) >>> 0;
+  }
+})();
+g.fillStyle = '#1A0706'; g.fillRect(0, 0, 960, 640);
+g.fillStyle = '#B3221B'; g.font = '800 64px -apple-system, Helvetica, Arial, sans-serif'; g.textAlign = 'center';
+g.fillText('THE RED PANEL', 480, 340);
+var lastDraw = 0, drawN = 0;
+function frame(t) {
+  if (faulted) return;
+  requestAnimationFrame(frame);
+  if (t - lastDraw < 62) return;
+  lastDraw = t;
+  try {
+    var fb = X.vibe_wasm_draw(); mem();
+    var px = new Uint16Array(memBuf, fb, W * H);
+    for (var i = 0; i < W * H; i++) img32[i] = LUT[px[i]];
+    og.putImageData(img, 0, 0);
+    g.imageSmoothingEnabled = false;
+    g.drawImage(off, 0, 0, 960, 640);
+    lights();
+    if ((drawN++ & 7) === 0) statusLine();
+  } catch (e) { fault(e); }
+}
+function statusLine() {
+  $('stCpu').textContent = 'CPU ' + Math.round(meter.cpu) + '%';
+  $('stUnd').textContent = 'XRUN ' + meter.underruns;
+}
+
+/* ---------- lights and captions from the firmware's tables ---------- */
+var padEls = [], padCss = [], ledEls = {}, ledCss = {}, capEls = {}, capTxt = {};
+function hex6(c) { return ('00000' + (c & 0xFFFFFF).toString(16)).slice(-6); }
+function mix(rgb, lvl) {
+  var r = (rgb >> 16) & 255, gg = (rgb >> 8) & 255, b = rgb & 255, k = 0.18 + 0.82 * lvl, br = [42, 15, 12];
+  return 'rgb(' + Math.round(br[0] + (r - br[0]) * k) + ',' + Math.round(br[1] + (gg - br[1]) * k) + ',' + Math.round(br[2] + (b - br[2]) * k) + ')';
+}
+function lights() {
+  if (X.vibe_wasm_leds) {
+    var base = X.vibe_wasm_leds();
+    for (var p = 0; p < 16; p++) {
+      var rgb = dv.getUint32(base + p * 4, true), lv = dv.getFloat32(base + 64 + p * 4, true);
+      if (!(lv >= 0)) lv = 0; if (lv > 1) lv = 1;
+      var css = (rgb & 0xFFFFFF) && lv > 0 ? mix(rgb, lv) + '|' + (lv > 0.6 ? '#' + hex6(rgb) : '') : '';
+      if (css !== padCss[p]) {
+        padCss[p] = css;
+        var parts = css.split('|');
+        padEls[p].style.background = css ? parts[0] : '';
+        padEls[p].style.boxShadow = css && parts[1] ? '0 0 14px ' + parts[1] + '88, inset 0 0 0 1px ' + parts[1] : '';
+      }
+    }
+    for (var id in ledEls) {
+      var c = dv.getUint32(base + 128 + id * 4, true), l = dv.getFloat32(base + 228 + id * 4, true);
+      if (!(l >= 0)) l = 0; if (l > 1) l = 1;
+      var cs = (c & 0xFFFFFF) && l > 0 ? 'rgba(' + ((c >> 16) & 255) + ',' + ((c >> 8) & 255) + ',' + (c & 255) + ',' + (0.25 + 0.75 * l).toFixed(2) + ')' : '';
+      if (cs !== ledCss[id]) { ledCss[id] = cs; ledEls[id].style.background = cs || '#3A1712'; ledEls[id].style.boxShadow = l > 0.6 && cs ? '0 0 6px ' + cs : ''; }
+    }
+  }
+  if (X.vibe_wasm_labels && (drawN & 3) === 0) {
+    var lb = X.vibe_wasm_labels();
+    for (var bid in capEls) {
+      var s = '';
+      for (var k = 0; k < 7; k++) { var ch = u8[lb + bid * 8 + k]; if (!ch) break; s += String.fromCharCode(ch & 127); }
+      if (s !== capTxt[bid]) { capTxt[bid] = s; capEls[bid].textContent = s || capEls[bid].getAttribute('data-def') || ''; }
+    }
+  }
+}
+
+/* ---------- building the controls ---------- */
+function mkBtn(parent, id, label, sub, cls, led) {
+  var b = document.createElement('button');
+  b.type = 'button'; b.className = 'b' + (cls ? ' ' + cls : ''); b.setAttribute('data-btn', id);
+  b.appendChild(document.createTextNode(label));
+  if (sub !== null && sub !== undefined) { var s = document.createElement('small'); s.textContent = sub; s.setAttribute('data-def', sub); b.appendChild(s); capEls[id] = s; }
+  if (led) { var d = document.createElement('span'); d.className = 'led'; b.appendChild(d); ledEls[id] = d; }
+  parent.appendChild(b);
+  return b;
+}
+var KDEF = ['SOUND', 'GATE', 'MATRIX', 'KEYS', 'FX', 'SEQ'];
+for (var k = 0; k < 6; k++) mkBtn($('krow'), B.K1 + k, 'K' + (k + 1), KDEF[k], 'k', true);
+mkBtn($('navrow'), B.SHIFT, 'SHIFT', 'tap: lock', '', false).id = 'shiftBtn';
+mkBtn($('navrow'), B.HOME, 'HOME', 'help', '', false);
+mkBtn($('navrow'), B.RETURN, 'RET', 'play page', '', false);
+mkBtn($('navrow'), B.ENTER, 'ENTER', 'ok', '', false);
+mkBtn($('navrow'), B.REC, 'REC', 'record', '', true);
+mkBtn($('navrow'), B.STOP, 'STOP', '■', '', false);
+mkBtn($('navrow'), B.PLAY, 'PLAY', '▶', 'red', true);
+for (var f = 0; f < 6; f++) mkBtn($('frow'), B.F1 + f, 'F' + (f + 1), '', '', false);
+delete capEls[0]; delete capEls[1]; delete capEls[2]; delete capEls[3]; delete capEls[4]; delete capEls[5];
+Array.prototype.forEach.call($('frow').children, function (el, i) { capEls[i] = el.querySelector('small'); });
+var mrow = $('mrow');
+mkBtn(mrow, B.OCT_DOWN, 'OCT −', 'lower', '', false);
+mkBtn(mrow, B.OCT_UP, 'OCT +', 'higher', '', false);
+mkBtn(mrow, B.LEFT, '◀', 'left', '', false);
+mkBtn(mrow, B.MENU, 'MENU', 'menu', '', false);
+mkBtn(mrow, B.RIGHT, '▶', 'right', '', false);
+var ENCS = [[0, 'ENC 1'], [1, 'ENC 2'], [2, 'ENC 3'], [3, 'ENC 4'], [E_A, 'A · TRACK'], [E_B, 'B · BROWSE'], [E_DATA, 'DATA']];
+ENCS.forEach(function (e) {
+  var c = document.createElement('div'); c.className = 'enc';
+  var h = document.createElement('h4'); h.textContent = e[1]; c.appendChild(h);
+  var pr = document.createElement('div'); pr.className = 'pair'; c.appendChild(pr);
+  [[-1, '↺', 'left'], [1, '↻', 'right']].forEach(function (d) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'b';
+    b.setAttribute('data-enc', e[0]); b.setAttribute('data-dir', d[0]);
+    b.appendChild(document.createTextNode(d[1])); var s = document.createElement('small'); s.textContent = d[2]; b.appendChild(s);
+    pr.appendChild(b);
+  });
+  $('encGrid').appendChild(c);
+});
+(function () {
+  var c = document.createElement('div'); c.className = 'enc';
+  var h = document.createElement('h4'); h.textContent = 'DATA PUSH'; c.appendChild(h);
+  var pr = document.createElement('div'); pr.className = 'pair'; c.appendChild(pr);
+  var b = mkBtn(pr, B.DATA_PUSH, 'PUSH', 'press', '', false); b.style.fontSize = '13px';
+  $('encGrid').appendChild(c);
+})();
+for (var p = 0; p < 16; p++) {
+  var pe = document.createElement('div'); pe.className = 'pad'; pe.setAttribute('data-pad', p);
+  var sp = document.createElement('span'); sp.textContent = p + 1; pe.appendChild(sp);
+  $('pads').appendChild(pe); padEls.push(pe);
+}
+
+/* ---------- pointer plumbing: every finger on its own ---------- */
+var held = new Map();   /* pointerId -> { kind, release() } */
+function capture(el, e) { try { el.setPointerCapture(e.pointerId); } catch (x) { } }
+function endPointer(e) { var h = held.get(e.pointerId); if (h) { held.delete(e.pointerId); try { h.up(e); } catch (x) { } } }
+function releaseAll() { held.forEach(function (h) { try { h.up(null); } catch (x) { } }); held.clear(); }
+document.addEventListener('pointerup', endPointer, true);
+document.addEventListener('pointercancel', endPointer, true);
+document.addEventListener('pointermove', function (e) { var h = held.get(e.pointerId); if (h && h.move) { try { h.move(e); } catch (x) { } } }, true);
+
+/* plain buttons. SHIFT passes straight through: The Red Panel itself latches SHIFT on a tap (released with nothing else
+   pressed: "SHIFT LATCH" on its display) and keeps it momentary when another control is used while it is held. The button
+   mirrors that rule for its yellow frame (a note right behind a tap is not a latch – as in the firmware). */
+var shiftLatched = false, shiftPend = 0;
+function shiftMirror(on) { shiftLatched = on; var s = $('shiftBtn'); if (s) s.classList.toggle('latched', on); }
+function noteNearShift() { if (shiftPend) { clearTimeout(shiftPend); shiftPend = 0; } }
+function shiftAct() { if (shiftPend) { clearTimeout(shiftPend); shiftPend = 0; shiftMirror(!shiftLatched); } }
+document.addEventListener('pointerdown', function (e) {
+  var b = e.target.closest ? e.target.closest('[data-btn]') : null;
+  if (!b || !running) return;
+  e.preventDefault(); capture(b, e);
+  var id = +b.getAttribute('data-btn');
+  b.classList.add('down');
+  if (id === B.SHIFT) {
+    noteNearShift(); shiftOther = false;
+    send(EV_BUTTON, B.SHIFT, 1, 0);
+    held.set(e.pointerId, { up: function () {
+      b.classList.remove('down');
+      send(EV_BUTTON, B.SHIFT, 0, 0);
+      if (!shiftOther) shiftPend = setTimeout(function () { shiftPend = 0; shiftMirror(!shiftLatched); }, 250);
+    } });
+    return;
+  }
+  btn(id, 1);
+  held.set(e.pointerId, { up: function () { b.classList.remove('down'); btn(id, 0); } });
+}, false);
+
+/* encoder steps with auto-repeat */
+document.addEventListener('pointerdown', function (e) {
+  var b = e.target.closest ? e.target.closest('[data-enc]') : null;
+  if (!b || !running) return;
+  e.preventDefault(); capture(b, e);
+  var id = +b.getAttribute('data-enc'), d = +b.getAttribute('data-dir'), timer = 0;
+  b.classList.add('down'); shiftOther = true; shiftAct();
+  send(EV_ENCODER, id, 0, d);
+  var rep = function () { send(EV_ENCODER, id, 0, d); timer = setTimeout(rep, 70); };
+  timer = setTimeout(rep, 420);
+  held.set(e.pointerId, { up: function () { clearTimeout(timer); b.classList.remove('down'); } });
+}, false);
+
+/* deck tabs */
+Array.prototype.forEach.call(document.querySelectorAll('#tabs .t'), function (t) {
+  t.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    Array.prototype.forEach.call(document.querySelectorAll('#tabs .t'), function (o) { o.classList.toggle('on', o === t); });
+    Array.prototype.forEach.call(document.querySelectorAll('.view'), function (v) { v.classList.toggle('on', v.id === t.getAttribute('data-view')); });
+    if (t.getAttribute('data-view') === 'keysView') layoutPiano();
+  });
+});
+
+/* pads: a finger may slide from pad to pad */
+function padAt(x, y) {
+  var el = document.elementFromPoint(x, y); el = el && el.closest ? el.closest('[data-pad]') : null;
+  return el ? +el.getAttribute('data-pad') : -1;
+}
+function padVel(p, y) { var r = padEls[p].getBoundingClientRect(); var t = (y - r.top) / Math.max(1, r.height); t = t < 0 ? 0 : t > 1 ? 1 : t; return +(1 - 0.5 * t).toFixed(3); }
+var padCount = new Array(16).fill(0);
+function padOn(p, v) { shiftAct(); padCount[p]++; padEls[p].classList.add('down'); if (padCount[p] === 1) send(EV_PAD, p, 1, v); }
+function padOff(p) { if (padCount[p] <= 0) return; padCount[p]--; if (!padCount[p]) { padEls[p].classList.remove('down'); send(EV_PAD, p, 0, 0); } }
+$('pads').addEventListener('pointerdown', function (e) {
+  if (!running) return;
+  e.preventDefault(); capture($('pads'), e);
+  var cur = padAt(e.clientX, e.clientY); shiftOther = true;
+  if (cur >= 0) padOn(cur, padVel(cur, e.clientY));
+  held.set(e.pointerId, {
+    move: function (m) { var p = padAt(m.clientX, m.clientY); if (p !== cur) { if (cur >= 0) padOff(cur); cur = p; if (p >= 0) padOn(p, padVel(p, m.clientY)); } },
+    up: function () { if (cur >= 0) padOff(cur); cur = -1; }
+  });
+});
+
+/* piano: 25 keys, slid with the window above */
+var WHITE = [0, 2, 4, 5, 7, 9, 11], NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+var keyEls = [], keyGeom = [], kw = 44, pianoOff = 0, pianoMax = 0, keyCount = new Array(25).fill(0);
+(function () {
+  var pin = $('pianoIn');
+  for (var i = 0; i < 25; i++) {
+    var el = document.createElement('div'), s = i % 12, white = WHITE.indexOf(s) >= 0;
+    el.className = white ? 'wk' : 'bk';
+    if (white && s === 0) { var lab = document.createElement('i'); lab.textContent = 'C' + (i / 12 + 1); el.appendChild(lab); }
+    keyEls.push(el); pin.appendChild(el);
+  }
+})();
+function layoutPiano() {
+  var pv = $('piano'), vw = pv.clientWidth || 1;
+  kw = Math.max(44, vw / 15);
+  var whiteN = 0;
+  keyGeom = [];
+  for (var i = 0; i < 25; i++) {
+    var s = i % 12, white = WHITE.indexOf(s) >= 0, x, w;
+    if (white) { x = whiteN * kw; w = kw; whiteN++; } else { w = kw * 0.62; x = whiteN * kw - w / 2; }
+    keyGeom.push({ x: x, w: w, white: white });
+    keyEls[i].style.left = x + 'px'; keyEls[i].style.width = w + 'px';
+  }
+  var total = whiteN * kw;
+  $('pianoIn').style.width = total + 'px';
+  pianoMax = Math.max(0, total - vw);
+  setPianoOff(pianoOff);
+  drawMini();
+}
+function setPianoOff(o) {
+  pianoOff = Math.max(0, Math.min(pianoMax, o));
+  $('pianoIn').style.transform = 'translateX(' + (-pianoOff) + 'px)';
+  var mm = $('minimap'), mw = mm.clientWidth, total = pianoMax + ($('piano').clientWidth || 1);
+  var win = $('mmWin');
+  win.style.left = (pianoOff / total * mw) + 'px'; win.style.width = (($('piano').clientWidth || 1) / total * mw) + 'px';
+  win.style.display = pianoMax > 0 ? '' : 'none'; $('mmHint').style.display = pianoMax > 0 ? '' : 'none';
+}
+function drawMini() {
+  var c = $('mm'), w = c.clientWidth || 300, h = c.clientHeight || 46, dpr = Math.min(2, window.devicePixelRatio || 1);
+  c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+  var x = c.getContext('2d'); x.scale(dpr, dpr);
+  x.fillStyle = '#2A0D0A'; x.fillRect(0, 0, w, h);
+  var ww = w / 15;
+  for (var i = 0; i < 15; i++) { x.fillStyle = '#D9CDB2'; x.fillRect(i * ww + 1, 6, ww - 2, h - 12); }
+  var wn = 0;
+  for (var k = 0; k < 25; k++) { if (WHITE.indexOf(k % 12) >= 0) { wn++; continue; } x.fillStyle = '#1B0907'; x.fillRect(wn * ww - ww * 0.3, 6, ww * 0.6, (h - 12) * 0.58); }
+}
+function keyAt(cx, cy) {
+  var r = $('piano').getBoundingClientRect(), x = cx - r.left + pianoOff, y = cy - r.top;
+  if (y < 0 || y > r.height || x < 0) return -1;
+  if (y < r.height * 0.58) for (var i = 0; i < 25; i++) { var g2 = keyGeom[i]; if (!g2.white && x >= g2.x && x < g2.x + g2.w) return i; }
+  for (var j = 0; j < 25; j++) { var g3 = keyGeom[j]; if (g3.white && x >= g3.x && x < g3.x + g3.w) return j; }
+  return -1;
+}
+function keyOn(k) { noteNearShift(); keyCount[k]++; keyEls[k].classList.add('down'); if (keyCount[k] === 1) send(EV_KEY, k, 1, 0.8); }
+function keyOff(k) { if (keyCount[k] <= 0) return; keyCount[k]--; if (!keyCount[k]) { keyEls[k].classList.remove('down'); send(EV_KEY, k, 0, 0); } }
+$('piano').addEventListener('pointerdown', function (e) {
+  if (!running) return;
+  e.preventDefault(); capture($('piano'), e); shiftOther = true;
+  var cur = keyAt(e.clientX, e.clientY);
+  if (cur >= 0) keyOn(cur);
+  held.set(e.pointerId, {
+    move: function (m) { var k2 = keyAt(m.clientX, m.clientY); if (k2 !== cur) { if (cur >= 0) keyOff(cur); cur = k2; if (k2 >= 0) keyOn(k2); } },
+    up: function () { if (cur >= 0) keyOff(cur); cur = -1; }
+  });
+});
+$('minimap').addEventListener('pointerdown', function (e) {
+  e.preventDefault(); capture($('minimap'), e);
+  var go = function (cx) {
+    var r = $('minimap').getBoundingClientRect(), vw = $('piano').clientWidth || 1, total = pianoMax + vw;
+    setPianoOff((cx - r.left) / r.width * total - vw / 2);
+  };
+  go(e.clientX);
+  held.set(e.pointerId, { move: function (m) { go(m.clientX); }, up: function () { } });
+});
+
+/* ---------- the display's touch zones (README "Touch") ---------- */
+var DRAG_START = 6;   /* display pixels before a touch in a knob column counts as a drag */
+function lcdPoint(e) {
+  var r = lcd.getBoundingClientRect();
+  var x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
+  return { x: Math.max(0, Math.min(W - 1, x)), y: Math.max(0, Math.min(H - 1, y)) };
+}
+function tv(p) { return Math.round(p.y) * 512 + Math.round(p.x); }
+lcd.addEventListener('pointerdown', function (e) {
+  if (!running) return;
+  e.preventDefault(); capture(lcd, e); shiftOther = true; shiftAct();
+  var p = lcdPoint(e);
+  if (p.y >= 282) {                                   /* soft keys: F1-F6 held while touched */
+    var f = Math.max(0, Math.min(5, Math.floor(p.x / 80)));
+    btn(B.F1 + f, 1);
+    held.set(e.pointerId, { up: function () { btn(B.F1 + f, 0); } });
+    return;
+  }
+  if (p.y >= 40 && p.x >= 10 && p.x < 470) {           /* a knob column: drag = encoder, tap = TOUCH DOWN + UP */
+    var col = Math.max(0, Math.min(3, Math.floor((p.x - 10) / 115))), y0 = p.y, dragging = false, acc = 0, lastY = p.y;
+    held.set(e.pointerId, {
+      move: function (m) {
+        var q = lcdPoint(m);
+        if (!dragging && Math.abs(q.y - y0) >= DRAG_START) { dragging = true; lastY = y0; }
+        if (!dragging) return;
+        acc += (lastY - q.y) / 5; lastY = q.y;           /* up = clockwise, 5 px = one detent */
+        var n = acc > 0 ? Math.floor(acc) : Math.ceil(acc);
+        if (n) { acc -= n; send(EV_ENCODER, col, 0, n); }
+      },
+      up: function (u) {
+        if (dragging || !u) return;
+        send(EV_TOUCH, T_DOWN, 1, tv(p)); send(EV_TOUCH, T_UP, 0, tv(p));
+      }
+    });
+    return;
+  }
+  send(EV_TOUCH, T_DOWN, 1, tv(p));                     /* everything else: DOWN / MOVE / UP */
+  var lastP = p;
+  held.set(e.pointerId, {
+    move: function (m) { var q = lcdPoint(m); if (Math.round(q.x) !== Math.round(lastP.x) || Math.round(q.y) !== Math.round(lastP.y)) { lastP = q; send(EV_TOUCH, T_MOVE, 1, tv(q)); } },
+    up: function () { send(EV_TOUCH, T_UP, 0, tv(lastP)); }
+  });
+});
+
+/* ---------- no zoom, no menus, no scrolling while playing ---------- */
+['contextmenu', 'selectstart', 'dragstart', 'gesturestart', 'gesturechange', 'dblclick'].forEach(function (n) {
+  document.addEventListener(n, function (e) { e.preventDefault(); }, { passive: false });
+});
+document.addEventListener('touchmove', function (e) { if (!(e.target.closest && e.target.closest('#help'))) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchstart', function (e) { if (e.touches.length > 1 && !(e.target.closest && e.target.closest('#help'))) e.preventDefault(); }, { passive: false });
+
+/* ---------- keeping the project ---------- */
+function saveNow() { if (ready && !faulted && !blockWrites) send(EV_SAVE, 0, 0, 0); }
+/* iOS can leave the audio 'suspended' or 'interrupted' (a call, another tab, the app switcher): any touch wakes it */
+document.addEventListener('pointerdown', function () { if (actx && actx.state !== 'running') { try { actx.resume(); } catch (e) { } } }, true);
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState === 'hidden') { releaseAll(); saveNow(); }
+  else { wake(); if (actx && actx.state !== 'running') { try { actx.resume(); } catch (e) { } } }
+});
+window.addEventListener('pagehide', function () { releaseAll(); saveNow(); });
+window.addEventListener('blur', releaseAll);
+if (actx) actx.onstatechange = null;
+
+/* ---------- help, reset, errors ---------- */
+$('infoBtn').addEventListener('click', function () {
+  $('buildInfo').textContent = 'Firmware build: ' + buildId;
+  $('storeInfo').textContent = 'Saved on this phone: ' + files.size + ' file(s), ' + (meter.storage.indexOf('local') === 0 ? 'kept between visits.' : 'kept only until you close the page (this browser blocks storage).');
+  $('help').classList.add('on');
+});
+$('helpClose').addEventListener('click', function () { $('help').classList.remove('on'); });
+$('resetBtn').addEventListener('click', function () { $('confirm').classList.add('on'); });
+$('confNo').addEventListener('click', function () { $('confirm').classList.remove('on'); });
+$('confYes').addEventListener('click', function () {
+  /* Restart the firmware in place: a page reload is not reliable inside an embedded page, and may bring a cached copy back. */
+  var wasRunning = running;
+  running = false;
+  clearStore();
+  $('confirm').classList.remove('on'); $('help').classList.remove('on');
+  WebAssembly.instantiate(wasmBytes, imports).then(function (res) {
+    inst = res.instance; X = inst.exports;
+    blockWrites = false; faulted = false; ready = false;
+    if (actx) { X.vibe_wasm_init(actx.sampleRate); ready = true; running = wasRunning; }
+    toast('Factory project loaded.');
+  }, function (e) { fault(e); });
+});
+$('errReload').addEventListener('click', function () { try { location.reload(); } catch (e) { } });
+$('copyDiag').addEventListener('click', function () {
+  var t = diag();
+  var fallback = function () {
+    try {
+      var ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.focus(); ta.select(); var ok = document.execCommand('copy'); document.body.removeChild(ta);
+      toast(ok ? 'Diagnostics copied.' : 'Copy blocked: ' + t.split('\n')[3]);
+    } catch (e) { toast('Copy blocked by this browser.'); }
+  };
+  try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { toast('Diagnostics copied.'); }, fallback); else fallback(); }
+  catch (e) { fallback(); }
+});
+var toastT = 0;
+function toast(s) { var t = $('toast'); t.textContent = s; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(function () { t.style.display = 'none'; }, 2600); }
+window.addEventListener('resize', function () { if ($('keysView').classList.contains('on')) layoutPiano(); });
+window.addEventListener('error', function (e) { lastError = e.error || lastError; });
+layoutPiano();
+})();
+</script>
+</body>
+</html>
