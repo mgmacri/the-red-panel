@@ -436,6 +436,18 @@ void  rp_edit_touch_global(void);                                  /* [C] a PROJ
 /* [C] for the autosave: rp_edit_dirty = how many edits since the last rp_edit_clean (0 = clean). A count, so the store
    can tell whether an edit arrived while it was writing (it cleans only when the count is still what it saved). */
 int   rp_edit_dirty(void);                     void rp_edit_clean(void);
+/* [C] a PROJECT's content changed (anything but RP.view): rp_edit_touch / _touch_global count here too, rp_edit_touch_view
+   does not. rp_store.c compares it with the value at the last slot SAVE / LOAD for the UNSAVED mark (ADR 0028). Never reset. */
+uint32_t rp_edit_changes(void);
+void  rp_edit_touch_view(void);                /* [C] RP.view moved (track, FOLLOW, router window): the autosave keeps it, no UNSAVED */
+/* [C] project-wide edits (ADR 0028). They work on a WHOLE project held elsewhere (rp_proj.c's stage) – never on RP
+   directly, so the working project is untouched until rp_edit_project_apply hands the finished one over. */
+void  rp_edit_project_blank(rp_project *d);    /* every pattern = the empty pattern (blank data), no song, tempo = blank's; settings of d kept */
+void  rp_edit_project_clear_notes(rp_project *d);   /* every pattern's trigs, locks and lanes go; the song's rows go; kits stay */
+void  rp_edit_project_clear_kits(rp_project *d);    /* every pattern's eight sounds = the empty pattern's kit; notes stay */
+/* RP <- src, as one bulk edit the audio flow never sees half done: every track's seqlock is odd for the whole copy,
+   floats move as whole words, the song shrinks before its rows change. RP.keys.motion and .midi_mode stay the player's, RP.view stays where the player is. */
+void  rp_edit_project_apply(const rp_project *src);
 /* [*] the track's edit generation, a seqlock: odd while a bulk edit (paste, rotate, clear) of RP.pat[ST.pattern].seq[track]
    / .sound[track] is being written. The sequencer copies what it reads and drops the copy if the value was odd or moved. */
 uint32_t rp_edit_gen(int track);
@@ -446,6 +458,7 @@ const char *rp_factory_sound_name(int i);                          /* [*] */
 void  rp_factory_sound(int i, rp_sound *out);                      /* [*] sound i of the pool */
 void  rp_factory_kit(rp_sound kit[RP_TRACKS]);                     /* [*] the empty pattern's kit, from data/factory/blank.txt */
 void  rp_factory_load(void);                                       /* [I] loads the embedded factory project into RP, with the loader that loads a saved one */
+int   rp_factory_read(rp_project *d, int *open);                   /* [C] the same project into d (RP untouched): LOAD's FACTORY row. 0 = ok */
 
 /* ---- rp_spring.c / rp_comp.c : the two effects --------------------------------------------------------------------- */
 void  rp_spring_init(float sr);                                    /* [I] */
@@ -460,6 +473,46 @@ void  rp_store_init(void);                                         /* [C] loads 
 int   rp_store_save(void);                                         /* [C] 0 = ok */
 int   rp_store_load(void);                                         /* [C] 0 = ok, -1 = none */
 void  rp_store_tick(void);                                         /* [C] from vibe_on_draw: autosave a while after the last edit (rp_edit_dirty) */
+/* PROJECT SLOTS (ADR 0028): saved copies of the working project a player goes back to, as on an Elektron box. The
+   working project above stays what it is (autosaved, survives a restart); a slot is written only by SAVE / SAVE AS.
+   RP_SLOTS comes from the tightest store the instrument runs on, the phone player's localStorage: 5 MiB counted as
+   UTF-16 (2,621,440 characters, the strictest browser reading), files base64-coded (x 4/3). A project the size of the
+   factory demo (20 patterns: 20 x 10,848 + 349 bytes = 217,309 bytes, measured 19 Dec 2026) is 290,500 characters with
+   its names. The working project + every slot + one slot written twice while it is overwritten (the old copy stays until
+   the new one is complete): (RP_SLOTS + 2) x 290,500 <= 2,621,440  ->  RP_SLOTS = 7. Larger projects fill the phone
+   sooner: the save then fails with STORE FULL and nothing is lost (the old slot and the working project stay). */
+#define RP_SLOTS     7
+#define RP_NAME_LEN  12                 /* a project's name: up to 12 characters, A-Z 0-9 space - (the name editor's set) */
+enum { RP_SLOT_EMPTY = 0, RP_SLOT_USED = 1, RP_SLOT_DAMAGED = -2, RP_SLOT_NEWER = -3 };
+/* [C] what slot (1..RP_SLOTS) holds: RP_SLOT_*; name (RP_NAME_LEN + 1 bytes) and *patterns (in use) when it is USED */
+int   rp_store_slot_info(int slot, char *name, int *patterns);
+/* [C] the working project RP -> slot (1..RP_SLOTS) under that name. 0 = saved; -1 = the store refused a write (full):
+   the slot keeps what it held before, the working project is untouched. The working project then belongs to the slot. */
+int   rp_store_slot_save(int slot, const char *name);
+/* [C] slot -> d (a whole project; RP untouched): every file is checked (frame + checksum) before d is written.
+   0 = ok, RP_SLOT_EMPTY / _DAMAGED / _NEWER = nothing written to d. *open = the pattern open when it was saved. */
+int   rp_store_slot_read(int slot, rp_project *d, int *open);
+/* [C] the working project's slot (0 = none yet), name, and whether it changed since that slot was saved / loaded (a
+   project in no slot: since NEW, the factory start or the last load). Saved in the working head, so a restart keeps it. */
+int   rp_store_proj_slot(void);
+const char *rp_store_proj_name(void);
+int   rp_store_proj_changed(void);
+void  rp_store_proj_set(int slot, const char *name, int changed);  /* [C] after NEW / LOAD / UNDO (rp_proj.c) */
+
+/* ---- rp_proj.c : the PROJECT menu's actions (ADR 0028). Control flow. Every one that replaces or erases stops the
+   sequencer first (STOP + ALL OFF through the ring: the notes ring out through the gates, no click), then hands the
+   finished project over in one bulk edit (rp_edit_project_apply), and keeps what it replaced as the one UNDO. ---- */
+enum { RP_PROJ_NONE, RP_PROJ_NEW, RP_PROJ_LOAD, RP_PROJ_FACTORY, RP_PROJ_CLEAR_PATTERNS, RP_PROJ_CLEAR_TRACKS, RP_PROJ_UNDO };
+int   rp_proj_new(void);                     /* 0 = done */
+int   rp_proj_load(int slot);                /* 0 = done; RP_SLOT_EMPTY / _DAMAGED / _NEWER: nothing changed */
+int   rp_proj_load_factory(void);            /* 0 = done */
+int   rp_proj_save(void);                    /* to the working project's own slot: 0 = saved, -1 = store full, -2 = it has no slot */
+int   rp_proj_save_as(int slot, const char *name);   /* 0 = saved, -1 = store full */
+int   rp_proj_clear_patterns(void);          /* 0 = done */
+int   rp_proj_clear_tracks(void);            /* 0 = done */
+int   rp_proj_undo(void);                    /* swaps the working project with the kept one (a second UNDO swaps back). 0 = done, -1 = none */
+int   rp_proj_undo_what(void);               /* RP_PROJ_*: what UNDO would take back (0 = nothing kept) */
+int   rp_proj_undo_redo(void);               /* 1 = the kept project is the one an UNDO replaced (UNDO now means REDO) */
 
 /* ---- rp_daw.c : parameters, mixer and Editor for the host --------------------------------------------------------- */
 void  rp_daw_init(void);                                           /* [I] vibe_params, groups, mixer ids (mix_<n>_level …), Editor cards */

@@ -76,3 +76,9 @@ void rp_factory_load(void)
     vibe_log("red panel: the factory project does not load (data/factory)");
   ST.pattern = open;                             /* core init runs alone: the sequencer starts from here */
 }
+
+int rp_factory_read(rp_project *d, int *open)
+{
+  need();
+  return rp_store_files_read(RP_FACTORY_FILES, RP_FACTORY_NFILES, d, open);
+}

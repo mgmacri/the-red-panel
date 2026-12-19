@@ -39,6 +39,7 @@ void vf_end(uint32_t c) { (void)c; }
 int  vf_event(const vibe_event *e, int *id) { (void)e; *id = -1; return VF_NO; }
 void vf_mode(int m) { (void)m; }
 void vf_clicks(int on) { (void)on; }
+void vf_enable(int on) { (void)on; }
 
 void vg_begin(uint16_t *fb) { (void)fb; }
 void vg_clear(uint32_t c) { (void)c; }

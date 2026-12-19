@@ -65,7 +65,7 @@ static const char *const PLAY_HELP[] = {
   "A / B / DATA", "track / browse sounds (UNDO SOUND chip) / pattern",
   "TABS", "the eight tracks: tap one (or A)",
   "K1-K6", "SOUND  GATE  MATRIX  KEYS  FX  SEQ",
-  "F1 F2 / F3", "to HARMONICS, GATE / MOTION: FULL or CALM (still)",
+  "F1 F2 / F3", "HARMONICS (SHIFT: PROJECT), GATE / MOTION FULL-CALM",
   "F4 / F5 / F6", "strike / mute the track / FILL (SHIFT + F6: stays on)",
   "SHIFT", "tap = latched (chip bottom right); tap again = off",
   "FOCUS", "hold DATA pressed 0.6 s: DATA walks, a push uses",
@@ -89,7 +89,7 @@ static void harm_bars(int x, int y, int w, int h, int t)
 static void play_draw(void)
 {
   /* F3 was MATRIX (the same as K3): now MOTION – FULL (smoothed) / CALM (still), lit while CALM (R02) */
-  static const char *const cap[6] = { "HARM", "GATE", "MOTION", "STRIKE", "MUTE", "FILL" };
+  const char *cap[6] = { UI.shift ? "PROJECT" : "HARM", "GATE", "MOTION", "STRIKE", "MUTE", "FILL" };   /* SHIFT + F1: PROJECT (ADR 0028) */
   static rpui_level mood;
   int t = UI.track, font = VG_BIG | VG_X2;
   float g = rpui_glow(t), pk = clamp01(ST.peak_l > ST.peak_r ? ST.peak_l : ST.peak_r), raw = clamp01(ST.glow[t]);
@@ -120,7 +120,7 @@ static int play_event(const vibe_event *e)
   if (common_keys(e)) return 1;
   if (e->type != VIBE_EV_BUTTON) return 0;
   switch (e->id) {
-    case VB_F1: if (e->down) { rpui_goto(RPP_SOUND); rpui_set_tab(0); } return 1;
+    case VB_F1: if (e->down) { if (UI.shift) rpui_proj_open(); else { rpui_goto(RPP_SOUND); rpui_set_tab(0); } } return 1;
     case VB_F2: if (e->down) rpui_goto(RPP_GATE); return 1;
     case VB_F3: if (e->down) rpui_motion_toggle(); return 1;
     case VB_F6:                          /* FILL while held; SHIFT + F6 latches it (R04: no held gesture needed) */

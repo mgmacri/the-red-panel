@@ -24,7 +24,7 @@
 #
 # The text format is documented in docs/CONTENT.md. Every name is checked against the firmware's own tables (rpfac names):
 # an unknown parameter, source, destination, effect, condition or sound is an error with its file and line.
-import base64, hashlib, json, os, re, shutil, struct, subprocess, sys, tempfile
+import base64, hashlib, json, os, re, shutil, struct, subprocess, sys, tempfile, zlib
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 DATA = os.path.join(ROOT, "data", "factory")
@@ -781,8 +781,20 @@ def cmd_export(src, out):
     print(f"wrote {out}/project.txt and {len(pr['patterns'])} pattern files (each track's sound as its changes to data/factory/sounds.txt)")
     return 0
 
+def head_content(b):
+    """a head file without its META block (ADR 0028: the project's slot, name and UNSAVED state – who the project is,
+    not what it holds; the data/factory text has no place for it and a factory project is in no slot). The rest of the
+    file, frame and checksum put right, is what an export must give back byte for byte."""
+    pay = bytearray(b[16:])
+    nfx, nrows, npat, nkeys = pay[0], pay[1], pay[2], pay[3]
+    i = 4 + 4 + nfx * 4 + nkeys + 8 + (npat + 7) // 8 + nrows * 4
+    if i < len(pay): i += 1 + pay[i]                               # the view block (length first)
+    pay = pay[:i]                                                   # anything after it: the META block
+    return b[:8] + struct.pack("<II", len(pay), zlib.crc32(bytes(pay)) & 0xFFFFFFFF) + bytes(pay)
+
 def cmd_verify_export(src):
-    """a saved project -> text -> built again with data/factory's library: the same head and pattern bytes"""
+    """a saved project -> text -> built again with data/factory's library: the same head and pattern bytes
+    (the head compared without its META block, head_content)"""
     with tempfile.TemporaryDirectory() as t:
         store = store_from(src, t)
         d = os.path.join(t, "data"); os.makedirs(d)
@@ -794,7 +806,8 @@ def cmd_verify_export(src):
         again = build_files(d)
         rp = os.path.join(store, "rp")
         saved = {f"rp/{n}": open(os.path.join(rp, n), "rb").read() for n in sorted(os.listdir(rp)) if n.endswith(".bin")}
-    bad = [n for n, b in saved.items() if again.get(n) != b]
+    same = lambda n, b: again.get(n) == b or (n == "rp/head.bin" and n in again and head_content(again[n]) == head_content(b))
+    bad = [n for n, b in saved.items() if not same(n, b)]
     extra = [n for n in again if n not in saved and n not in ("rp/sounds.bin", "rp/blank.bin")]
     for n in bad: print(f"  FAIL {n}: the exported text does not build to the saved bytes")
     for n in extra: print(f"  FAIL {n}: built from the export, but the project did not save it")

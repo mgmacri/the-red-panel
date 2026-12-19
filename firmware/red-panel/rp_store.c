@@ -22,6 +22,14 @@
  *   - a file that fails is left out: that pattern keeps what the factory project has there. An unknown (newer) version
  *     of the head keeps the whole factory project.
  *
+ * PROJECT SLOTS (ADR 0028): rp/s<k>a/ and rp/s<k>b/ hold slot k (1..RP_SLOTS) in exactly these files (head + used
+ * patterns). A save writes the side that does NOT hold the slot's valid copy, head last, then deletes the old side: a
+ * write that fails (a full store) leaves the old copy whole. Which side is current: the valid head with the higher
+ * generation (the META block). Reading a slot checks every file's frame and checksum before anything is taken.
+ * The META block (appended 19 Dec 2026, length first, after the view block: format version stays 1 as for the view)
+ * holds the project's slot, whether it changed since that slot, the generation and the name. A head without it loads
+ * as a project in no slot; older firmware stops reading before it.
+ *
  * Saving: rp_store_save() writes everything that differs from what is known to be stored, in one call (VIBE_EV_SAVE:
  * the host reads the files right after). rp_store_tick() is the autosave: ~3 s after the last edit it walks the files
  * and writes AT MOST ONE per draw, so a draw never takes long. The project counts as dirty (rp_edit_dirty) until a walk
@@ -48,6 +56,8 @@
 #define STEP_BYTES   8
 #define KEYS_BYTES   12
 #define VIEW_BYTES   4
+#define META_BYTES   (1 + 1 + 4 + RP_NAME_LEN)  /* slot, changed, generation (u32), name */
+#define PFX_WORK     "rp/"                    /* the working project's folder */
 
 static uint8_t  buf[BUF_MAX];
 static uint32_t saved_crc[N_FILES];  /* what we last wrote … */
@@ -115,11 +125,36 @@ static void rname(char *d, int mine, int theirs)          /* text: printable ASC
   d[mine - 1] = 0;
 }
 
+/* the folder files are named in: the working project's, or a slot side's (rp/s<k><a|b>/) */
+static char pfx[12] = PFX_WORK;
+static void use_slot(int slot, int side)
+{
+  if (slot <= 0) { strcpy(pfx, PFX_WORK); return; }
+  strcpy(pfx, "rp/s0a/"); pfx[4] = (char)('0' + slot % 10); pfx[5] = (char)('a' + (side & 1));
+}
 static void fname(int idx, char *n)
 {
-  if (idx == F_HEAD) { strcpy(n, "rp/head.bin"); return; }
-  strcpy(n, "rp/p00.bin");
-  n[4] = (char)('0' + idx / 10); n[5] = (char)('0' + idx % 10);
+  char *d = n;
+  for (const char *q = pfx; *q; q++) *d++ = *q;
+  if (idx == F_HEAD) { strcpy(d, "head.bin"); return; }
+  strcpy(d, "p00.bin");
+  d[1] = (char)('0' + idx / 10); d[2] = (char)('0' + idx % 10);
+}
+
+/* the project's identity (ADR 0028): its slot (0 = none), name, generation of the slot copy, changed since that slot */
+typedef struct { int slot, changed; uint32_t gen; char name[RP_NAME_LEN + 1]; } meta_t;
+static meta_t   wm;                  /* the working project's */
+static uint32_t wm_base;             /* rp_edit_changes() when the working project last matched its slot */
+static void name_copy(char *d, const char *s)   /* the name editor's set only: A-Z 0-9 space - (anything else: a space) */
+{
+  int i = 0;
+  for (; s && s[i] && i < RP_NAME_LEN; i++) {
+    char c = s[i];
+    if (c >= 'a' && c <= 'z') c = (char)(c - 32);
+    d[i] = (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' ? c : ' ';
+  }
+  while (i > 0 && d[i - 1] == ' ') i--;          /* no trailing spaces */
+  for (; i <= RP_NAME_LEN; i++) d[i] = 0;
 }
 
 /* ---- where files are read from: the host's store, or files in memory (the factory's, rp_factory.h) ------------- */
@@ -180,7 +215,7 @@ static int put_pattern(int idx)
   return wend(KIND_PATTERN);
 }
 
-static int put_head(void)
+static int put_head(const meta_t *m)
 {
   wbegin();
   w8(RP_FX_COUNT); w8(RP_SONG_ROWS); w8(RP_PATTERNS); w8(KEYS_BYTES);
@@ -198,6 +233,7 @@ static int put_head(void)
   }
   for (int i = 0; i < RP_SONG_ROWS; i++) { const rp_song_row *r = &RP.song[i]; w8(r->pattern); w8(r->repeats); w8(r->mutes); w8(r->flags); }
   w8(VIEW_BYTES); w8(RP.view.track); w8(RP.view.seq_follow); w8(RP.view.mtx_row); w8(RP.view.mtx_col);
+  w8(META_BYTES); w8(m->slot); w8(m->changed ? 1 : 0); w32(m->gen); wbytes(m->name, RP_NAME_LEN);
   return wend(KIND_HEAD);
 }
 
@@ -234,7 +270,9 @@ int rp_store_save_blank(const rp_blank *b) { return write_named(NAME_BLANK, put_
 static int save_file(int idx)
 {
   char name[16];
-  int n = idx == F_HEAD ? put_head() : put_pattern(idx);
+  meta_t m = wm;
+  m.changed = rp_store_proj_changed();
+  int n = idx == F_HEAD ? put_head(&m) : put_pattern(idx);
   if (n < 0) return -1;
   uint32_t crc = crc32(buf + HDR, n - HDR);
   if (on_disk[idx] && saved_crc[idx] == crc && saved_len[idx] == (uint16_t)n) return 0;
@@ -311,7 +349,7 @@ static void get_sound(rp_sound *s, int np, int nsrc, int ndst, int nname)
   if (s) rname(s->name, SND_NAME, nname); else rskip(nname);
 }
 
-static int get_pattern(int idx)
+static int get_pattern(rp_project *d, int idx)
 {
   int r = get_frame(idx, KIND_PATTERN);
   if (r) return r;
@@ -345,30 +383,34 @@ static int get_pattern(int idx)
   if (rfail) return -2;
   p->used = 1;
   memset(p->rsv, 0, sizeof p->rsv);
-  memcpy(&RP.pat[idx], p, sizeof *p);
+  memcpy(&d->pat[idx], p, sizeof *p);
   return 0;
 }
 
-static int load_project(int factory, int *open_pattern)
+/* a head, parsed completely (into hd) before anything is taken from it. `base` gives what the file does not hold:
+   effects and keyboard bytes appended since, song rows past the file's. 0 = ok, -1 = none, -2 = damaged, -3 = newer */
+static struct {
+  float bpm, fx[RP_FX_COUNT];
+  rp_keys_cfg keys;
+  rp_song_row song[RP_SONG_ROWS];
+  int song_len, song_loop, song_mode, tpp, mute, solo, metro, cur, has_meta;
+  uint8_t used[RP_PATTERNS];
+  rp_view view;
+  meta_t meta;
+} hd;
+static int parse_head(const rp_project *base)
 {
   int r = get_frame(F_HEAD, KIND_HEAD);
-  if (r == -1) return -1;
-  if (r == -3) { vibe_log("red panel: the saved project is from a newer version - factory project kept"); return -1; }
-  if (r) { vibe_log("red panel: the saved project's head is damaged - factory project kept"); return -1; }
-
-  /* the head is parsed completely before anything is taken from it */
-  static float fx[RP_FX_COUNT];
-  static rp_song_row song[RP_SONG_ROWS];
-  static uint8_t used[RP_PATTERNS];
-  rp_keys_cfg k = RP.keys;
+  if (r) return r;
+  rp_keys_cfg k = base->keys;
   int nfx = r8(), nrows = r8(), npat = r8(), nkeys = r8();
-  float bpm = rfloat(30.0f, 300.0f, RP.bpm);
-  for (int i = 0; i < RP_FX_COUNT; i++) fx[i] = RP.fx[i];              /* effects appended since keep the factory's value */
+  hd.bpm = rfloat(30.0f, 300.0f, base->bpm);
+  for (int i = 0; i < RP_FX_COUNT; i++) hd.fx[i] = base->fx[i];          /* effects appended since keep the base's value */
   for (int i = 0; i < nfx; i++) {
     float d = i < RP_FX_COUNT ? def01(RP_FX_PARAM[i].def) : 0.0f, v = rfloat(0.0f, 1.0f, d);
-    if (i < RP_FX_COUNT) fx[i] = v;
+    if (i < RP_FX_COUNT) hd.fx[i] = v;
   }
-  if (nkeys < 10) return -1;
+  if (nkeys < 10) return -2;
   k.arp_on = (uint8_t)(r8() ? 1 : 0);
   k.arp_mode = (uint8_t)ci(r8(), 0, RP_ARP_MODES - 1);
   k.arp_rate = (uint8_t)ci(r8(), 0, 7);
@@ -382,19 +424,20 @@ static int load_project(int factory, int *open_pattern)
   k.midi_mode = (uint8_t)(nkeys > 10 ? ci(r8(), RP_MIDI_OMNI, RP_MIDI_MULTI) : RP_MIDI_OMNI);   /* 0 in files from before it */
   k.motion = (uint8_t)(nkeys > 11 && r8() ? RP_MOTION_CALM : RP_MOTION_FULL);   /* the old reserved byte: 0 = FULL */
   rskip(nkeys - (nkeys > 11 ? 12 : nkeys > 10 ? 11 : 10));
-  int song_len = ci(r8(), 0, RP_SONG_ROWS), song_loop = r8() ? 1 : 0, song_mode = r8() ? 1 : 0, tpp = r8() ? 1 : 0;
-  int mute = r8(), solo = r8(), metro = r8() ? 1 : 0, cur = ci(r8(), 0, RP_PATTERNS - 1);
-  memset(used, 0, sizeof used);
+  hd.keys = k;
+  hd.song_len = ci(r8(), 0, RP_SONG_ROWS); hd.song_loop = r8() ? 1 : 0; hd.song_mode = r8() ? 1 : 0; hd.tpp = r8() ? 1 : 0;
+  hd.mute = r8(); hd.solo = r8(); hd.metro = r8() ? 1 : 0; hd.cur = ci(r8(), 0, RP_PATTERNS - 1);
+  memset(hd.used, 0, sizeof hd.used);
   for (int b = 0; b < (npat + 7) / 8; b++) {
     int m = r8();
-    for (int i = 0; i < 8; i++) if ((m >> i & 1) && b * 8 + i < RP_PATTERNS && b * 8 + i < npat) used[b * 8 + i] = 1;
+    for (int i = 0; i < 8; i++) if ((m >> i & 1) && b * 8 + i < RP_PATTERNS && b * 8 + i < npat) hd.used[b * 8 + i] = 1;
   }
-  for (int i = 0; i < RP_SONG_ROWS; i++) song[i] = RP.song[i];
+  for (int i = 0; i < RP_SONG_ROWS; i++) hd.song[i] = base->song[i];
   for (int i = 0; i < nrows; i++) {
     int a = r8(), b = r8(), c = r8(), d = r8();
     if (i >= RP_SONG_ROWS) continue;
-    song[i].pattern = (uint8_t)ci(a, 0, RP_PATTERNS - 1); song[i].repeats = (uint8_t)ci(b, 1, 64);
-    song[i].mutes = (uint8_t)c; song[i].flags = (uint8_t)(d & 1);
+    hd.song[i].pattern = (uint8_t)ci(a, 0, RP_PATTERNS - 1); hd.song[i].repeats = (uint8_t)ci(b, 1, 64);
+    hd.song[i].mutes = (uint8_t)c; hd.song[i].flags = (uint8_t)(d & 1);
   }
   rp_view view = { 0, 0, 0, 0 };                          /* a file from before the view block: a fresh start's view */
   if (!rfail && rpos < rend) {
@@ -404,41 +447,190 @@ static int load_project(int factory, int *open_pattern)
     view.track = (uint8_t)ci(v[0], 0, RP_TRACKS - 1); view.seq_follow = (uint8_t)(v[1] ? 1 : 0);
     view.mtx_row = (uint8_t)ci(v[2], 0, 4); view.mtx_col = (uint8_t)ci(v[3], 0, 4);
   }
-  if (rfail) { vibe_log("red panel: the saved project's head is cut short - factory project kept"); return -1; }
+  hd.view = view;
+  memset(&hd.meta, 0, sizeof hd.meta); hd.has_meta = 0;   /* a file from before the META block: a project in no slot */
+  if (!rfail && rpos < rend) {
+    int nm = r8(), b[META_BYTES];
+    memset(b, 0, sizeof b);
+    for (int i = 0; i < nm && !rfail; i++) { int x = r8(); if (i < META_BYTES) b[i] = x; }
+    if (rfail) rfail = 0;                                 /* a cut-off META block costs the name, not the project */
+    else if (nm >= META_BYTES) {
+      char nb[RP_NAME_LEN + 1];
+      hd.has_meta = 1;
+      hd.meta.slot = b[0] >= 1 && b[0] <= RP_SLOTS ? b[0] : 0;
+      hd.meta.changed = b[1] ? 1 : 0;
+      hd.meta.gen = (uint32_t)b[2] | (uint32_t)b[3] << 8 | (uint32_t)b[4] << 16 | (uint32_t)b[5] << 24;
+      for (int i = 0; i < RP_NAME_LEN; i++) nb[i] = (char)b[6 + i];
+      nb[RP_NAME_LEN] = 0;
+      name_copy(hd.meta.name, nb);
+    }
+  }
+  if (rfail) return -2;
+  return 0;
+}
 
-  RP.bpm = bpm; RP.keys = k; RP.view = view;
-  for (int i = 0; i < RP_FX_COUNT; i++) RP.fx[i] = fx[i];
-  for (int i = 0; i < RP_SONG_ROWS; i++) RP.song[i] = song[i];
-  RP.song_len = (uint8_t)song_len; RP.song_loop = (uint8_t)song_loop; RP.song_mode = (uint8_t)song_mode;
-  RP.tempo_per_pattern = (uint8_t)tpp; RP.mute = (uint8_t)mute; RP.solo = (uint8_t)solo; RP.metronome = (uint8_t)metro;
-  RP.rec = 0;                                             /* never wake up recording */
-  *open_pattern = cur;
-
+/* the parsed head (hd) into d, then every used pattern from the files. which: 0 = the working store, 1 = factory, 2 = a slot */
+static int load_into(rp_project *d, int which, int *open_pattern)
+{
+  d->bpm = hd.bpm; d->keys = hd.keys; d->view = hd.view;
+  for (int i = 0; i < RP_FX_COUNT; i++) d->fx[i] = hd.fx[i];
+  for (int i = 0; i < RP_SONG_ROWS; i++) d->song[i] = hd.song[i];
+  d->song_len = (uint8_t)hd.song_len; d->song_loop = (uint8_t)hd.song_loop; d->song_mode = (uint8_t)hd.song_mode;
+  d->tempo_per_pattern = (uint8_t)hd.tpp; d->mute = (uint8_t)hd.mute; d->solo = (uint8_t)hd.solo; d->metronome = (uint8_t)hd.metro;
+  d->rec = 0;                                             /* never wake up recording */
+  *open_pattern = hd.cur;
   int lost = 0;
   for (int i = 0; i < RP_PATTERNS; i++) {
-    if (!used[i]) continue;
-    if (!factory) exists[i] = 1;                            /* the factory's files are not on the card */
-    if (get_pattern(i) != 0) lost++;
+    if (!hd.used[i]) continue;
+    if (which == 0) exists[i] = 1;                        /* the factory's and the slots' files are not the working store's */
+    if (get_pattern(d, i) != 0) lost++;
   }
+  return lost;
+}
+
+static int load_project(int factory, int *open_pattern)
+{
+  int r = parse_head(&RP);
+  if (r == -1) return -1;
+  if (r == -3) { vibe_log("red panel: the saved project is from a newer version - factory project kept"); return -1; }
+  if (r) { vibe_log("red panel: the saved project's head is damaged or cut short - factory project kept"); return -1; }
+  int lost = load_into(&RP, factory ? 1 : 0, open_pattern);
   if (lost) vibe_log(factory ? "red panel: a factory pattern is unreadable (data/factory)"
                              : "red panel: some saved patterns were unreadable and were left as the factory's");
+  if (!factory) {                                         /* the working project's identity */
+    if (hd.has_meta) { wm = hd.meta; }
+    else { memset(&wm, 0, sizeof wm); wm.changed = 1; }   /* saved before slots existed: in no slot, not saved in one */
+  }
   return 0;
 }
 
 int rp_store_load(void)
 {
-  src_files = 0; src_n = 0;
+  src_files = 0; src_n = 0; use_slot(0, 0);
   return load_project(0, &loaded_pattern);
 }
 
 int rp_store_load_files(const rp_file *files, int n, int factory, int *open_pattern)
 {
   int cur = 0;
-  src_files = files; src_n = n;
+  src_files = files; src_n = n; use_slot(0, 0);
   int r = load_project(factory, &cur);
   src_files = 0; src_n = 0;
   if (open_pattern) *open_pattern = cur;
   return r;
+}
+
+/* ---- project slots (ADR 0028) ------------------------------------------------------------------------------------- */
+/* the side of a slot that holds its valid copy: 0 / 1, or RP_SLOT_EMPTY (no head on either side) / _DAMAGED / _NEWER.
+   hd then holds that head, *gen its generation */
+static int slot_side(int slot, uint32_t *gen)
+{
+  int best = -1, seen = 0, newer = 0;
+  uint32_t bg = 0;
+  for (int side = 0; side < 2; side++) {
+    use_slot(slot, side);
+    int r = parse_head(&RP);
+    if (r == -1) continue;
+    seen = 1;
+    if (r == -3) newer = 1;
+    if (r || !hd.has_meta) continue;
+    if (best < 0 || hd.meta.gen > bg) { best = side; bg = hd.meta.gen; }
+  }
+  if (best >= 0) { use_slot(slot, best); parse_head(&RP); }   /* hd = the winner again */
+  use_slot(0, 0);
+  if (gen) *gen = bg;
+  return best >= 0 ? best : !seen ? -10 : newer ? -13 : -12;
+}
+static int side_code(int s) { return s == -10 ? RP_SLOT_EMPTY : s == -13 ? RP_SLOT_NEWER : RP_SLOT_DAMAGED; }
+
+int rp_store_slot_info(int slot, char *name, int *patterns)
+{
+  if (slot < 1 || slot > RP_SLOTS) return RP_SLOT_EMPTY;
+  src_files = 0; src_n = 0;
+  int s = slot_side(slot, 0);
+  if (s < 0) return side_code(s);
+  if (name) strcpy(name, hd.meta.name);
+  if (patterns) { int n = 0; for (int i = 0; i < RP_PATTERNS; i++) n += hd.used[i]; *patterns = n; }
+  return RP_SLOT_USED;
+}
+
+static void side_delete(int slot, int side)              /* head first: a half-deleted side is never taken for whole */
+{
+  char name[24];
+  use_slot(slot, side);
+  fname(F_HEAD, name); vibe_store_delete(name);
+  for (int i = 0; i < RP_PATTERNS; i++) { fname(i, name); if (vibe_store_size(name) >= 0) vibe_store_delete(name); }
+  use_slot(0, 0);
+}
+
+int rp_store_slot_save(int slot, const char *name)
+{
+  char fn[24];
+  uint32_t gen = 0;
+  int err = 0;
+  if (slot < 1 || slot > RP_SLOTS) return -1;
+  src_files = 0; src_n = 0;
+  int cur = slot_side(slot, &gen), side = cur >= 0 ? 1 - cur : 0;
+  meta_t m;
+  memset(&m, 0, sizeof m);
+  m.slot = slot; m.changed = 0; m.gen = gen + 1; name_copy(m.name, name);
+  side_delete(slot, side);                                /* what an interrupted save may have left there */
+  use_slot(slot, side);
+  for (int i = 0; i < RP_PATTERNS && !err; i++) {
+    if (!RP.pat[i].used) continue;
+    fname(i, fn);
+    if (write_named(fn, put_pattern(i)) != 0) err = -1;
+  }
+  if (!err) { fname(F_HEAD, fn); if (write_named(fn, put_head(&m)) != 0) err = -1; }   /* the head last: it makes the copy whole */
+  use_slot(0, 0);
+  if (err) { side_delete(slot, side); return -1; }        /* the old copy (other side) is untouched */
+  if (cur >= 0) side_delete(slot, cur);
+  wm = m; wm_base = rp_edit_changes();
+  rp_edit_touch_view();                                   /* the working head learns its slot at the next autosave */
+  return 0;
+}
+
+int rp_store_slot_read(int slot, rp_project *d, int *open)
+{
+  if (slot < 1 || slot > RP_SLOTS) return RP_SLOT_EMPTY;
+  src_files = 0; src_n = 0;
+  int s = slot_side(slot, 0), cur = 0, lost;
+  if (s < 0) return side_code(s);
+  use_slot(slot, s);
+  for (int i = 0; i < RP_PATTERNS; i++)                   /* every file whole before anything is taken */
+    if (hd.used[i] && get_frame(i, KIND_PATTERN) != 0) { use_slot(0, 0); return RP_SLOT_DAMAGED; }
+  memcpy(d, &RP, sizeof *d);                              /* what a file does not hold: as now (appended settings) */
+  for (int i = 0; i < RP_PATTERNS; i++) rp_pattern_init(&d->pat[i]);
+  lost = load_into(d, 2, &cur);
+  use_slot(0, 0);
+  if (lost) return RP_SLOT_DAMAGED;
+  if (open) *open = cur;
+  return 0;
+}
+
+int rp_store_files_read(const rp_file *files, int n, rp_project *d, int *open)
+{
+  int cur = 0, r;
+  memcpy(d, &RP, sizeof *d);                              /* (before the source is set: rp_pattern_init reads data too) */
+  for (int i = 0; i < RP_PATTERNS; i++) rp_pattern_init(&d->pat[i]);
+  src_files = files; src_n = n; use_slot(0, 0);
+  r = parse_head(&RP);
+  if (!r && load_into(d, 1, &cur)) r = -2;
+  src_files = 0; src_n = 0;
+  if (open) *open = cur;
+  return r ? RP_SLOT_DAMAGED : 0;
+}
+
+int rp_store_proj_slot(void) { return wm.slot; }
+const char *rp_store_proj_name(void) { return wm.name; }
+int rp_store_proj_changed(void) { return wm.changed || rp_edit_changes() != wm_base; }
+void rp_store_proj_set(int slot, const char *name, int changed)
+{
+  wm.slot = slot >= 1 && slot <= RP_SLOTS ? slot : 0;
+  wm.changed = changed ? 1 : 0;
+  name_copy(wm.name, name);
+  wm_base = rp_edit_changes();
+  rp_edit_touch_view();                                   /* the autosave writes the working head with it */
 }
 
 int rp_store_read_library(const rp_file *files, int n, rp_sound *lib, int max)
@@ -492,7 +684,10 @@ void rp_store_init(void)
   memset(on_disk, 0, sizeof on_disk); memset(exists, 0, sizeof exists);
   pending = 0; pass = -1; draws = 0; edit_draw = 0; edit_frame = 0; loaded_pattern = 0;
   seen_edits = 0; walk_edits = 0; walk_err = 0;
+  memset(&wm, 0, sizeof wm);                          /* the factory project: in no slot, nothing changed yet */
+  wm_base = rp_edit_changes();
   if (rp_store_load() != 0) return;
+  wm_base = rp_edit_changes();
   /* init runs alone, so ST may be set here for the first picture; the sequencer follows with the first audio block */
   ST.pattern = loaded_pattern;
   rp_send(RP_CMD_PATTERN, 0, loaded_pattern, 1, 0.0f);

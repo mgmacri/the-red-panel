@@ -121,6 +121,14 @@ button { font: inherit; color: inherit; }
 #help td:first-child { color: var(--cream); font-weight: 700; white-space: nowrap; }
 #confirm .box { max-width: 340px; background: #2A0D0A; border: 2px solid var(--panel); border-radius: 14px; padding: 18px; }
 #confirm p { font-size: 15px; line-height: 1.45; }
+/* hold to confirm (the firmware's rule, ADR 0028): the bar fills while the button is held; no blinking */
+#confHold { position: relative; overflow: hidden; touch-action: none; }
+#confHold .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: rgba(243, 233, 210, .35); }
+#confHold span { position: relative; }
+#confState { font-size: 14px; font-weight: 700; min-height: 1.4em; }
+#confirm label { display: flex; gap: 10px; align-items: center; font-size: 14px; margin: 8px 0; }
+#confirm input[type=checkbox] { width: 26px; height: 26px; }
+#confirm .pill:disabled { opacity: .4; border: 1px dashed var(--cream); }
 #toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 16px); transform: translateX(-50%); z-index: 30;
   background: var(--cream); color: var(--ink); font-weight: 700; font-size: 13px; border-radius: 10px; padding: 8px 14px; display: none; }
 /* landscape: display left, controls right */
@@ -216,18 +224,24 @@ button { font: inherit; color: inherit; }
   <ul>
     <li>iPhone: turn the ring/silent switch off, or no sound plays.</li>
     <li>Your project saves itself on this phone, in this browser.</li>
+    <li><b>PROJECT</b> (SHIFT + F1 on PLAY, or SEQ › PROJECT): NEW, SAVE, SAVE AS a slot (1–7) with a name, LOAD a slot or the factory demo, CLEAR ALL PATTERNS / TRACKS. Anything that erases shows a warning: <b>hold</b> the wide key at the bottom of the display (or pad 16) for 1.5 s, or turn DATA right until the bar is full and press. UNDO in PROJECT takes it back.</li>
+    <li>The slots live on this phone too. About 7 projects the size of the factory demo fit; a fuller phone says STORE FULL and keeps what it had.</li>
     <li>Status line: sample rate, CPU (time spent making sound), XRUN (late audio buffers: clicks).</li>
   </ul>
   <button class="pill" id="helpClose" type="button">CLOSE</button>
-  <button class="pill red" id="resetBtn" type="button">RESET PROJECT…</button>
+  <button class="pill red" id="resetBtn" type="button">DELETE EVERYTHING SAVED…</button>
   <p id="storeInfo" style="font-size:12px;color:#9C8A70"></p>
   <p id="buildInfo" style="font-size:12px;color:#9C8A70"></p>
 </div></div>
 
 <div class="ov" id="confirm"><div class="box">
-  <p><b>Reset the project?</b><br>Everything this player saved on this phone (sounds, patterns, settings) is deleted, and The Red Panel starts fresh with its factory project.</p>
-  <button class="pill red" id="confYes" type="button">DELETE AND RESTART</button>
+  <p><b>DELETE EVERYTHING SAVED ON THIS PHONE</b><br>Deleted: the project you play <b>and every saved slot</b> (SEQ › PROJECT). The Red Panel starts again with its factory project. This cannot be undone.<br>
+  Only want the factory demo back, and keep your slots? Use SEQ › PROJECT › LOAD › FACTORY DEMO instead.</p>
   <button class="pill dark" id="confNo" type="button">CANCEL</button>
+  <button class="pill red" id="confHold" type="button"><span class="fill" id="confFill"></span><span>HOLD TO DELETE (1.5 s)</span></button>
+  <p id="confState" aria-live="polite"></p>
+  <label><input type="checkbox" id="confTick"> No hold: tick this, then press DELETE</label>
+  <button class="pill red" id="confYes" type="button" disabled>DELETE</button>
 </div></div>
 <div id="toast"></div>
 
@@ -271,10 +285,12 @@ function b64enc(u8) {
   return btoa(s);
 }
 function b64dec(s) { var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+/* 1 = kept (or nothing to keep it in: memory only, as before), 0 = the phone's storage refused it (full). A refused write
+   goes back to the firmware as -1, as a full card does on the device: a slot save then says STORE FULL and keeps the old copy. */
 function lsPut(name, u8) {
-  if (!lsOK || blockWrites) return;
-  try { window.localStorage.setItem(STORE_PREFIX + name, b64enc(u8)); }
-  catch (e) { meter.storage = 'memory (storage full)'; }
+  if (!lsOK || blockWrites) return 1;
+  try { window.localStorage.setItem(STORE_PREFIX + name, b64enc(u8)); return 1; }
+  catch (e) { meter.storage = 'local (storage full)'; return 0; }
 }
 function lsDel(name) { if (!lsOK) return; try { window.localStorage.removeItem(STORE_PREFIX + name); } catch (e) { } }
 function clearStore() {
@@ -305,7 +321,7 @@ function hostStore(op, np, nl, dp, len) {
     mem();
     var name = str(np, nl), f = files.get(name);
     if (op === 0) { if (!f) return -1; var n = Math.min(len, f.length); u8.set(f.subarray(0, n), dp); return n; }
-    if (op === 1) { var c = u8.slice(dp, dp + len); files.set(name, c); lsPut(name, c); return 0; }
+    if (op === 1) { var c = u8.slice(dp, dp + len); if (!lsPut(name, c)) return -1; files.set(name, c); return 0; }
     if (op === 2) return f ? f.length : -1;
     if (op === 3) { if (!f) return -1; files.delete(name); lsDel(name); return 0; }
     if (op === 4) {
@@ -867,25 +883,61 @@ if (actx) actx.onstatechange = null;
 /* ---------- help, reset, errors ---------- */
 $('infoBtn').addEventListener('click', function () {
   $('buildInfo').textContent = 'Firmware build: ' + buildId;
-  $('storeInfo').textContent = 'Saved on this phone: ' + files.size + ' file(s), ' + (meter.storage.indexOf('local') === 0 ? 'kept between visits.' : 'kept only until you close the page (this browser blocks storage).');
+  var bytes = 0; files.forEach(function (f) { bytes += f.length; });
+  $('storeInfo').textContent = 'Saved on this phone: ' + files.size + ' file(s), ' + Math.round(bytes * 4 / 3 / 1024) + ' KB of about 2,500 KB (the strictest browsers), ' + (meter.storage.indexOf('local') === 0 ? 'kept between visits.' : 'kept only until you close the page (this browser blocks storage).');
   $('help').classList.add('on');
 });
 $('helpClose').addEventListener('click', function () { $('help').classList.remove('on'); });
-$('resetBtn').addEventListener('click', function () { $('confirm').classList.add('on'); });
-$('confNo').addEventListener('click', function () { $('confirm').classList.remove('on'); });
-$('confYes').addEventListener('click', function () {
+/* DELETE EVERYTHING: the firmware's own rule (ADR 0028) – CANCEL first, then HOLD 1.5 s while a bar fills, measured in
+   time (not frames); letting go early does nothing; it runs once. The no-hold way: tick the box, then press DELETE. */
+var CONF_HOLD_MS = 1500;   /* = the firmware's RPUI_HOLD_MS (rp_ui.h) */
+var confT0 = 0, confRaf = 0, confDone = false;
+function confReset(msg) {
+  confT0 = 0; if (confRaf) cancelAnimationFrame(confRaf); confRaf = 0;
+  $('confFill').style.width = '0'; $('confState').textContent = msg || '';
+}
+function confOpen() { confDone = false; $('confTick').checked = false; $('confYes').disabled = true; confReset(''); $('confirm').classList.add('on'); }
+function confClose() { confReset(''); $('confirm').classList.remove('on'); }
+function confStep() {
+  if (!confT0 || confDone) return;
+  var t = performance.now() - confT0, left = Math.max(0, CONF_HOLD_MS - t);
+  $('confFill').style.width = Math.min(100, t / CONF_HOLD_MS * 100) + '%';
+  $('confState').textContent = 'Keep holding: ' + (left / 1000).toFixed(1) + ' s';
+  if (t >= CONF_HOLD_MS) { confDone = true; confT0 = 0; resetNow(); return; }
+  confRaf = requestAnimationFrame(confStep);
+}
+$('resetBtn').addEventListener('click', confOpen);
+$('confNo').addEventListener('click', confClose);
+$('confHold').addEventListener('pointerdown', function (e) {
+  e.preventDefault(); try { this.setPointerCapture(e.pointerId); } catch (x) { }
+  if (confDone) return;
+  confT0 = performance.now(); confStep();
+});
+function confUp() {
+  if (!confT0 || confDone) return;
+  var t = performance.now() - confT0;
+  if (t >= CONF_HOLD_MS) { confDone = true; confT0 = 0; resetNow(); return; }   /* the time was up: complete */
+  confReset('Let go too soon: nothing deleted. Hold again.');
+}
+$('confHold').addEventListener('pointerup', confUp);
+$('confHold').addEventListener('pointercancel', function () { if (confT0) confReset('Cancelled: nothing deleted.'); });
+$('confTick').addEventListener('change', function () { $('confYes').disabled = !this.checked; });
+window.__rpConfirm = { holdMs: CONF_HOLD_MS, fired: 0 };
+$('confYes').addEventListener('click', function () { if ($('confTick').checked && !confDone) { confDone = true; resetNow(); } });
+function resetNow() {
+  window.__rpConfirm.fired++;
   /* Restart the firmware in place: a page reload is not reliable inside an embedded page, and may bring a cached copy back. */
   var wasRunning = running;
   running = false;
   clearStore();
-  $('confirm').classList.remove('on'); $('help').classList.remove('on');
+  confClose(); $('help').classList.remove('on');
   WebAssembly.instantiate(wasmBytes, imports).then(function (res) {
     inst = res.instance; X = inst.exports;
     blockWrites = false; faulted = false; ready = false;
     if (actx) { X.vibe_wasm_init(actx.sampleRate); ready = true; running = wasRunning; }
-    toast('Factory project loaded.');
+    toast('Everything deleted. Factory project loaded.');
   }, function (e) { fault(e); });
-});
+}
 $('errReload').addEventListener('click', function () { try { location.reload(); } catch (e) { } });
 $('copyDiag').addEventListener('click', function () {
   var t = diag();

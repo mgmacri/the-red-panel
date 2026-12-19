@@ -5,7 +5,7 @@
 > - **What this is.** The list of design decisions for THE RED PANEL. Each record is one short page: context, decision, consequences, alternatives.
 > - **Why.** So that nobody has to guess why the contract (`rp.h`, `rp_ui.h`) is the way it is.
 > - **How to add one.** Copy [`0000-template.md`](0000-template.md). Rules are in [`../playbook/design-review.md`](../playbook/design-review.md).
-> - **Size.** 27 records (0001 to 0027). 0016 to 0021 were written on 16 Dec 2026 for decisions made during the build; 0022 to 0026 on 17 Dec 2026; 0027 on 18 Dec 2026.
+> - **Size.** 28 records (0001 to 0028). 0016 to 0021 were written on 16 Dec 2026 for decisions made during the build; 0022 to 0026 on 17 Dec 2026; 0027 on 18 Dec 2026; 0028 on 19 Dec 2026.
 > - **Status words.** `accepted` = in force. `proposed` = written down, waiting for the integrator or the owner. `superseded` = replaced by a later record.
 
 | ADR | Decision | Status |
@@ -37,6 +37,7 @@
 | [0025](0025-motm-full-is-the-demo-song-mode-on.md) | MOTM FULL is the only demo; song mode on, so PLAY plays it; A01 – A03 removed (kept as test fixtures), the MOTM loop moved to A01 | accepted (the owner decided; the owner has not yet listened, OI-39) |
 | [0026](0026-factory-content-is-data.md) | Factory content is data: text in `data/factory/`, written by the firmware's own store writer, built into the `.wasm` (the platform cannot ship data files) and loaded like a saved project | accepted |
 | [0027](0027-mascot-is-authored-art-data.md) | The mascot is authored art data: drawings in `data/art/possum/`, rasterised at build time by a standard-library Python tool into a generated table, copied to the display by a generic blitter; the icon from the same data | accepted (the owner accepted the first drawing, SRS OI-43; addendum 18 Dec: seen from above, the mouth in pale flesh; second addendum 18 Dec: clearly from above, the open mouth see-through; third addendum 18 Dec: back to the first drawing's side view with the see-through mouth, awaiting acceptance, SRS OI-44) |
+| [0028](0028-song-slots-and-hold-to-confirm.md) | Song slots (NEW, SAVE, SAVE AS, LOAD, CLEAR ALL PATTERNS / TRACKS) in the working project's own file format, 7 slots from the phone's store; one warning panel with a 1.5 s hold (or DATA to full and one press) for everything that erases a song; one UNDO in RAM | accepted by the integrator; awaiting the owner (SRS OI-45) |
 
 ## Decisions that are still open
 
@@ -50,4 +51,6 @@
 | Re-initialising the effects after a NaN, from the audio flow | SRS OI-21 |
 | UNDO through a clean edit API | ADR 0019, SRS OI-23 |
 | Pitch-bend range as a setting | SRS OI-24 |
+| Does the owner accept the song slots, NEW, the big clears and the 1.5 s hold? | ADR 0028, SRS OI-45 |
+| One confirm behaviour, or SURE? + UNDO for small edits and the hold for the song (as now)? | ADR 0019, ADR 0028, SRS OI-46 |
 | Growing the matrix beyond 8 × 8 | [`../FUTURE-MODULES.md`](../FUTURE-MODULES.md) section 4 |

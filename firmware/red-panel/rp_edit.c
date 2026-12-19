@@ -43,7 +43,10 @@ static void copy_words(void *dst, const void *src, size_t n)
 }
 _Static_assert(sizeof(rp_sound) % 4 == 0 && sizeof(rp_track_seq) % 4 == 0 && sizeof(rp_pattern) % 4 == 0, "word copies");
 
-void rp_edit_touch_global(void) { if (++edits > 0x3FFFFFFFu) edits = 1; }
+static uint32_t changes;              /* content changes, never reset (rp_edit_changes: the UNSAVED mark, ADR 0028) */
+void rp_edit_touch_view(void) { if (++edits > 0x3FFFFFFFu) edits = 1; }
+void rp_edit_touch_global(void) { rp_edit_touch_view(); changes++; }
+uint32_t rp_edit_changes(void) { return changes; }
 void rp_edit_touch(void) { rp_pat()->used = 1; rp_edit_touch_global(); }
 int  rp_edit_dirty(void) { return (int)edits; }
 void rp_edit_clean(void) { edits = 0; }
@@ -351,5 +354,62 @@ void rp_edit_song_delete(int row)
   memmove(&RP.song[row], &RP.song[row + 1], (size_t)(n - 1 - row) * sizeof(rp_song_row));
   memset(&RP.song[n - 1], 0, sizeof(rp_song_row));
   rp_send(RP_CMD_SONG_SHIFT, 0, row, 0, 0.0f);
+  rp_edit_touch_global();
+}
+
+/* ---- the whole project (ADR 0028) -----------------------------------------------------------------------------------
+   The project-wide edits work on a copy (rp_proj.c's stage); only rp_edit_project_apply writes RP. */
+static void notes_wipe(rp_track_seq *q)              /* a copy nobody plays: no ordering needed */
+{
+  memset(q->step, 0, sizeof q->step);
+  memset(q->lock_param, LANE_FREE, RP_LOCK_LANES);
+  memset(q->lock_val, 0, sizeof q->lock_val);
+}
+
+void rp_edit_project_blank(rp_project *d)
+{
+  rp_pattern blank;
+  rp_pattern_init(&blank);                           /* the empty pattern: data/factory/blank.txt (ADR 0026) */
+  for (int i = 0; i < RP_PATTERNS; i++) d->pat[i] = blank;
+  memset(d->song, 0, sizeof d->song);
+  for (int i = 0; i < RP_SONG_ROWS; i++) d->song[i].repeats = 1;
+  d->song_len = 0; d->song_loop = 0; d->song_mode = 0; d->tempo_per_pattern = 0;   /* an empty song: PLAY loops the pattern */
+  d->mute = 0; d->solo = 0; d->rec = 0;
+  d->bpm = blank.bpm;                                /* the empty pattern's tempo is the blank project's */
+}
+
+void rp_edit_project_clear_notes(rp_project *d)
+{
+  for (int i = 0; i < RP_PATTERNS; i++)
+    for (int t = 0; t < RP_TRACKS; t++) notes_wipe(&d->pat[i].seq[t]);
+  memset(d->song, 0, sizeof d->song);                /* a song of empty patterns would play silence: it goes too */
+  for (int i = 0; i < RP_SONG_ROWS; i++) d->song[i].repeats = 1;
+  d->song_len = 0; d->song_mode = 0;
+}
+
+void rp_edit_project_clear_kits(rp_project *d)
+{
+  rp_sound kit[RP_TRACKS];
+  rp_factory_kit(kit);                               /* the empty pattern's kit (blank.txt), by name from the library */
+  for (int i = 0; i < RP_PATTERNS; i++) memcpy(d->pat[i].sound, kit, sizeof kit);
+}
+
+void rp_edit_project_apply(const rp_project *src)
+{
+  uint8_t motion = RP.keys.motion, midi = RP.keys.midi_mode;
+  for (int t = 0; t < RP_TRACKS; t++) bulk_begin(t);  /* the sequencer drops what it reads until the copy is whole */
+  RP.song_len = 0;                                   /* the song shrinks first: no row is read half written */
+  VIBE_RELEASE();
+  for (int i = 0; i < RP_PATTERNS; i++) copy_words(&RP.pat[i], &src->pat[i], sizeof(rp_pattern));
+  copy_words(RP.song, src->song, sizeof RP.song);
+  RP.song_loop = src->song_loop; RP.song_mode = src->song_mode; RP.tempo_per_pattern = src->tempo_per_pattern;
+  RP.mute = src->mute; RP.solo = src->solo; RP.rec = 0; RP.metronome = src->metronome;
+  RP.bpm = src->bpm;
+  for (int f = 0; f < RP_FX_COUNT; f++) RP.fx[f] = src->fx[f];
+  RP.keys = src->keys;
+  RP.keys.motion = motion; RP.keys.midi_mode = midi;  /* the player's own setup, not the project's (ADR 0028) */
+  VIBE_RELEASE();
+  RP.song_len = src->song_len > RP_SONG_ROWS ? RP_SONG_ROWS : src->song_len;
+  for (int t = 0; t < RP_TRACKS; t++) bulk_end(t);
   rp_edit_touch_global();
 }

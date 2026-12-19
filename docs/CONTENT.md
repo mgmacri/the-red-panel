@@ -74,6 +74,11 @@ bpm 108                 # the tempo stored in the pattern (used while BPM/PAT is
 track 1 length 16 scale 4 sound BONGO LO     # one line per track: its length, speed and kit sound
 ```
 
+`blank.txt` is also what a **blank song** is made of (ADR 0028): SEQ › PROJECT › NEW gives every one of the 64 patterns
+this empty pattern, and its `bpm` becomes the new song's tempo; CLEAR ALL TRACKS puts this kit into every pattern. A
+change here changes what NEW and CLEAR ALL TRACKS give, after the next build. What NEW keeps from the song before it
+(the effects, the keyboard, MOTION, the metronome, the saved slots) is not in this file: ADR 0028 explains why.
+
 ### 3.3 `project.txt`
 
 | Line | Meaning |

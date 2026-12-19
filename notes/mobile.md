@@ -79,10 +79,14 @@ targets ≥ 44 CSS px at 390 × 664, 390 × 844, 844 × 390 and 750 × 340. `vie
 `vibe_host_store` ops as in wasmtest: 0 read, 1 write, 2 size, 3 delete, 4 list (sorted, "\n"-separated, only whole names
 that fit), 5 read_at (offset in the first 4 bytes of the buffer); every other op (media, device, scale, folder) answers −1
 like an older host. Files live in a `Map`; when `localStorage` works (probed in try/catch) each write is mirrored as base64
-under `redpanel-mobile.v1:<name>` and loaded back at start. If storage throws or is full, the player keeps working from
-memory and the help sheet says so. The firmware writes `rp/head.bin`, `rp/p00.bin`, `rp/p01.bin` (a few KB).
-**RESET PROJECT…** (in the help sheet) opens the page's own confirm dialog (no `window.confirm`), deletes those keys,
-blocks further writes and reloads.
+under `redpanel-mobile.v1:<name>` and loaded back at start. If storage is missing, the player keeps working from memory
+and the help sheet says so. Since 19 Dec 2026 (ADR 0028) a write that localStorage refuses (full) is answered -1, as a
+full card is: the firmware then says STORE FULL and keeps its old copy (it used to answer 0 and keep the file only in
+memory, so it was gone at the next visit without a word). The firmware writes `rp/head.bin`, `rp/p00.bin`, `rp/p01.bin` (a few KB).
+**DELETE EVERYTHING SAVED…** (was RESET PROJECT…; in the help sheet) opens the page's own dialog: CANCEL first, then
+HOLD TO DELETE for 1.5 s (a bar fills; letting go early does nothing) or tick the box and press DELETE (ADR 0028). It
+deletes the working project and every slot, blocks further writes and restarts the firmware in place. To get the factory
+demo back and keep the slots: SEQ › PROJECT › LOAD › FACTORY DEMO.
 
 ## What was verified (Playwright Chromium, `mobile/test/run.cjs`)
 

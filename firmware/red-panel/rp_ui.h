@@ -48,7 +48,7 @@ extern const uint32_t RPC_TRACK[RP_TRACKS];   /* one cap colour per track: blue 
 /* ---- pages ---- */
 enum rp_page_id { RPP_PLAY, RPP_SOUND, RPP_GATE, RPP_MATRIX, RPP_KEYS, RPP_FX, RPP_SEQ, RPP_COUNT };
 /*   RETURN = PLAY (the start page)   K1 SOUND   K2 GATE (LPG + ENV)   K3 MATRIX (sources + router)   K4 KEYS (Easel keyboard / ARP)
-     K5 FX (SPRING, LEVELER, MIXER)   K6 SEQ (GRID, STEP, PATTERN, SONG) */
+     K5 FX (SPRING, LEVELER, MIXER)   K6 SEQ (GRID, STEP, PATTERN, SONG, PROJECT) */
 typedef struct {
   const char *name;                        /* in the header */
   const char *const *tabs; int ntabs;      /* the tab row (0 = none) */
@@ -148,6 +148,49 @@ void  rpui_shift_latch(int on);                        /* on < 0: toggle */
 int   rpui_sound_browsing(int track);                  /* 1 = a browse of this track can be undone (the chip shows) */
 int   rpui_sound_undo(void);                           /* the selected track: restore the sound from before browsing, 1 = done */
 int   rpui_sound_edited(int track);                    /* 1 = not the factory sound of its name: the header says EDITED */
+
+/* ---- WARNING + HOLD TO CONFIRM (rp_ui_hold.c, ADR 0028): the ONE way a project-wide destructive action is confirmed.
+   A full-width warning over body, values and legend: the action's name, up to three plain lines (what is lost, what is
+   kept, whether UNDO brings it back), CANCEL (F1, pad 1, the on-screen button, RETURN, ENTER / DATA pressed while the
+   bar is empty – the first and default control) and the confirm control: HOLD it (F6, pad 16 or the on-screen button)
+   for RPUI_HOLD_MS of audio time while a bar fills; letting go early resets it with nothing done. The same without a
+   hold (NFR-A11Y-011; FOCUS cannot deliver a held ENTER: the SDK keeps a long ENTER for FOCUS on / off): turn DATA
+   right until the bar is full (any speed), then press DATA, ENTER or F6. Anything else – another key, pad, encoder or
+   a tap outside – closes it with nothing done; so does RPUI_HOLD_IDLE_MS without a touch. fire() runs exactly once. ---- */
+#define RPUI_HOLD_MS      1500u    /* the owner's 1.5 s (ADR 0028), audio time (rpui_ms), never frames */
+#define RPUI_HOLD_TURNS   12       /* DATA detents that fill the bar without a hold: deliberate, never fast (ADR 0028) */
+#define RPUI_HOLD_IDLE_MS 60000u   /* a warning left alone a minute closes: no pressure before the hold starts */
+typedef struct {
+  const char *title;               /* capitals, names the action: "NEW PROJECT" */
+  const char *line[3];             /* plain words: what is lost, what is kept, UNDO or "This cannot be undone" */
+  const char *verb;                /* the confirm control's word, <= 7 characters: "ERASE", "LOAD", "REPLACE" */
+  const char *done;                /* the result, <= 20 characters: "ERASED", "LOADED" */
+  const char *after;               /* one line under the result: "THE SEQUENCER STOPPED. PLAY TO HEAR IT." */
+  int  (*fire)(void);              /* does it: 0 = done; else a failure, put in words by fail() */
+  const char *(*fail)(int r);
+  int  undo;                       /* 1: the result offers UNDO (rp_proj_undo) on F6 / pad 16 / its button */
+} rpui_hold_spec;
+void rpui_hold_open(const rpui_hold_spec *spec);       /* the spec must outlive the warning (static) */
+int  rpui_hold_active(void);                           /* 1 while the warning (or its result) is on the screen */
+void rpui_hold_close(int cancelled);                   /* a page change: cancelled (toast) */
+/* the core's hooks (rp_ui.c): draw over the page, take events first, light the pads */
+void rpui_hold_draw(void);
+int  rpui_hold_event(const vibe_event *e);             /* 1 = taken; 0 = pass on (notes; page keys after closing it) */
+void rpui_hold_pads(void);
+/* the bare state machine (tests): times in ms, sources 1 = key, 2 = pad, 3 = touch */
+enum { RPUI_HS_CLOSED, RPUI_HS_WAIT, RPUI_HS_HOLD, RPUI_HS_READY, RPUI_HS_DONE, RPUI_HS_FAILED };
+int  rpui_hold_state(void);
+int  rpui_hold_fired(void);                            /* how many times fire() ran since boot */
+float rpui_hold_progress(void);                        /* 0..1: the bar */
+
+/* ---- the PROJECT tab of SEQ (rp_ui_proj.c, ADR 0028): NEW, SAVE, SAVE AS, LOAD, CLEAR ALL PATTERNS / TRACKS, UNDO ---- */
+void rpui_proj_enter(void);
+void rpui_proj_draw(void);                             /* body + four values + soft keys + legend */
+int  rpui_proj_event(const vibe_event *e);
+void rpui_proj_pads(void);
+int  rpui_proj_help(const char *const **rows);
+void rpui_proj_focus(int item);
+void rpui_proj_open(void);                             /* go there: SEQ, tab PROJECT (PLAY's SHIFT + F1, the UNSAVED chip) */
 
 /* ---- widgets (rp_ui.c). All draw with vg_*; those marked (F) also register FOCUS + vibe_led_ring where it applies ---- */
 void rpw_panel(int x, int y, int w, int h, const char *title);          /* a red panel section with a cream rule + title */

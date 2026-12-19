@@ -34,6 +34,7 @@ sh tools/build.sh emu                # build, check, then the device in the brow
 # loop one pattern instead: K6 SEQ, tap SONG, F1 SONG (off), DATA to the pattern, PLAY; F1 SONG again = the song
 # K1 SOUND · K2 GATE · K3 MATRIX · K4 KEYS · K5 FX · K6 SEQ · RETURN = the playing page
 # the project saves itself a few seconds after an edit, and whenever the DAW saves
+# SHIFT + F1 on PLAY = PROJECT: SAVE / SAVE AS (7 named slots) / LOAD / NEW / CLEAR ALL, each erase confirmed by a 1.5 s hold (ADR 0028)
 ```
 
 ## Test

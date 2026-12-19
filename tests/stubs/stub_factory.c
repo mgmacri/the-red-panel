@@ -38,7 +38,10 @@ void  rp_factory_load(void)
   for (int i = 0; i < RP_SONG_ROWS; i++) RP.song[i].repeats = 1;
   dirty = 0;
 }
-void  rp_edit_touch_global(void) { dirty++; }             /* a count, as rp_edit.c's */
+static uint32_t changes;
+void  rp_edit_touch_view(void) { dirty++; }
+void  rp_edit_touch_global(void) { dirty++; changes++; }  /* a count, as rp_edit.c's */
+uint32_t rp_edit_changes(void) { return changes; }
 void  rp_edit_touch(void) { rp_pat()->used = 1; rp_edit_touch_global(); }
 int   rp_edit_dirty(void) { return dirty; }
 void  rp_edit_clean(void) { dirty = 0; }

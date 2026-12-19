@@ -40,6 +40,8 @@ void rp_factory_load(void)
 /* ---- edit ---- */
 static int dirty;
 void rp_edit_touch_global(void) { dirty = 1; }
+void rp_edit_touch_view(void) { dirty = 1; }
+uint32_t rp_edit_changes(void) { return 0; }
 void rp_edit_touch(void) { rp_pat()->used = 1; dirty = 1; }
 int  rp_edit_dirty(void) { return dirty; }
 void rp_edit_clean(void) { dirty = 0; }

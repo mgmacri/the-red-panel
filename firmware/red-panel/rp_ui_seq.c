@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * THE RED PANEL – rp_ui_seq.c: the SEQ page (K6). Tabs GRID · STEP · PATTERN · SONG.
+ * THE RED PANEL – rp_ui_seq.c: the SEQ page (K6). Tabs GRID · STEP · PATTERN · SONG · PROJECT (the last one is
+ * rp_ui_proj.c's: NEW, SAVE, SAVE AS, LOAD, CLEAR ALL – ADR 0028; this file only hands it the tab).
  *
  * What it models: the way an Elektron-style step sequencer is worked (inspiration only: Digitakt) – sixteen trig keys
  * showing one of four pages of a 64-step track, HOLD a trig key and turn a knob to "parameter lock" that step, trig
@@ -18,8 +19,8 @@
  */
 #include "rp_ui.h"
 
-enum { T_GRID, T_STEP, T_PAT, T_SONG };
-static const char *const TABS[] = { "GRID", "STEP", "PATTERN", "SONG" };
+enum { T_GRID, T_STEP, T_PAT, T_SONG, T_PROJ, T_COUNT };
+static const char *const TABS[T_COUNT] = { "GRID", "STEP", "PATTERN", "SONG", "PROJECT" };
 
 /* ---- page state ---------------------------------------------------------------------------------------------- */
 static int      cur;               /* the cursor step 0..63 (A) */
@@ -42,7 +43,8 @@ enum { F_STEP = 0,       /* + step 0..63: GRID's shown page / STEP's strip */
        F_PAT = 200,      /* + 0..15: PATTERN's cells */
        F_MUTE = 230,     /* + track: PATTERN's mute dots */
        F_SONG = 260,     /* + visible row: SONG's rows */
-       F_SDOT = 280 };   /* + track: the selected song row's dots */
+       F_SDOT = 280,     /* + track: the selected song row's dots */
+       F_PROJ = 300 };   /* + item: the PROJECT tab's own (rp_ui_proj.c) */
 
 /* the four sound parameters GRID offers for locking straight from the grid (all others: any other page, step latched) */
 static const uint8_t GRID_PARAM[4] = { RP_FOLD, RP_SCAN_CENTER, RP_FM, RP_LPG_DECAY };
@@ -150,6 +152,7 @@ static void seq_enter(void)
      taken to the other pages for locking), ENTER / RELEASE ends it */
   if (pad_held) { pad_held = 0; pad_edited = 0; latched = UI.held_step >= 0; if (latched) cur = UI.held_step; }
   bank = clampi(ST.pattern / 16, 0, RP_BANKS - 1);
+  rpui_proj_enter();                                             /* PROJECT opens on its list */
 }
 
 /* ================================================================================================================
@@ -560,6 +563,7 @@ static void seq_draw(void)
   int tab = UI.tab[RPP_SEQ];
   const char *cap[6]; unsigned lit = 0;
   char c1[8];
+  if (tab == T_PROJ) { rpui_proj_draw(); return; }
   if (UI.held_step < 0) latched = 0;                                       /* the core may have let it go */
   if (follow && ST.playing && ST.step[UI.track] >= 0 && !pad_held && !latched) UI.seq_page = clampi(ST.step[UI.track] / 16, 0, 3);
   if (cur >= track_len(UI.track)) cur = track_len(UI.track) - 1;
@@ -964,6 +968,7 @@ static void seq_focus(int item)
   else if (item >= F_SDOT && item < F_SDOT + RP_TRACKS && song_cur < song_rows()) {
     RP.song[song_cur].mutes ^= (uint8_t)(1u << (item - F_SDOT)); rp_edit_touch_global();
   }
+  else if (item >= F_PROJ && tab == T_PROJ) rpui_proj_focus(item - F_PROJ);
 }
 
 static int seq_event(const vibe_event *e)
@@ -973,6 +978,7 @@ static int seq_event(const vibe_event *e)
   if (e->type == VIBE_EV_PAD && !e->down && e->id < 16 && ((pad_held >> e->id) & 1)) return ev_trig_pad(e);
   if (tab == T_GRID || tab == T_STEP) return ev_grid_step(e, tab);
   if (tab == T_PAT) return ev_pattern(e);
+  if (tab == T_PROJ) return rpui_proj_event(e);
   return ev_song(e);
 }
 
@@ -980,7 +986,8 @@ static int seq_event(const vibe_event *e)
 static void seq_pads(void)
 {
   int tab = UI.tab[RPP_SEQ], t = UI.track;
-  if (tab == T_GRID || tab == T_STEP) {
+  if (tab == T_PROJ) rpui_proj_pads();
+  else if (tab == T_GRID || tab == T_STEP) {
     int len = track_len(t);
     for (int i = 0; i < 16; i++) {
       int s = UI.seq_page * 16 + i;
@@ -1080,10 +1087,12 @@ static int seq_help(const char *const **rows)
   static const char *const *const H[4] = { HELP_GRID, HELP_STEP, HELP_PAT, HELP_SONG };
   static const int N[4] = { sizeof HELP_GRID / sizeof HELP_GRID[0] / 2, sizeof HELP_STEP / sizeof HELP_STEP[0] / 2,
                             sizeof HELP_PAT / sizeof HELP_PAT[0] / 2, sizeof HELP_SONG / sizeof HELP_SONG[0] / 2 };
-  int t = UI.tab[RPP_SEQ] & 3;
+  int t = UI.tab[RPP_SEQ];
+  if (t == T_PROJ) return rpui_proj_help(rows);
+  t &= 3;
   *rows = H[t];
   return N[t];
 }
 
-const rp_page RP_PG_SEQ = { "SEQ", TABS, 4, seq_enter, seq_draw, seq_event, seq_pads, HELP_GRID, (int)(sizeof HELP_GRID / sizeof HELP_GRID[0] / 2),
+const rp_page RP_PG_SEQ = { "SEQ", TABS, T_COUNT, seq_enter, seq_draw, seq_event, seq_pads, HELP_GRID, (int)(sizeof HELP_GRID / sizeof HELP_GRID[0] / 2),
                             seq_help, seq_focus };

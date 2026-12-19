@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| Status | accepted |
+| Status | accepted (for edits inside one pattern and the song list; song-wide actions: ADR 0028) |
 | Date | 2026-12-16 |
 | Deciders | UI-SEQ; found by the UI review (R05) |
 | Relates to | `rp_ui_seq.c`, `rp_ui_matrix.c`; S3.4.4.1, S3.4.4.2; REQ-UI-023, REQ-UI-029; NFR-A11Y-012; OI-23 |
@@ -31,3 +31,7 @@ A first press arms the action and shows SURE? in the legend strip; a second pres
 | A modal dialog | Needs a pointer or more buttons; hard without pads |
 | Hold to confirm | A held gesture is an accessibility barrier (NFR-A11Y-011) |
 | Unlimited undo | Memory: patterns are large and everything is static |
+
+## Addendum 19 Dec 2026 (ADR 0028)
+
+The owner asked for "a warning and a hold to confirm button" for clearing all patterns and tracks of a song. ADR 0028 adds a warning panel with a 1.5 s hold for every song-wide destructive action (NEW, LOAD over unsaved changes, SAVE AS over a slot, CLEAR ALL PATTERNS, CLEAR ALL TRACKS). The objection above (a held gesture is a barrier, NFR-A11Y-011) is met there by an equivalent without a hold: DATA turned right until the bar is full, then one press. The actions of this ADR keep SURE? + UNDO, unchanged, as the owner's request said; whether to bring them under the hold too is SRS OI-46.

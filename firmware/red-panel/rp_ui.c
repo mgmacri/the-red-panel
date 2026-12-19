@@ -99,6 +99,7 @@ static const char *leg[4];
 #define FO_PAT    202
 #define FO_SHIFT  203
 #define FO_UNDO   204
+#define FO_UNSAVED 205
 static float    fo_track, fo_sound, fo_pat;
 
 /* ------------------------------------------------------------------------------------------------------------------ */
@@ -126,7 +127,7 @@ int rpui_motion_calm(void) { return RP.keys.motion == RP_MOTION_CALM; }
 void rpui_motion_toggle(void)
 {
   RP.keys.motion = (uint8_t)(rpui_motion_calm() ? RP_MOTION_FULL : RP_MOTION_CALM);
-  rp_edit_touch_global();
+  rp_edit_touch_view();                  /* saved, but the player's set-up, not a song change: no UNSAVED (ADR 0028) */
   rpui_toast(rpui_motion_calm() ? "MOTION: CALM" : "MOTION: FULL");
 }
 
@@ -341,6 +342,7 @@ void rpui_mute_toggle(int track)
 void rpui_goto(int page)
 {
   if (page < 0 || page >= RPP_COUNT) return;
+  if (page != UI.page) rpui_hold_close(1);  /* a page change takes an open warning away: nothing done (ADR 0028) */
   release_held();
   UI.help = 0;
   if (page != UI.page) { UI.page = page; if (PG[page]->enter) PG[page]->enter(); }
@@ -793,6 +795,7 @@ static int leg_chip(int xr, const char *t, uint32_t ground, uint32_t ink)   /* a
   return x;
 }
 static int shift_chip_x0 = 410;
+static int unsaved_x0 = -1, unsaved_x1 = -1;   /* the UNSAVED chip (touch: opens PROJECT), -1 = not shown */
 static void draw_legend(void)
 {
   static const char *const KEY[4] = { "A", "B", "DATA", "PUSH" }, *const DEF[4] = { "TRACK", "BROWSE", "PATTERN", 0 };
@@ -822,6 +825,20 @@ static void draw_legend(void)
     vg_text("UNDO SOUND", xr + 15, LEG_TY, VG_BOLD, RPC_BLACK, VG_LEFT);
     undo_chip_x0 = xr; undo_chip_x1 = x1;
     vf_button(FO_UNDO, xr, y, x1 - xr, RPL_LEG_H);
+    xr -= 6;
+  }
+  /* UNSAVED (ADR 0028): the working project has changes its slot does not hold (or it is in no slot and was edited).
+     A lasting chip – a word with a pencil-tip mark, never only a colour – on every page; a tap (or FOCUS) opens PROJECT */
+  unsaved_x0 = unsaved_x1 = -1;
+  if (rp_store_proj_changed()) {
+    int x1 = xr, w = vg_text_width("UNSAVED", VG_BOLD) + 22;
+    xr = x1 - w;
+    vg_round(xr, y, w, RPL_LEG_H, 3, RPC_PANEL_DK);
+    vg_frame(xr, y, w, RPL_LEG_H, 1, RPC_CREAM);
+    vg_tri((float)xr + 4, (float)y + 12, (float)xr + 7, (float)y + 4, (float)xr + 11, (float)y + 8, RPC_CREAM);   /* a pencil tip */
+    vg_text("UNSAVED", xr + 14, LEG_TY, VG_BOLD, RPC_CREAM, VG_LEFT);
+    unsaved_x0 = xr; unsaved_x1 = x1;
+    vf_button(FO_UNSAVED, xr, y, w, RPL_LEG_H);
     xr -= 6;
   }
   if (fill_latched) xr = leg_chip(xr, "FILL ON", RPC_CREAM, RPC_BLACK) - 6;
@@ -872,7 +889,7 @@ static void view_sync(void)
   int w = rpui_matrix_window(-1);
   v.track = (uint8_t)(UI.track & 7); v.seq_follow = (uint8_t)(rpui_seq_follow(-1) ? 1 : 0);
   v.mtx_row = (uint8_t)(w / 8); v.mtx_col = (uint8_t)(w % 8);
-  if (memcmp(&v, &RP.view, sizeof v)) { RP.view = v; rp_edit_touch_global(); }
+  if (memcmp(&v, &RP.view, sizeof v)) { RP.view = v; rp_edit_touch_view(); }   /* saved, but not an UNSAVED change (ADR 0028) */
 }
 
 void rp_ui_draw(uint16_t *fb)
@@ -888,7 +905,7 @@ void rp_ui_draw(uint16_t *fb)
   vibe_led_button(VB_PLAY, RPC_GREEN, ST.playing ? 1.0f : 0.12f);
   vibe_led_button(VB_REC, RPC_REC, RP.rec ? 1.0f : 0.12f);
   vibe_link_page(pg->name);
-  if (pg->pads) pg->pads(); else default_pads();
+  if (rpui_hold_active()) rpui_hold_pads(); else if (pg->pads) pg->pads(); else default_pads();
   UI.frame++;
   if (UI.help) {                         /* HOME: the open tab's overview where the page has one (R08) */
     const char *const *rows = pg->help; int n = pg->nhelp;
@@ -906,6 +923,7 @@ void rp_ui_draw(uint16_t *fb)
   draw_tabs(pg);
   locks_shown = 0;
   leg[0] = leg[1] = leg[2] = leg[3] = 0;
+  if (rpui_hold_active()) { rpui_hold_draw(); vf_end(RPC_FOCUS); return; }   /* the warning covers body, legend, values, keys */
   if (pg->draw) pg->draw();
   draw_legend();
   vf_end(RPC_FOCUS);
@@ -925,6 +943,9 @@ static int global_keys(const vibe_event *e)
     if (y >= RPL_LEG_Y - 2 && y < RPL_LEG_Y + RPL_LEG_H + 2 && x >= shift_chip_x0 - 3) { rpui_shift_latch(-1); return 1; }
     if (y >= RPL_LEG_Y - 2 && y < RPL_LEG_Y + RPL_LEG_H + 2 && undo_chip_x0 >= 0 && x >= undo_chip_x0 - 2 && x < undo_chip_x1 + 2) {
       rpui_sound_undo(); return 1;
+    }
+    if (y >= RPL_LEG_Y - 2 && y < RPL_LEG_Y + RPL_LEG_H + 2 && unsaved_x0 >= 0 && x >= unsaved_x0 - 2 && x < unsaved_x1 + 2) {
+      rpui_proj_open(); return 1;
     }
     return 0;
   }
@@ -1006,12 +1027,14 @@ static int ui_event(const vibe_event *e)
     else if (is_action(e)) shift_commit(1);
   }
   if (shift_down && (is_action(e) || e->type == VIBE_EV_NOTE)) shift_other = 1;
+  if (rpui_hold_active() && rpui_hold_event(e)) return 1;                                        /* the warning first (ADR 0028) */
   r = vf_event(e, &id);                                                                             /* 1 */
   if (r == VF_PRESS && id >= FO_TAB && id < FO_TAB + 16) rpui_set_tab(id - FO_TAB);
   else if (r == VF_PRESS && id == FO_SHIFT) rpui_shift_latch(-1);
   else if (r == VF_CHANGED && id == FO_TRACK) rpui_set_track((int)(fo_track + 0.5f));
   else if (r == VF_CHANGED && id == FO_SOUND) browse_to(UI.track, (int)(fo_sound + 0.5f));
   else if (r == VF_PRESS && id == FO_UNDO) rpui_sound_undo();
+  else if (r == VF_PRESS && id == FO_UNSAVED) rpui_proj_open();
   else if (r == VF_CHANGED && id == FO_PAT) turn_pattern((int)(fo_pat + 0.5f) - pat_base());
   else if ((r == VF_PRESS || r == VF_CHANGED) && id >= RPUI_FO_PAGE && pg->focus) pg->focus(id - RPUI_FO_PAGE);
   if (r != VF_NO) return 1;

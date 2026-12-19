@@ -39,7 +39,7 @@ LOG="$HERE/build/test-logs"; mkdir -p "$LOG"
 native_table() {
   cat <<'EOF'
 tests/native/test_store.c | firmware/red-panel/rp_store.c firmware/red-panel/rp_core.c tests/stubs/stub_params.c tests/stubs/stub_factory.c
-tests/stubs_uiseq/test_uiseq.c | firmware/red-panel/rp_ui_seq.c firmware/red-panel/rp_ui_matrix.c firmware/red-panel/rp_core.c firmware/red-panel/rp_params.c firmware/red-panel/rp_edit.c firmware/red-panel/rp_fx_params.c tests/stubs_uiseq/stub_seq.c tests/stubs_uiseq/stub_factory.c tests/stubs_uiseq/native_ui.c -Itests/stubs_uiseq
+tests/stubs_uiseq/test_uiseq.c | firmware/red-panel/rp_ui_seq.c firmware/red-panel/rp_ui_matrix.c firmware/red-panel/rp_core.c firmware/red-panel/rp_params.c firmware/red-panel/rp_edit.c firmware/red-panel/rp_fx_params.c tests/stubs_uiseq/stub_seq.c tests/stubs_uiseq/stub_factory.c tests/stubs_uiseq/native_ui.c tests/stubs_uiseq/stub_proj.c -Itests/stubs_uiseq
 EOF
 }
 

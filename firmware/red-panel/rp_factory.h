@@ -37,6 +37,8 @@ typedef struct {
 int rp_store_load_files(const rp_file *files, int n, int factory, int *open_pattern);
 int rp_store_read_library(const rp_file *files, int n, rp_sound *lib, int max);   /* sounds read, -1 = none / bad */
 int rp_store_read_blank(const rp_file *files, int n, rp_blank *b);                 /* 0 = ok */
+/* a project from files in memory into d, as a slot is read (RP untouched): 0 = ok, RP_SLOT_DAMAGED */
+int rp_store_files_read(const rp_file *files, int n, rp_project *d, int *open);
 /* the writers of the two factory-only kinds (through vibe_store_write, as every file): used by tools/factory/ */
 int rp_store_save_library(const rp_sound *lib, int n);                             /* 0 = ok */
 int rp_store_save_blank(const rp_blank *b);                                        /* 0 = ok */

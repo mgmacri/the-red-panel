@@ -57,6 +57,18 @@ Song mode is on in a fresh project. That is why **PLAY** plays the song. A proje
 2. **K3**, tap the **ROUTER** tab, set the cursor to ENV and LPG (**A**, **B**), then turn **encoder 3**: that one knob sweeps the bass from dark to wide open.
 3. **RETURN**, then hold **F6 FILL** for the drums. More: manual section 10.4. (A01 is one bar to sweep by hand. MOTM FULL plays the whole piece.)
 
+## Save your song, start a blank one, load it back
+
+1. **SHIFT + F1** on PLAY opens **PROJECT**. **F2 SAVE AS**: tap the letters of a name, then **F6 SAVE**. The strip says `SAVED: SLOT 1 …`.
+2. **F4 NEW**: read the warning, then **hold** the wide key at the bottom (or pad 16) for 1.5 s, or turn **DATA** right until the bar is full and press. A blank song.
+3. **F3 LOAD**, choose slot 1, **F6 LOAD**. Your song is back. (**F6 UNDO** takes back NEW, LOAD or a CLEAR. More: manual chapter 14.)
+
+## Clear every pattern, or every sound
+
+1. **SHIFT + F1** on PLAY, then **F5 CLR PAT** (every note and lock, and the song) or **SHIFT + F5 CLR TRK** (every sound back to the blank kit).
+2. The warning says what goes and what stays. **F1 CANCEL** is one press.
+3. Hold the wide key 1.5 s (or DATA right, then press) to confirm; **F6 UNDO** brings it back.
+
 ## Cheat sheet: the global controls
 
 | Control | Job |
@@ -73,3 +85,4 @@ Song mode is on in a fresh project. That is why **PLAY** plays the song. A proje
 | **OCT − / +** | Keyboard octave −4 to +4 |
 | Pads 1–8 / 9–16 (VIBE FM) | Play / mute tracks 1–8 (default) |
 | **F3 MOTION** on PLAY | FULL or CALM (no moving pictures) |
+| **SHIFT + F1** on PLAY | PROJECT: save, save as, load, new, clear all (a chip `UNSAVED` shows changes not in a slot) |

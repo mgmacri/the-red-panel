@@ -53,6 +53,7 @@ static uint32_t rnd(void) { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
 static int rndi(int a, int b) { return a + (int)(rnd() % (uint32_t)(b - a + 1)); }
 static float rndf(void) { return (float)(rnd() & 0xFFFF) / 65535.0f; }
 
+#define META (2 + 4 + RP_NAME_LEN + 1)                     /* the head's META block (ADR 0028): length byte + slot, changed, gen, name */
 static uint32_t crc_ref(const uint8_t *p, int n)          /* the textbook bitwise CRC32: an independent check of the format */
 {
   uint32_t c = 0xFFFFFFFFu;
@@ -237,9 +238,14 @@ int main(void)
       CHECK(rp_store_load() == -1, "a head cut to %d bytes was accepted", n);
       CHECK(!memcmp(&FACTORY, &RP, sizeof RP), "a head cut to %d bytes changed the project", n);
     }
-    for (int n = full - 4; n < full; n++) {                       /* cut inside the view block, frame put right: only the view is lost */
+    for (int n = full - META - 4; n < full - META; n++) {         /* cut inside the view block, frame put right: only the view is lost */
       memcpy(F, GOOD, sizeof F); file_t *h = find("rp/head.bin"); h->len = n; fix_frame(h); rp_core_init();
       CHECK(rp_store_load() == 0 && RP.mute == 0x5A && RP.view.track == 0, "a head cut inside its view block (%d bytes)", n);
+    }
+    for (int n = full - META + 1; n < full; n++) {                /* cut inside the META block (ADR 0028): only the name / slot is lost */
+      memcpy(F, GOOD, sizeof F); file_t *h = find("rp/head.bin"); h->len = n; fix_frame(h); rp_core_init();
+      CHECK(rp_store_load() == 0 && RP.mute == 0x5A && RP.view.track == 5 && rp_store_proj_slot() == 0,
+            "a head cut inside its META block (%d bytes)", n);
     } }
   { memcpy(F, GOOD, sizeof F); file_t *p = find("rp/p17.bin"); p->len -= 100; rp_core_init();
     CHECK(rp_store_load() == 0, "a damaged pattern must not reject the whole project");
@@ -263,12 +269,14 @@ int main(void)
     CHECK(RP.keys.midi_mode == RP_MIDI_MULTI && RP.view.track == 5 && RP.view.seq_follow == 1 && RP.view.mtx_row == 4 && RP.view.mtx_col == 2,
           "midi mode / view did not round trip");
     file_t *h = find("rp/head.bin"); const int keys10 = 16 + 4 + 4 + RP_FX_COUNT * 4 + 10;
-    CHECK(h->data[h->len - 5] == 4 && h->data[keys10] == RP_MIDI_MULTI, "head layout: view block last, midi mode at keys byte 10");
-    h->len -= 5; h->data[keys10] = 0; fix_frame(h);                                             /* = a head written before */
+    CHECK(h->data[h->len - META - 5] == 4 && h->data[h->len - META] == META - 1 && h->data[keys10] == RP_MIDI_MULTI,
+          "head layout: view block, then the META block last; midi mode at keys byte 10");
+    h->len -= 5 + META; h->data[keys10] = 0; fix_frame(h);                                      /* = a head written before both */
     boot();
     want.keys.midi_mode = RP_MIDI_OMNI; memset(&want.view, 0, sizeof want.view);
     { int d = first_diff(&want, &RP, sizeof RP); CHECK(d < 0, "an old head (no view block) loads differently at byte %d", d); }
-    memcpy(F, GOOD, sizeof F); h = find("rp/head.bin");
+    CHECK(rp_store_proj_slot() == 0 && rp_store_proj_changed(), "a head from before slots: in no slot, counted as not saved in one");
+    memcpy(F, GOOD, sizeof F); h = find("rp/head.bin"); h->len -= META;
     h->data[h->len - 5] = 9; for (int i = 0; i < 5; i++) h->data[h->len++] = 0xEE; fix_frame(h);   /* a newer, longer view block */
     boot(); CHECK(RP.view.track == 5 && RP.view.mtx_col == 2 && RP.keys.midi_mode == RP_MIDI_MULTI, "a longer view block was not read");
     valid_project("longer view block"); }

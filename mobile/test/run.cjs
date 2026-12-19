@@ -225,12 +225,78 @@ async function startPlayer(page, cdp) {
     check('storage persists across a reload', keys.length > 0 && diff(valsAfter, valsBeforeReload) < 0.01 && diff(valsAfter, factory) > 0.005,
       { files: keys.map((k) => k.slice(19)), vsBefore: +diff(valsAfter, valsBeforeReload).toFixed(4), vsFactory: +diff(valsAfter, factory).toFixed(4) });
 
-    // reset project through the page's own dialog
+    // PROJECT (ADR 0028): SAVE AS a slot, NEW by holding the wide key, an early release that does nothing, LOAD after a reload
+    const soft = async (f, hold = 90) => tapPt(cdp, await lcdXY(page, f * 80 + 40, 300), hold);   // F1..F6 = 0..5 on the display
+    const lcdTap = async (x, y) => tapPt(cdp, await lcdXY(page, x, y), 60);
+    const toProject = async () => { await tapSel(page, cdp, '[data-btn="15"]'); await sleep(250); await lcdTap(427, 54); await sleep(300); };
+    const save = async () => { await page.evaluate(() => window.dispatchEvent(new Event('pagehide'))); await sleep(200); };
+    const head = async (name) => page.evaluate((name) => {   // the head file as the firmware wrote it (rp_store.c's layout)
+      const v = localStorage.getItem('redpanel-mobile.v1:' + name); if (!v) return null;
+      const b = Uint8Array.from(atob(v), (c) => c.charCodeAt(0)); let p = 16;
+      const nfx = b[p], nrows = b[p + 1], npat = b[p + 2], nkeys = b[p + 3]; p += 4 + 4 + nfx * 4 + nkeys;
+      const songLen = b[p]; p += 8;
+      let used = 0; for (let i = 0; i < (npat + 7) >> 3; i++) for (let k = 0; k < 8; k++) used += (b[p + i] >> k) & 1;
+      p += (npat + 7) >> 3; p += nrows * 4; p += 1 + b[p];
+      let meta = null;
+      if (p < b.length) { const n = b[p]; meta = { slot: b[p + 1], changed: b[p + 2], name: String.fromCharCode(...b.slice(p + 7, p + 1 + n)).replace(/\0+$/, '') }; }
+      return { used, songLen, meta };
+    }, name);
+    const slotFiles = async () => page.evaluate(() => Object.keys(localStorage).filter((k) => /:rp\/s1[ab]\//.test(k)).map((k) => k.slice(19)));
+    await toProject();
+    await page.screenshot({ path: path.join(OUT, '15-portrait-project.png') });
+    await soft(1); await sleep(250);                                   // SAVE AS
+    await lcdTap(12 + 0 * 24 + 11, 163); await lcdTap(12 + 1 * 24 + 11, 163);   // A, B on the display's keyboard
+    await page.screenshot({ path: path.join(OUT, '16-portrait-save-as.png') });
+    await soft(5); await sleep(300);                                   // SAVE: slot 1 was empty
+    const s1 = await slotFiles();
+    await save(); const h0 = await head('rp/head.bin');
+    check('SAVE AS writes slot 1 (its files in localStorage) and the project knows it', s1.some((f) => /head\.bin$/.test(f)) && h0 && h0.meta && h0.meta.slot === 1 && h0.meta.name === 'AB' && h0.used > 0,
+      { slotFiles: s1.length, head: h0 });
+    await soft(3); await sleep(250);                                   // NEW: the warning
+    await page.screenshot({ path: path.join(OUT, '17-portrait-warn-new.png') });
+    let key = await lcdXY(page, 280, 300);
+    await touches(cdp, 'touchStart', [key]); await sleep(500); await touches(cdp, 'touchEnd', []); await sleep(200);
+    await page.screenshot({ path: path.join(OUT, '18-portrait-let-go.png') });
+    await soft(0); await sleep(200);                                   // CANCEL
+    await save(); const h1 = await head('rp/head.bin');
+    check('hold-to-confirm: an early release (0.5 s) cancels, the project is untouched', h1 && h1.used === h0.used && h1.songLen === h0.songLen, { before: h0, after: h1 });
+    await soft(3); await sleep(250);
+    key = await lcdXY(page, 280, 300);
+    await touches(cdp, 'touchStart', [key]); await sleep(900);
+    await page.screenshot({ path: path.join(OUT, '19-portrait-holding.png') });
+    await sleep(900); await touches(cdp, 'touchEnd', []); await sleep(250);
+    await page.screenshot({ path: path.join(OUT, '20-portrait-new-done.png') });
+    await soft(0); await sleep(200);                                   // OK
+    await save(); const h2 = await head('rp/head.bin');
+    check('hold-to-confirm completes: NEW gives a blank project (no pattern in use, no song, no slot)', h2 && h2.used === 0 && h2.songLen === 0 && h2.meta.slot === 0, h2);
+    await page.reload();
+    await startPlayer(page, cdp);
+    await toProject();
+    await soft(2); await sleep(300);                                   // LOAD: slot 1 is chosen
+    await page.screenshot({ path: path.join(OUT, '21-portrait-load.png') });
+    await soft(5); await sleep(400);                                   // nothing unsaved: loads at once
+    await save(); const h3 = await head('rp/head.bin');
+    const same = await page.evaluate(() => {                           // every pattern file of the slot = the working one
+      const ks = Object.keys(localStorage), side = ks.some((k) => k.endsWith(':rp/s1a/head.bin')) ? 's1a' : 's1b';
+      const pats = ks.filter((k) => k.includes(':rp/' + side + '/p'));
+      return { n: pats.length, equal: pats.every((k) => localStorage.getItem(k) === localStorage.getItem(k.replace('/' + side + '/', '/'))) };
+    });
+    check('SAVE AS + LOAD round trip survives a reload (slot 1 back, bit for bit)', h3 && h3.used === h0.used && h3.meta.slot === 1 && h3.meta.name === 'AB' && same.n === h0.used && same.equal,
+      { head: h3, patterns: same });
+    await tapSel(page, cdp, '[data-btn="16"]'); await sleep(200);     // RETURN to PLAY
+
+    // DELETE EVERYTHING (the page's own dialog) follows the same rule: CANCEL first, HOLD 1.5 s; an early release does nothing
     await page.click('#infoBtn'); await page.click('#resetBtn'); await sleep(150);
-    await page.screenshot({ path: path.join(OUT, '15-portrait-reset-confirm.png') });
-    await page.click('#confYes'); await sleep(1200);   /* the firmware restarts in place, no reload */
+    await page.screenshot({ path: path.join(OUT, '22-portrait-delete-confirm.png') });
+    const hold = await center(page, '#confHold');
+    await touches(cdp, 'touchStart', [hold]); await sleep(500); await touches(cdp, 'touchEnd', []); await sleep(150);
+    const early = await page.evaluate(() => ({ fired: window.__rpConfirm.fired, state: document.getElementById('confState').textContent, keys: Object.keys(localStorage).filter((k) => k.startsWith('redpanel-mobile.v1:')).length }));
+    check('DELETE EVERYTHING: an early release deletes nothing', early.fired === 0 && /too soon/.test(early.state) && early.keys > 0, early);
+    await touches(cdp, 'touchStart', [hold]); await sleep(1800); await touches(cdp, 'touchEnd', []); await sleep(1200);   /* restarts in place */
     const valsReset = await region(page, 10, 215, 460, 67);
-    check('reset project restores the factory values', diff(valsReset, factory) < 0.01, { vsFactory: +diff(valsReset, factory).toFixed(4) });
+    const gone = await page.evaluate(() => ({ fired: window.__rpConfirm.fired, slots: Object.keys(localStorage).filter((k) => /:rp\/s\d/.test(k)).length }));
+    check('DELETE EVERYTHING (held 1.5 s): factory values back, the slots gone, done once', diff(valsReset, factory) < 0.01 && gone.fired === 1 && gone.slots === 0,
+      { vsFactory: +diff(valsReset, factory).toFixed(4), ...gone });
 
     const mfin = await meter(page);
     check('status (info)', true, { cpu: +mfin.cpu.toFixed(1), underruns: mfin.underruns, buffer: mfin.bufferSize });
@@ -243,7 +309,7 @@ async function startPlayer(page, cdp) {
     /* ---------------- 390 x 664 (Chrome's visible area) ---------------- */
     ({ ctx, page, cdp } = await setup(browser, url, { width: 390, height: 664 }));
     await startPlayer(page, cdp);
-    await page.screenshot({ path: path.join(OUT, '16-portrait-664.png') });
+    await page.screenshot({ path: path.join(OUT, '30-portrait-664.png') });
     const small = await page.evaluate(() => { const r = document.querySelector('.pad[data-pad="15"]').getBoundingClientRect(); return { w: r.width, h: r.height, bottom: r.bottom, vh: innerHeight }; });
     check('pads >= 44 px and on screen at 390 x 664', small.w >= 44 && small.h >= 44 && small.bottom <= small.vh, small);
     await ctx.close();
@@ -252,17 +318,17 @@ async function startPlayer(page, cdp) {
     for (const vp of [{ width: 844, height: 390 }, { width: 750, height: 340 }]) {
       ({ ctx, page, cdp } = await setup(browser, url, vp));
       await startPlayer(page, cdp);
-      await page.screenshot({ path: path.join(OUT, `17-landscape-${vp.width}.png`) });
+      await page.screenshot({ path: path.join(OUT, `31-landscape-${vp.width}.png`) });
       const lp = await center(page, '.pad[data-pad="0"]');
       await touches(cdp, 'touchStart', [lp]); const ml = await waitAudio(page, 600); await touches(cdp, 'touchEnd', []);
       await tapSel(page, cdp, '[data-btn="12"]'); await sleep(400);
-      await page.screenshot({ path: path.join(OUT, `18-landscape-${vp.width}-matrix.png`) });
+      await page.screenshot({ path: path.join(OUT, `32-landscape-${vp.width}-matrix.png`) });
       const sz = await page.evaluate(() => [...document.querySelectorAll('.b, .pad, #tabs .t')].filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return Math.min(r.width, r.height); }));
       check(`landscape ${vp.width}x${vp.height}: smallest target, pad sound`, Math.min(...sz) >= 44 && ml.peak > 0.01, { minTarget: Math.round(Math.min(...sz)), peak: +ml.peak.toFixed(4) });
       await tapSel(page, cdp, '#tabs .t[data-view="knobsView"]'); await sleep(200);
-      await page.screenshot({ path: path.join(OUT, `19-landscape-${vp.width}-knobs.png`) });
+      await page.screenshot({ path: path.join(OUT, `33-landscape-${vp.width}-knobs.png`) });
       await tapSel(page, cdp, '#tabs .t[data-view="keysView"]'); await sleep(200);
-      await page.screenshot({ path: path.join(OUT, `20-landscape-${vp.width}-keys.png`) });
+      await page.screenshot({ path: path.join(OUT, `34-landscape-${vp.width}-keys.png`) });
       await ctx.close();
     }
     /* ---------------- failure paths: no wasm file, a broken wasm ---------------- */
@@ -274,7 +340,7 @@ async function startPlayer(page, cdp) {
       await p2.goto(url);
       await p2.waitForSelector('#err.on', { timeout: 10000 });
       const txt = await p2.evaluate(() => document.getElementById('errTitle').textContent + ' | ' + document.getElementById('errText').textContent + ' | ' + document.getElementById('errBrowser').textContent);
-      await p2.screenshot({ path: path.join(OUT, `21-error-${name}.png`) });
+      await p2.screenshot({ path: path.join(OUT, `35-error-${name}.png`) });
       check(`clear error when the wasm is ${name}`, errs.length === 0 && /Browser: /.test(txt), txt);
       await c2.close();
     }

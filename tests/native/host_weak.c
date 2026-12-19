@@ -13,3 +13,5 @@ __attribute__((weak)) uint64_t vibe_frames(void) { return 0; }
 /* rp_store.c's autosave asks the editor whether anything changed; a test that does not link rp_edit.c has no edits */
 __attribute__((weak)) int  rp_edit_dirty(void) { return 0; }
 __attribute__((weak)) void rp_edit_clean(void) {}
+__attribute__((weak)) uint32_t rp_edit_changes(void) { return 0; }
+__attribute__((weak)) void rp_edit_touch_view(void) {}
