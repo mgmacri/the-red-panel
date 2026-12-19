@@ -1,0 +1,46 @@
+# THE RED PANEL – factory content (docs/CONTENT.md explains every line). Edit, then: sh tools/build.sh
+# new-project.txt – the BLANK PROJECT: what PROJECT > NEW gives (ADR 0028, addendum). The same lines as
+# project.txt, and no patterns: every pattern is the empty pattern of blank.txt (the INIT kit, no trigs), the song is
+# empty. NEW keeps only two things from before, the player's own set-up: MOTION and the MIDI mode (the motion and
+# midi_mode lines below are written for completeness and are not applied by NEW).
+
+tempo 120
+tempo_per_pattern off
+song_mode off
+song_loop off
+metronome off
+mute -
+solo -
+open A01
+view_track 1
+view_follow off
+view_matrix 0 0
+
+# the two effects: the spring silent, the levelling amplifier off, the output at the factory's level
+fx spring_mix 0
+fx spring_decay 0.55
+fx spring_tone 0.5
+fx spring_drip 0.4
+fx comp_peak 0.44
+fx comp_gain 0
+fx comp_mode 0
+fx comp_on 0
+fx master 0.88
+
+# the keyboard
+arp off
+arp_mode 0
+arp_rate 3
+arp_octaves 1
+arp_gate 50
+hold off
+octave 0
+transpose 0
+preset 0
+legato off
+midi_mode OMNI
+motion FULL
+
+# no song: rows 1 .. song_length are played (none)
+song_length 0
+empty_row A01 1

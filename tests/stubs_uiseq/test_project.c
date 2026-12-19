@@ -74,21 +74,81 @@ static void boot(void)
   draw(); drain();
 }
 static int unchanged(void) { return !memcmp(&before, &RP, sizeof RP); }
-static void to_project(void) { if (UI.page != RPP_PLAY) btn(VB_RETURN); ev(VIBE_EV_BUTTON, VB_SHIFT, 1, 0); btn(VB_F1); ev(VIBE_EV_BUTTON, VB_SHIFT, 0, 0); draw(); }
-static void open_new(void) { memcpy(&before, &RP, sizeof RP); btn(VB_F4); draw(); }
+/* PROJECT from wherever the UI is: SHIFT + REC (the gesture of every page), then the list */
+static void to_project(void)
+{
+  if (UI.page == RPP_PROJECT) { draw(); return; }
+  ev(VIBE_EV_BUTTON, VB_SHIFT, 1, 0); btn(VB_REC); ev(VIBE_EV_BUTTON, VB_SHIFT, 0, 0); draw();
+}
+enum { L_SAVE, L_SAVEAS, L_LOAD, L_FACTORY, L_NEW, L_CLRPAT, L_CLRTRK, L_UNDO };   /* the list's lines = pads 1-8 */
+static void line(int i) { ev(VIBE_EV_PAD, i, 1, 0.8f); ev(VIBE_EV_PAD, i, 0, 0); draw(); }
+static void open_new(void) { memcpy(&before, &RP, sizeof RP); line(L_NEW); }
+
+static int chip_x = -1;                                      /* the chip stays in one place: found once, on PLAY */
+static int chip_tap(void)                                    /* the PROJECT chip as drawn: tap it (0 = not on screen) */
+{
+  int x, y; const char *const T[3] = { "PROJECT", "PROJECT *", "REC: PROJECT" };
+  draw();
+  if (chip_x < 0)
+    for (int i = 0; i < 3 && chip_x < 0; i++) if (nsdk_text(T[i], &x, &y) && y >= RPL_LEG_Y && y < RPL_LEG_Y + RPL_LEG_H) chip_x = x + 4;
+  if (chip_x < 0) return 0;
+  touch(VIBE_TOUCH_DOWN, chip_x, RPL_LEG_Y + 8); touch(VIBE_TOUCH_UP, chip_x, RPL_LEG_Y + 8); draw();
+  return 1;
+}
 
 static void test_entry(void)
 {
+  static const int KEY[7] = { VB_RETURN, VB_K1, VB_K2, VB_K3, VB_K4, VB_K5, VB_K6 };
+  static const int PAGE[7] = { RPP_PLAY, RPP_SOUND, RPP_GATE, RPP_MATRIX, RPP_KEYS, RPP_FX, RPP_SEQ };
   boot();
-  CHECK(UI.page == RPP_PLAY);
-  ev(VIBE_EV_BUTTON, VB_SHIFT, 1, 0); draw();
-  CHECK(nsdk_text("PROJECT", 0, 0));                         /* F1's caption while SHIFT is held */
-  btn(VB_F1); ev(VIBE_EV_BUTTON, VB_SHIFT, 0, 0); draw();
-  CHECK(UI.page == RPP_SEQ && UI.tab[RPP_SEQ] == 4);         /* two presses from PLAY */
-  CHECK(nsdk_text("THE PROJECT", 0, 0) && nsdk_text("NEW PROJECT...", 0, 0) && nsdk_text("CLEAR ALL TRACKS...", 0, 0));
-  CHECK(!nsdk_text("UNSAVED", 0, 0));                        /* a fresh start has nothing unsaved */
+  CHECK(RP_PG_SEQ.ntabs == 4);                               /* SEQ is GRID STEP PATTERN SONG again */
+  /* from EVERY page, with every SEQ tab: the chip is there, SHIFT shows its key, SHIFT + REC opens, BACK returns */
+  for (int k = 0; k < 7; k++) {
+    for (int tab = 0; tab < (PAGE[k] == RPP_SEQ ? 4 : 1); tab++) {
+      btn(KEY[k]); if (PAGE[k] == RPP_SEQ) UI.tab[RPP_SEQ] = tab; draw();
+      CHECK(UI.page == PAGE[k] && nsdk_text("PROJECT", 0, 0));
+      ev(VIBE_EV_BUTTON, VB_SHIFT, 1, 0); draw();
+      CHECK(nsdk_text("REC: PROJECT", 0, 0));                /* the legend says the key while SHIFT is held */
+      btn(VB_REC); ev(VIBE_EV_BUTTON, VB_SHIFT, 0, 0); draw();
+      if (UI.page != RPP_PROJECT) printf("     SHIFT + REC did not open PROJECT from page %d tab %d\n", PAGE[k], tab);
+      CHECK(UI.page == RPP_PROJECT && !RP.rec);
+      btn(VB_F1); draw();                                    /* BACK: the page it came from */
+      CHECK(UI.page == PAGE[k]);
+      CHECK(chip_tap() && UI.page == RPP_PROJECT);           /* the chip, by touch */
+      CHECK(chip_tap() && UI.page == PAGE[k]);               /* the chip again: back */
+      btn(VB_MENU); draw(); CHECK(UI.page == RPP_PROJECT);   /* MENU (VIBE FM, controllers) */
+      btn(VB_RETURN); draw(); CHECK(UI.page == PAGE[k]);     /* RETURN on the list: back where it came from */
+    }
+  }
+  btn(VB_RETURN); to_project();
+  CHECK(nsdk_text("NEW (BLANK)...", 0, 0) && nsdk_text("CLEAR ALL TRACKS...", 0, 0) && nsdk_text("FACTORY DEMO...", 0, 0) &&
+        nsdk_text("every sound back to INIT, notes stay", 0, 0));
+  CHECK(nsdk_text("PROJECT", 0, 0) && !nsdk_text("PROJECT *", 0, 0));   /* a fresh start: nothing unsaved */
   RP.bpm = 99.0f; rp_edit_touch_global(); draw();
-  CHECK(nsdk_text("UNSAVED", 0, 0));                         /* the lasting chip, every page */
+  CHECK(nsdk_text("PROJECT *", 0, 0));                       /* the star: changes no slot holds */
+}
+
+/* the list by each input path: DATA + press, encoder 1, F2 / F3 + F4, a tap on a line, a pad, FOCUS */
+static void test_list_paths(void)
+{
+  boot(); to_project();
+  for (int i = 0; i < 8; i++) ev(VIBE_EV_ENCODER, VE_DATA, 0, -1);
+  ev(VIBE_EV_ENCODER, VE_DATA, 0, 1); btn(VB_DATA_PUSH); draw();           /* line 2: SAVE AS */
+  CHECK(nsdk_text("NAME", 0, 0)); btn(VB_F1); draw();                       /* BACK to the list */
+  CHECK(UI.page == RPP_PROJECT && nsdk_text("SAVE AS...", 0, 0));
+  ev(VIBE_EV_ENCODER, VE_1, 0, 1); btn(VB_ENTER); draw();                   /* line 3: LOAD */
+  CHECK(nsdk_text("FACTORY DEMO (what a fresh instrument plays)", 0, 0)); btn(VB_RETURN); draw();
+  CHECK(UI.page == RPP_PROJECT);
+  btn(VB_F3); btn(VB_F3); btn(VB_F4); draw();                               /* line 5: NEW */
+  CHECK(rpui_hold_active() && nsdk_text("NEW PROJECT", 0, 0)); btn(VB_F1); draw();
+  btn(VB_F2); btn(VB_F4); draw();                                           /* line 4: FACTORY DEMO, nothing unsaved: loads */
+  CHECK(!rpui_hold_active() && rp_proj_undo_what() == RP_PROJ_FACTORY); rp_proj_undo(); drain();
+  touch(VIBE_TOUCH_DOWN, 200, 71 + 6 * 16 + 5); touch(VIBE_TOUCH_UP, 200, 71 + 6 * 16 + 5); draw();   /* tap line 7 */
+  CHECK(rpui_hold_active() && nsdk_text("CLEAR ALL TRACKS", 0, 0)); btn(VB_F1); draw();
+  line(L_CLRPAT); CHECK(rpui_hold_active() && nsdk_text("CLEAR ALL PATTERNS", 0, 0)); btn(VB_F1); draw();
+  RP_PG_PROJECT.focus(L_SAVEAS); draw();                                     /* FOCUS press on line 2 */
+  CHECK(nsdk_text("NAME", 0, 0)); btn(VB_F1); draw();
+  drain();
 }
 
 static void test_hold_key(void)
@@ -159,7 +219,7 @@ static void test_cancel_paths(void)
     draw();
     if (rpui_hold_active() || !unchanged()) printf("     cancel path: %s\n", C[i].what);
     CHECK(!rpui_hold_active() && unchanged());
-    if (UI.page != RPP_SEQ) to_project();
+    if (UI.page != RPP_PROJECT) to_project();
   }
   /* the same during a hold: anything else but letting go */
   open_new(); ev(VIBE_EV_BUTTON, VB_F6, 1, 0); wait_ms(800, 100);
@@ -177,9 +237,8 @@ static void test_cancel_paths(void)
   /* a tap on the CANCEL button, a tap outside the panel (a tab) */
   open_new(); touch(VIBE_TOUCH_DOWN, 60, 250); touch(VIBE_TOUCH_UP, 60, 250); draw();
   CHECK(!rpui_hold_active() && unchanged());
-  open_new(); touch(VIBE_TOUCH_DOWN, 60, 54); touch(VIBE_TOUCH_UP, 60, 54); draw();
-  CHECK(!rpui_hold_active() && unchanged() && UI.tab[RPP_SEQ] == 0);   /* GRID opened */
-  UI.tab[RPP_SEQ] = 4; draw();
+  open_new(); touch(VIBE_TOUCH_DOWN, 30, 20); touch(VIBE_TOUCH_UP, 30, 20); draw();   /* a tap on the header */
+  CHECK(!rpui_hold_active() && unchanged());
   /* a minute alone; a tap inside the panel on no control does nothing */
   open_new(); touch(VIBE_TOUCH_DOWN, 300, 130); touch(VIBE_TOUCH_UP, 300, 130); draw();
   CHECK(rpui_hold_active());
@@ -240,30 +299,44 @@ static void test_pad_touch_data(void)
 static void test_clear_and_saveas_flow(void)
 {
   boot(); to_project();
-  /* SAVE with no slot opens SAVE AS; type by touch, save into slot 1 (empty: no warning) */
-  btn(VB_F1); draw();
+  /* SAVE (F5) with no slot opens SAVE AS; type by touch, save into slot 1 (empty: no warning) */
+  btn(VB_F5); draw();
   CHECK(nsdk_text("NAME", 0, 0) && nsdk_text("SAVE", 0, 0));
   touch(VIBE_TOUCH_DOWN, 12 + 6 * 24 + 5, 160); touch(VIBE_TOUCH_UP, 0, 0);     /* G */
   touch(VIBE_TOUCH_DOWN, 12 + 14 * 24 + 5, 160); touch(VIBE_TOUCH_UP, 0, 0);    /* O */
   btn(VB_F6); draw();
   CHECK(!rpui_hold_active() && rp_store_proj_slot() == 1 && !strcmp(rp_store_proj_name(), "GO"));
-  /* SAVE AS onto slot 1 from another name is the project's own slot: no warning. Slot 2 then slot 1 from slot 2: warning */
-  btn(VB_F2); ev(VIBE_EV_ENCODER, VE_1, 0, 1); draw(); btn(VB_F6); draw();
+  /* SAVE AS onto the project's own slot: no warning. Slot 2, then slot 1 from slot 2: warning */
+  line(L_SAVEAS); ev(VIBE_EV_ENCODER, VE_1, 0, 1); draw(); btn(VB_F6); draw();
   CHECK(!rpui_hold_active() && rp_store_proj_slot() == 2);
-  btn(VB_F2); ev(VIBE_EV_ENCODER, VE_1, 0, -1); draw(); memcpy(&before, &RP, sizeof RP); btn(VB_F6); draw();
+  line(L_SAVEAS); ev(VIBE_EV_ENCODER, VE_1, 0, -1); draw(); memcpy(&before, &RP, sizeof RP); btn(VB_F6); draw();
   CHECK(rpui_hold_active() && nsdk_text("REPLACE SLOT 1: GO", 0, 0) && nsdk_text("HOLD TO REPLACE", 0, 0));
   btn(VB_F1); draw(); CHECK(!rpui_hold_active() && rp_store_proj_slot() == 2);
-  /* CLEAR ALL PATTERNS (F5) and ALL TRACKS (SHIFT + F5) open their own warnings */
-  btn(VB_F1); draw();                                              /* SAVE AS: cancel back to the list */
-  btn(VB_F5); draw(); CHECK(rpui_hold_active() && nsdk_text("CLEAR ALL PATTERNS", 0, 0)); btn(VB_F1);
-  ev(VIBE_EV_BUTTON, VB_SHIFT, 1, 0); btn(VB_F5); ev(VIBE_EV_BUTTON, VB_SHIFT, 0, 0); draw();
-  CHECK(rpui_hold_active() && nsdk_text("CLEAR ALL TRACKS", 0, 0)); btn(VB_F1);
+  btn(VB_F1); draw();                                              /* SAVE AS: BACK to the list */
   /* LOAD over unsaved changes asks; without changes it loads at once */
   RP.bpm = 151.0f; rp_edit_touch_global();
-  btn(VB_F3); draw(); btn(VB_F6); draw();
+  line(L_LOAD); btn(VB_F6); draw();
   CHECK(rpui_hold_active() && nsdk_text("LOAD SLOT 2: GO", 0, 0));
   btn(VB_F1); btn(VB_F1); draw();
   drain();
+}
+
+/* INIT SOUND on the SOUND page: SURE?, then the track is the empty pattern's sound for it (the factory's: INIT; the TEST
+   blank data keeps its own kit); the same key again = UNDO */
+static void test_init_sound(void)
+{
+  rp_sound kit[RP_TRACKS], was;
+  boot(); btn(VB_K1); draw();
+  rp_factory_kit(kit);
+  rpui_set_track(2); RP.pat[ST.pattern].sound[2].p[RP_FOLD] = 0.77f; was = *rp_snd(2); draw();   /* something not INIT */
+  CHECK(nsdk_text("TO INIT", 0, 0));                         /* the F6 caption */
+  btn(VB_F6); draw(); CHECK(nsdk_text("SURE?", 0, 0) && !memcmp(&was, rp_snd(2), sizeof was));
+  btn(VB_F6); draw(); CHECK(!memcmp(&kit[2], rp_snd(2), sizeof was));
+  btn(VB_F6); draw(); CHECK(!memcmp(&was, rp_snd(2), sizeof was));   /* UNDO */
+  btn(VB_F6); ev(VIBE_EV_ENCODER, VE_1, 0, 1); btn(VB_F6); draw();   /* anything between: asks again, nothing done */
+  CHECK(!memcmp(&was, rp_snd(2), sizeof was));
+  /* INIT is in the browser: the library's last sound (the TEST library has one too) */
+  CHECK(rp_factory_sound_count() > 1 && !strcmp(rp_factory_sound_name(rp_factory_sound_count() - 1), "INIT"));
 }
 
 /* ---- fuzz safety ------------------------------------------------------------------------------------------------------
@@ -298,9 +371,10 @@ static void test_fuzz_safety(void)
   boot(); to_project();
   f0 = rpui_hold_fired();
   for (int k = 0; k < TRIES; k++) {
-    if (!rpui_hold_active()) { if (UI.page != RPP_SEQ || UI.tab[RPP_SEQ] != 4) to_project(); btn(VB_F1); btn(VB_RETURN); }
-    UI.page = RPP_SEQ; UI.tab[RPP_SEQ] = 4; UI.help = 0; rpui_proj_enter(); draw();
-    btn(VB_F4); draw();                                        /* NEW's warning is open */
+    if (rpui_hold_active()) rpui_hold_close(0);
+    UI.help = 0; UI.shift = UI.shift_latched = 0; rpui_goto(RPP_PLAY); RP_PG_PROJECT.enter(); to_project();
+    line(L_NEW);                                               /* NEW's warning is open */
+    if (!rpui_hold_active()) { printf("FAIL fuzz: the warning did not open\n"); fails++; break; }
     unsigned t_open = 0, hold_from = 0; int was_holding = 0, closed = 0;
     for (int b = 0; b < BLOCKS; b++) {
       for (int n = pick(3); n > 0; n--) fuzz_event();
@@ -325,6 +399,8 @@ static void test_fuzz_safety(void)
 int main(void)
 {
   test_entry();
+  test_list_paths();
+  test_init_sound();
   test_hold_key();
   test_time_not_frames();
   test_cancel_paths();

@@ -843,3 +843,20 @@ sound 606 TOM
   fg_pitch 0.77
   route ENV FM 18
   route ENV LPG 50
+
+# INIT: the plainest audible sound of the instrument, as a synth's init patch (ADR 0028, addendum). The
+# fundamental alone; no fold, no wood, no series, no noise, no FM / AM; the gate in COMBO with a medium decay and
+# no resonance; no matrix route on and every route's amount 0; no spring send; centre pan; the nominal level.
+# Every other parameter at its descriptor's default. A new project and CLEAR ALL TRACKS give every track this sound.
+# It is the last of the library, so every other sound keeps its place.
+sound INIT
+  h2 0
+  h3 0
+  h4 0
+  h5 0
+  h6 0
+  fold 0
+  wood 0
+  lpg_reso 0
+  send 0
+  amt * * 0

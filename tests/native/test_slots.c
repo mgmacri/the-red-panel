@@ -1,12 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * THE RED PANEL – test_slots.c: project slots and the PROJECT menu's actions (ADR 0028), against an in-memory card
  * that can be made to run full. Real rp_store.c, rp_edit.c, rp_proj.c, rp_factory.c on the TEST data
- * (tests/fixtures/factory, tests/fixtures/*.rpf – never data/factory, CLAUDE.md rule 1).
+ * (tests/fixtures/factory, tests/fixtures/ *.rpf – never data/factory, CLAUDE.md rule 1).
  *   sh tests/native/run.sh tests/native/test_slots.c firmware/red-panel/rp_proj.c firmware/red-panel/rp_edit.c \
  *      firmware/red-panel/rp_core.c firmware/red-panel/rp_params.c firmware/red-panel/rp_fx_params.c \
  *      firmware/red-panel/rp_factory.c tests/fixtures/rp_fixture.c
  * What matters: SAVE AS + LOAD comes back bit for bit; an overwrite replaces the slot whole; a full card, a damaged or a
- * newer slot never change the working project (nor the old copy of the slot); NEW is exactly the blank data; each
+ * newer slot never change the working project (nor the old copy of the slot); NEW is exactly the blank project's data; each
  * CLEAR erases exactly what its warning says and nothing else; UNDO brings back the project as it was (and a second
  * UNDO the one it replaced); the UNSAVED mark follows content edits only, and survives a restart; every action stops
  * the sequencer first (STOP, ALL OFF through the ring) and the bulk edit leaves every track's seqlock even.
@@ -229,19 +229,27 @@ static void test_new_and_clears(void)
   rp_factory_kit(kit);
   CHECK(!strcmp(blank.sound[0].name, "BONGO LO") && blank.bpm == 120.0f, "the TEST blank data (tests/fixtures/factory/blank.txt)");
 
-  /* NEW: every pattern = the blank data's empty pattern, no song, the blank tempo; effects, keyboard, MOTION kept */
+  /* NEW = the blank project's data (tests/fixtures/factory/new-project.txt, through the normal loader), byte for byte,
+     except the two things that are the player's set-up (MOTION, the MIDI mode) and the view (where the player is) */
+  static rp_project want;
+  RP.keys.midi_mode = RP_MIDI_MULTI;
+  CHECK(rp_factory_new(&want) == 0, "the blank project's data loads");
+  want.keys.motion = RP_MOTION_CALM; want.keys.midi_mode = RP_MIDI_MULTI;
   drain();
   CHECK(rp_proj_new() == 0, "NEW");
   CHECK(sent_stop_first(0), "NEW: STOP + ALL OFF first, then pattern A01");
+  want.view = RP.view;
+  CHECK(same_project(&want, "new"), "NEW is the blank project's data byte for byte (but MOTION, MIDI mode and the view)");
   int nb = 0; for (int i = 0; i < RP_PATTERNS; i++) nb += pattern_is_blank(&RP.pat[i], &blank);
-  CHECK(nb == RP_PATTERNS, "NEW: %d of 64 patterns equal the blank data", nb);
-  CHECK(RP.song_len == 0 && !RP.song_mode && !RP.song_loop && !RP.tempo_per_pattern && !RP.mute && !RP.solo, "NEW: no song, no mutes");
-  CHECK(RP.bpm == blank.bpm, "NEW: the tempo is the blank data's (%g)", (double)RP.bpm);
-  CHECK(!memcmp(RP.fx, A.fx, sizeof RP.fx) && !memcmp(&RP.keys, &A.keys, sizeof RP.keys) && RP.metronome == A.metronome,
-        "NEW keeps the effects, the keyboard (MOTION CALM) and the metronome");
+  CHECK(nb == RP_PATTERNS, "NEW: %d of 64 patterns equal the empty pattern", nb);
+  CHECK(RP.song_len == 0 && !RP.song_mode && !RP.song_loop && !RP.tempo_per_pattern && !RP.mute && !RP.solo && !RP.metronome, "NEW: no song, no mutes");
+  CHECK(RP.bpm == 100.0f, "NEW: the TEST blank project's tempo (100), not %g", (double)RP.bpm);
+  CHECK(memcmp(RP.fx, A.fx, sizeof RP.fx) && RP.keys.arp_on == 0 && RP.keys.octave == 0 && RP.keys.transpose == 0,
+        "NEW resets the effects and the keyboard");
+  CHECK(RP.keys.motion == RP_MOTION_CALM && RP.keys.midi_mode == RP_MIDI_MULTI, "NEW keeps MOTION CALM and the MIDI mode");
   CHECK(rp_store_proj_slot() == 0 && !rp_store_proj_changed() && !rp_store_proj_name()[0], "NEW: no slot, nothing to save yet");
   CHECK(rp_proj_undo_what() == RP_PROJ_NEW && rp_proj_undo() == 0, "UNDO NEW");
-  memcpy(&B, &A, sizeof A); B.view = RP.view;
+  memcpy(&B, &A, sizeof A); B.view = RP.view; B.keys.midi_mode = RP_MIDI_MULTI;
   CHECK(same_project(&B, "undo new"), "UNDO NEW brings the project back bit for bit");
 
   /* CLEAR ALL PATTERNS: every trig, lock and lane; and the song. Kits, lengths, speeds, swing, tempos, names stay. */

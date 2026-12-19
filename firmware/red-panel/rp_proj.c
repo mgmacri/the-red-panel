@@ -7,7 +7,7 @@
  *
  * How every action that replaces or erases works, the same way each time:
  *   1. the new project is built in `stage`, a whole project of its own (a slot read and checked, the factory's files,
- *      the blank data, or a copy of RP with the notes / kits cleared) – RP is not touched, so a damaged slot or a
+ *      the blank project's data (new-project.txt), or a copy of RP with the notes / kits cleared) – RP is not touched, so a damaged slot or a
  *      failed read changes nothing;
  *   2. the working project is copied into `kept`: the ONE undo (RAM: lost at a restart, as the R05 UNDO);
  *   3. STOP and ALL OFF go through the command ring (critical: never dropped). The sequencer stops; the notes that
@@ -46,8 +46,7 @@ static void hand_over(int what, int slot, const char *name, int changed, int ope
 
 int rp_proj_new(void)
 {
-  memcpy(&stage, &RP, sizeof stage);
-  rp_edit_project_blank(&stage);
+  if (rp_factory_new(&stage) != 0) return RP_SLOT_DAMAGED;     /* the blank project is data (new-project.txt) */
   hand_over(RP_PROJ_NEW, 0, "", 0, 0);
   return 0;
 }

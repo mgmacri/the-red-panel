@@ -22,6 +22,7 @@
 void nsdk_frame(void);
 void nsdk_advance_ms(unsigned ms);
 int  nsdk_text(const char *s, int *x, int *y);
+int  nsdk_text_prefix(const char *s);
 
 static int fails, checks;
 #define CHECK(c) do { checks++; if (!(c)) { fails++; printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #c); } } while (0)
@@ -106,7 +107,8 @@ static void test_browse_undo(void)
   draw();
   CHECK(!nsdk_text("EDITED", 0, 0));                 /* WOODBLOCK as it comes from the pool */
   CHECK(nsdk_text("UNDO SOUND", 0, 0));              /* the way back is on the screen … */
-  { char want[48]; snprintf(want, sizeof want, "%s  \xC2\xB7  UNDO RESTORES", rp_factory_sound_name(2)); CHECK(nsdk_text(want, 0, 0)); }   /* … and said */
+  { char want[48]; snprintf(want, sizeof want, "%s  \xC2\xB7  UNDO", rp_factory_sound_name(2)); CHECK(nsdk_text_prefix(want)); }   /* … and said (the
+       PROJECT chip, ADR 0028, leaves the toast less room: its end may be cut with a ".") */
   /* audition: STRIKE, a pad, a note, another page – the offer stays */
   btn(VB_F4); ev(VIBE_EV_PAD, 0, 1, 0.8f); ev(VIBE_EV_PAD, 0, 0, 0); ev(VIBE_EV_NOTE, 60, 1, 0.8f); ev(VIBE_EV_NOTE, 60, 0, 0);
   btn(VB_K1); btn(VB_RETURN);

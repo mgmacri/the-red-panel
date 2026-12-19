@@ -1,17 +1,18 @@
 # THE RED PANEL – factory content (docs/CONTENT.md explains every line). Edit, then: sh tools/build.sh
 # blank.txt – the empty pattern: what every pattern slot that holds nothing starts as (and what CLEAR
 # PATTERN gives). scale is the speed index 0 .. 6 (4 = 1x). The kit names sounds of sounds.txt.
+# The kit is INIT on every track: a new project and CLEAR ALL TRACKS give it (ADR 0028).
 
 length 16
 per_track off
 swing 50
 scale 4
 bpm 108
-track 1 length 16 scale 4 sound BONGO LO
-track 2 length 16 scale 4 sound BONGO HI
-track 3 length 16 scale 4 sound WOODBLOCK
-track 4 length 16 scale 4 sound LOG BASS
-track 5 length 16 scale 4 sound MARIMBA
-track 6 length 16 scale 4 sound KALIMBA
-track 7 length 16 scale 4 sound FOLD LEAD
-track 8 length 16 scale 4 sound DRONE
+track 1 length 16 scale 4 sound INIT
+track 2 length 16 scale 4 sound INIT
+track 3 length 16 scale 4 sound INIT
+track 4 length 16 scale 4 sound INIT
+track 5 length 16 scale 4 sound INIT
+track 6 length 16 scale 4 sound INIT
+track 7 length 16 scale 4 sound INIT
+track 8 length 16 scale 4 sound INIT

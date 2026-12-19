@@ -56,9 +56,13 @@ static const rp_file *factory_file(const char *n)
 }
 /* 6. the pin: FNV-1a 64 of the bytes (git 8ccd626: old.rp.bin and old.pool.bin of tools/factory/extract.c).
    PIN_RP re-pinned 18 Dec 2026 for the velocity refit of MOTM FULL's bass (C01 - D03, track 1, trig velocities only;
-   notes/accent.md "Velocity refit"); it was 0xa584d14601558c61. The library is unchanged. */
-#define PIN_RP      0x2e34e0f352fb5fb4ull
-#define PIN_LIBRARY 0x2d38b4db8887cc28ull
+   notes/accent.md "Velocity refit"); it was 0xa584d14601558c61. The library is unchanged.
+   Re-pinned 19 Dec 2026 (ADR 0028, addendum): the library gains INIT at its END (PIN_LIBRARY_BEFORE_INIT: the
+   sounds before it are checked against the old pin), and the empty pattern's kit (blank.txt) is INIT on every track, so
+   every UNUSED pattern of the fresh project holds INIT (PIN_RP was 0x2e34e0f352fb5fb4). */
+#define PIN_RP      0xce9a2142d9a171fcull
+#define PIN_LIBRARY 0x334c77d361a9c0e7ull
+#define PIN_LIBRARY_BEFORE_INIT 0x2d38b4db8887cc28ull
 static uint64_t fnv64(const void *d, size_t n, uint64_t h)
 {
   const uint8_t *b = d;
@@ -83,6 +87,12 @@ int main(void)
     for (int i = 0; i < rp_factory_sound_count(); i++) { rp_sound s; rp_factory_sound(i, &s); hl = fnv64(&s, sizeof s, hl); }
     CHECK(hr == PIN_RP, "the fresh project is not the pinned one: PIN_RP 0x%016llxull", (unsigned long long)hr);
     CHECK(hl == PIN_LIBRARY, "the library is not the pinned one: PIN_LIBRARY 0x%016llxull", (unsigned long long)hl);
+    { uint64_t h0 = 0xcbf29ce484222325ull; int n = rp_factory_sound_count();
+      for (int i = 0; i < n - 1; i++) { rp_sound s; rp_factory_sound(i, &s); h0 = fnv64(&s, sizeof s, h0); }
+      CHECK(h0 == PIN_LIBRARY_BEFORE_INIT && !strcmp(rp_factory_sound_name(n - 1), "INIT"),
+            "the sounds before INIT changed, or INIT is not the last (0x%016llx)", (unsigned long long)h0); }
+    for (int i = 0; i < RP_PATTERNS; i++)            /* every unused pattern: the INIT kit */
+      if (!RP.pat[i].used) for (int t = 0; t < RP_TRACKS; t++) CHECK(!strcmp(RP.pat[i].sound[t].name, "INIT"), "pattern %d track %d: not INIT", i, t);
     if (hr == PIN_RP && hl == PIN_LIBRARY) printf("  the fresh project and the library are bit-identical to the pinned capture\n");
   }
 
@@ -98,7 +108,7 @@ int main(void)
   int expect = 0;
   for (int i = 0; i < RP_FACTORY_NFILES; i++) {
     const char *n = RP_FACTORY_FILES[i].name;
-    if (!strcmp(n, "rp/sounds.bin") || !strcmp(n, "rp/blank.bin")) continue;
+    if (!strcmp(n, "rp/sounds.bin") || !strcmp(n, "rp/blank.bin") || !strncmp(n, "rp/new/", 7)) continue;   /* (rp/new/: the blank project, ADR 0028) */
     expect++;
     CHECK(find(n) != 0, "%s is embedded but the project does not save it", n);
   }

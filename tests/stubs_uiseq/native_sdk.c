@@ -21,6 +21,13 @@ int nsdk_text(const char *s, int *x, int *y)
   return 0;
 }
 
+/* a text on the screen that starts with s (a toast the legend's chips shortened with a ".") */
+int nsdk_text_prefix(const char *s)
+{
+  for (int i = 0; i < nt; i++) if (!strncmp(txt[i], s, strlen(s))) return 1;
+  return 0;
+}
+
 uint64_t vibe_frames(void) { return frames; }
 void vibe_label(int b, const char *t) { (void)b; (void)t; }
 void vibe_led_button(int b, uint32_t c, float l) { (void)b; (void)c; (void)l; }

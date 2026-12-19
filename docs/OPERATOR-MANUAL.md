@@ -134,9 +134,9 @@ Two plugin instances keep two separate projects. A project travels with the DAW 
 | What is not saved | The open page (start is always on PLAY). REC is always off after loading. |
 
 Your project (the "song": every pattern, its kit, the song rows, the settings) is always the one you see, and it saves
-itself. Beside it you can keep up to 7 saved copies, **slots**, and load them back: SEQ › PROJECT (SHIFT + F1 on
-PLAY). Chapter 14 explains NEW, SAVE, SAVE AS, LOAD and the two big clears. A small **UNSAVED** chip in the strip above
-the four values says when your project has changes that its slot does not hold.
+itself. Beside it you can keep up to 7 saved copies, **slots**, and load them back in the **PROJECT** section: tap the
+PROJECT chip above the four values, or SHIFT + REC, on any page. Chapter 14 explains NEW, SAVE, SAVE AS, LOAD and the two
+big clears. **PROJECT \*** on the chip says your project has changes that its slot does not hold.
 
 ### MIDI set-up
 
@@ -704,7 +704,7 @@ On MIXER, encoders 1–3 work on the selected strip. **A**, or a tap on a strip,
 
 ### 5.7 SEQ (K6)
 
-**What it is for:** the step sequencer, patterns and the song. **Tabs:** GRID · STEP · PATTERN · SONG · PROJECT. Chapter 7 explains the concepts; PROJECT (save, load, new, clear all) is chapter 14.
+**What it is for:** the step sequencer, patterns and the song. **Tabs:** GRID · STEP · PATTERN · SONG. Chapter 7 explains the concepts. Saving, loading and NEW are in the PROJECT section (chapter 14).
 
 #### GRID
 
@@ -1258,7 +1258,7 @@ The three colours have the same loudness (measured: the same RMS to ±0.001), so
 | Clear locks | **F3 NO LOCK** on STEP, or **F5 NO LOCK** on GRID with a step latched. SURE? / UNDO. |
 | Note, velocity, length | STEP row 1: NOTE, VEL, LEN. **B** sets the note on GRID. |
 | Micro timing | STEP row 1: MICRO, −23 to +23 /24 of a step. |
-| PROJECT menu: save, save as, load, new | SEQ · PROJECT (SHIFT + F1 on PLAY): F1 SAVE, F2 SAVE AS, F3 LOAD, F4 NEW. 7 slots. See chapter 14. |
+| PROJECT menu: save, save as, load, new | The PROJECT section: the chip above the four values, SHIFT + REC or MENU, on every page. 7 slots. See chapter 14. |
 | Trig conditions | STEP row 2: COND (see 7.3). |
 | Retrig | STEP row 2: RETRIG. |
 | Slide | STEP row 2: SLIDE. |
@@ -1519,7 +1519,7 @@ The FX · MIXER tab is described in 5.6. MASTER is a square law: 88 % = −2.2 d
 ## 10. Factory sounds, the demo and the song
 
 > **In short**
-> - 29 factory sounds. The first 8 are the default kit on tracks 1–8. Sounds 20–23 are the acid sounds (section 10.4). Sounds 24–29 are a 606-style drum kit made from the additive oscillator, the noise source and the function generator (10.6).
+> - 30 factory sounds: 29 and, last, INIT, the plain init sound (chapter 14). The first 8 were the default kit on tracks 1–8; an empty pattern now holds INIT on every track. Sounds 20–23 are the acid sounds (section 10.4). Sounds 24–29 are a 606-style drum kit made from the additive oscillator, the noise source and the function generator (10.6).
 > - **B** browses all 29 on the selected track: each detent loads one, and `UNDO SOUND` brings back the sound you had (3, "B browses").
 > - The demo is the factory song MOTM FULL: 19 rows, the whole segment of a reference recording, 3 minutes 5 seconds (10.5). It is the only demo.
 > - Song mode is on in a fresh project. So **PLAY** plays MOTM FULL from row 1, and it stops by itself at the end (10.3).
@@ -1591,7 +1591,7 @@ A fresh project has 20 patterns in use: A01 and the 19 patterns of the song (C01
 
 **Empty patterns.** The first time you select an empty pattern, it takes the eight sounds of the pattern you came from. From A01, A02 starts with the sounds above. From a song pattern, it starts with the song's sounds (the bass and the 606-style kit; tracks 7 and 8 are at level 0 there).
 
-The first demo groove A01 "POSSUM STRUT", its breakdown A02 "BACKBONE" and the first acid pattern A03 "ACID" were removed at the owner's request on 17 December 2026 (ADR 0025). Their sounds stay: all 29 factory sounds are still in the firmware.
+The first demo groove A01 "POSSUM STRUT", its breakdown A02 "BACKBONE" and the first acid pattern A03 "ACID" were removed at the owner's request on 17 December 2026 (ADR 0025). Their sounds stay: all 29 of those factory sounds are still in the firmware (INIT came later, the 30th).
 
 ### 10.3 Song mode is on: what that means
 
@@ -1730,11 +1730,11 @@ Every row plays its pattern once, with no mutes. LOOP is off. Song mode is on in
 
 **If it is too quiet.** The loudest part of MOTM FULL measures −19.1 dBFS RMS. The target was −17. The kit is already at full level. The notes say that raising **MASTER** by 2 dB gives the target, and that the soft clip then takes the tips of the kick. MASTER is a square law, so 2 dB up is about 99 % (the default is 88 %). This is a measurement. Nobody has listened.
 
-**It appears only in a fresh project.** The factory project loads only when no saved project exists. A project you saved earlier keeps its own song, its own song mode and its own bank A. That may be an older song: three rows, or two pieces with a song called LANTERN before MOTM FULL. LANTERN was removed from the firmware on 17 December 2026. Since 19 December 2026 there is a key for it: **SEQ › PROJECT › F3 LOAD › FACTORY DEMO** (chapter 14). It asks first if your project has unsaved changes, and **UNDO** brings your project back. Other ways:
+**It appears only in a fresh project.** The factory project loads only when no saved project exists. A project you saved earlier keeps its own song, its own song mode and its own bank A. That may be an older song: three rows, or two pieces with a song called LANTERN before MOTM FULL. LANTERN was removed from the firmware on 17 December 2026. Since 19 December 2026 there is a key for it: **PROJECT › FACTORY DEMO** (chapter 14). It asks first if your project has unsaved changes, and **UNDO** brings your project back. Other ways:
 
 | Where you play | How to get a fresh project |
 |---|---|
-| The phone player | SEQ › PROJECT › LOAD › FACTORY DEMO keeps your slots. Or open its help sheet, press **DELETE EVERYTHING SAVED…** and hold **HOLD TO DELETE** for 1.5 s (or tick the box and press DELETE): this deletes your project **and every slot** on that phone. |
+| The phone player | PROJECT › FACTORY DEMO keeps your slots. Or open its help sheet, press **DELETE EVERYTHING SAVED…** and hold **HOLD TO DELETE** for 1.5 s (or tick the box and press DELETE): this deletes your project **and every slot** on that phone. |
 | A DAW | Add a new plugin instance. Each instance has its own project, and a new one starts with the factory project. |
 | The browser (the emulator or the Playground) | Clear the site's saved data in your browser. This deletes your project. |
 | The VIBE Box | The project is a set of small files on the card, in a folder named `rp` (`head.bin` and one `pNN.bin` per used pattern). Deleting them gives a fresh project. The firmware has no key for this, and this was not tried on a Box. |
@@ -2029,40 +2029,44 @@ THE RED PANEL is an original design, written for the VIBE Box Challenge, Decembe
 
 > **In short**
 > - Your project is the song you play: every pattern, the kit in each, the song rows, the settings. It saves itself.
-> - **SEQ › PROJECT** (SHIFT + F1 on PLAY) keeps up to 7 saved copies, called slots, with a name. Load one back at any time.
-> - **NEW** gives a blank song. **CLEAR ALL PATTERNS** and **CLEAR ALL TRACKS** erase one half of the song and keep the other.
-> - Everything that erases asks first. You **hold** a key for 1.5 seconds to confirm, or turn DATA and press. Nothing happens by a slip.
-> - **UNDO** brings back the song from before NEW, LOAD or a CLEAR, until you restart.
+> - **PROJECT** is a section of its own. Open it from any page: tap the **PROJECT** chip above the four values, or press **SHIFT + REC**, or **MENU**.
+> - It keeps up to 7 saved copies, called slots, with a name. Load one back at any time.
+> - **NEW (BLANK)** gives a totally blank project: **INIT** on every track, no notes, no song. Only MOTION and the MIDI mode stay.
+> - Everything that erases asks first. You **hold** a key for 1.5 seconds, or turn DATA and press. **UNDO** takes it back until you restart.
 
 ### 14.1 Where it is
 
-Hold **SHIFT** on PLAY: **F1** reads **PROJECT**. Press it (2 presses: SHIFT, then F1; a tap on SHIFT latches it, so one
-finger is enough). Or press **K6** (SEQ) and tap the **PROJECT** tab, the fifth.
+The **PROJECT** chip sits in the strip above the four values, left of the SHIFT chip, on every page and always in the
+same place. Tap it to open the section; tap it again to go back. **SHIFT + REC** does the same on every page (hold
+SHIFT and the chip reads REC: PROJECT), and so does **MENU** on a VIBE FM or a controller. A star, **PROJECT \***, with a
+pencil tip, means the project has changes that no slot holds yet.
 
-![SHIFT held on PLAY: F1 reads PROJECT.](img/manual/project-play-shift.png)
+![PLAY: the PROJECT chip.](img/manual/project-play-chip.png)
 
-![The PROJECT tab: the project on the left, the seven actions on the right and on F1 - F6.](img/manual/project-menu.png)
+![SEQ with SHIFT held: the chip shows its key, REC.](img/manual/project-seq-shift.png)
 
-The left panel shows the project's name, its slot (or NOT IN A SLOT YET), and whether it is saved: a tick and SAVED IN
-ITS SLOT, or a pencil tip and UNSAVED CHANGES. It also says what UNDO keeps.
+![The PROJECT section.](img/manual/project-section.png)
+
+At the top: the project's name, its slot (or NO SLOT YET) and its state: a tick and SAVED IN ITS SLOT, or a pencil tip and
+UNSAVED CHANGES. Then one line per action, each with a few words on what it does. Below the list, the chosen line in
+plain words.
+
+| Line (pad) | What it does |
+|---|---|
+| 1 SAVE | Into the project's own slot, at once. A project in no slot opens SAVE AS. Also **F5**. |
+| 2 SAVE AS... | Choose a slot 1–7 and type a name (14.2). |
+| 3 LOAD... | Load one of your slots (14.3). |
+| 4 FACTORY DEMO... | Load the song a fresh instrument plays. Your slots stay. |
+| 5 NEW (BLANK)... | A blank project (14.4). |
+| 6 CLEAR ALL PATTERNS... | Every note and lock, and the song (14.4). |
+| 7 CLEAR ALL TRACKS... | Every sound back to INIT; the notes stay (14.4). |
+| 8 UNDO / REDO | Take back the last NEW, LOAD or CLEAR; again puts it back. Also **F6**. |
 
 | Control | What it does here |
 |---|---|
-| DATA | Choose an action in the list. |
-| DATA pressed, ENTER, a tap, pads 1–7, FOCUS | Open the chosen action. |
-| F1 SAVE | Save into the project's own slot, at once. A project in no slot opens SAVE AS. |
-| F2 SAVE AS | Choose a slot and a name, then save. |
-| F3 LOAD | Load a slot or the factory demo. |
-| F4 NEW | A blank song. Asks first. |
-| F5 CLR PAT / SHIFT + F5 CLR TRK | CLEAR ALL PATTERNS / CLEAR ALL TRACKS. Ask first. |
-| F6 UNDO | Take back the last NEW, LOAD or CLEAR. Press again for REDO. |
-| RETURN | From SAVE AS or LOAD: back to the list. From the list: to PLAY. |
-
-**The UNSAVED chip.** When your project has changes that its slot does not hold, a chip **UNSAVED** (a word with a pencil
-tip) sits in the strip above the four values, on every page. Tap it to open PROJECT. Choosing a track or moving the view
-is not a change.
-
-![The UNSAVED chip after a change.](img/manual/project-unsaved.png)
+| DATA, encoder 1, F2 UP, F3 DOWN | Choose a line |
+| DATA pressed, ENTER, F4 OPEN, a tap on the line, pads 1–8, FOCUS | Open it |
+| F1 BACK, RETURN | Back one level; from the list, to the page you came from |
 
 ### 14.2 SAVE AS: a slot and a name
 
@@ -2074,39 +2078,38 @@ is not a change.
    **F2 <** and **F3 >** move, **F4 DELETE** removes a letter, **F5 CLEAR** empties the name.
 3. **F6 SAVE**. The strip says **SAVED: SLOT 1 GROOVE**.
 
-A slot that holds another project is replaced only after the warning (14.5): **REPLACE SLOT 1**. That warning says that
-the old copy cannot be brought back. Saving into the project's own slot needs no warning: that is SAVE.
-
-If the store is full, the strip says **STORE FULL: NOT SAVED**. The slot keeps what it held, and your project is untouched.
+A slot that holds another project is replaced only after the warning (14.5), **REPLACE SLOT 1**, which says that the old
+copy cannot be brought back. If the store is full, the strip says **STORE FULL: NOT SAVED**; the slot and your project
+stay as they were.
 
 ### 14.3 LOAD
 
 ![LOAD: the slots with names and patterns, EMPTY ones, the factory demo.](img/manual/project-load.png)
 
-Choose a row with **DATA** or **encoder 1** (pads 1–8), then **F6 LOAD** (or DATA pressed, or a second tap on the row).
-If your project has unsaved changes, the warning comes first (14.5). A slot that does not load says why: **EMPTY**,
-**DAMAGED** (a file failed its check) or **NEWER FIRMWARE**. Nothing changes then.
+Choose a row with **DATA** or **encoder 1** (pads 1–8), then **F6 LOAD** (or DATA pressed, or a second tap). If your project
+has unsaved changes, the warning comes first. A slot that does not load says why (EMPTY, DAMAGED, NEWER FIRMWARE); nothing
+changes then. Loading keeps MOTION and the MIDI mode: they are your set-up, not the song's.
 
-**FACTORY DEMO** loads the project a fresh instrument plays (MOTM FULL). Your slots stay.
-
-Loading keeps MOTION and the MIDI mode: they are your set-up, not the song's.
-
-### 14.4 NEW, CLEAR ALL PATTERNS, CLEAR ALL TRACKS
+### 14.4 NEW (BLANK), CLEAR ALL PATTERNS, CLEAR ALL TRACKS, and INIT
 
 | Action | Erased | Kept |
 |---|---|---|
-| **NEW** | All 64 patterns become the empty pattern (the blank kit, 16 steps); the song rows; mutes. The tempo becomes the empty pattern's. | The effects, the keyboard settings, MOTION, the metronome, your saved slots. |
-| **CLEAR ALL PATTERNS** | Every trig, every lock, every lock lane in all 64 patterns; the song rows (a song of empty patterns would play silence). | Every sound (kit), every length, speed, swing and pattern tempo, the effects, the mutes, the slots. |
-| **CLEAR ALL TRACKS** | Every track's sound in all 64 patterns becomes the blank kit's sound. | Every trig and lock, the song, the tempos, the effects, the slots. |
+| **NEW (BLANK)** | Everything: all 64 patterns (each becomes the empty pattern with **INIT** on all 8 tracks, no trigs, no locks), the song, the effects (the spring silent, the leveller off), the keyboard settings, mutes, the metronome. Tempo 120. | MOTION, the MIDI mode, your saved slots. |
+| **CLEAR ALL PATTERNS** | Every trig, every lock, every lock lane in all 64 patterns; the song rows. | Every sound, length, speed, swing and pattern tempo, the effects, the mutes, the slots. |
+| **CLEAR ALL TRACKS** | Every track's sound in all 64 patterns becomes **INIT**. | Every note and lock, the song, the tempos, the effects, the slots. |
 
-The smaller clears stay where they were: SEQ · GRID **F5 CLEAR** (a track) and **SHIFT + F5** (a pattern), with SURE? and
-UNDO (5.7).
+**INIT** is the plainest sound of the instrument, like a synth's init patch: the fundamental alone, no fold, no wood, no
+noise, no routes, no spring send, the gate in COMBO with a medium decay. It is audible at once. It is the last sound of
+the browser (**B**), and **SOUND F6 INIT** puts it on the selected track: press twice (SURE?), and a third press is UNDO,
+as for the other small edits. The smaller clears stay where they were: SEQ · GRID **F5 CLEAR** and **SHIFT + F5** (5.7).
 
-![The NEW warning.](img/manual/project-warn-new.png)
+![The NEW warning: what is erased, what is kept.](img/manual/project-warn-new.png)
 
-![CLEAR ALL PATTERNS: what goes and what stays.](img/manual/project-warn-clear-patterns.png)
+![A blank project on SOUND: INIT on every track.](img/manual/project-new-sound.png)
 
-![CLEAR ALL TRACKS: what goes and what stays.](img/manual/project-warn-clear-tracks.png)
+![CLEAR ALL PATTERNS.](img/manual/project-warn-clear-patterns.png)
+
+![CLEAR ALL TRACKS.](img/manual/project-warn-clear-tracks.png)
 
 ### 14.5 The warning and the hold
 
@@ -2115,30 +2118,24 @@ it back. **CANCEL** is always first: **F1**, **pad 1**, the CANCEL button, **RET
 while the bar is empty. One press.
 
 To confirm, **hold** the wide key at the bottom of the screen (any of **F2–F6**, or a finger on it) or **pad 16** for
-**1.5 seconds**. The bar fills steadily and the line counts down: KEEP HOLDING: 0.7 SECONDS LEFT. If you let go early,
-nothing happens; the line says LET GO TOO SOON: NOTHING DONE. HOLD AGAIN. You can take as long as you like before you
-start: the warning waits a full minute.
+**1.5 seconds**. The bar fills steadily and the line counts down. If you let go early, nothing happens. You can take as
+long as you like before you start: the warning waits a full minute.
 
 ![Half way through the hold.](img/manual/project-hold-half.png)
 
-**No hold needed.** Turn **DATA** to the right until the bar is full (12 steps, at any speed; turning left empties it).
-Then press **DATA**, **ENTER** or the wide key once. This is also the way with FOCUS (one knob and one button): a press
-alone is CANCEL, turn then press is confirm.
+**No hold needed.** Turn **DATA** to the right until the bar is full (12 steps, at any speed), then press **DATA**,
+**ENTER** or the wide key once. This is also the way with FOCUS (one knob and one button).
 
 ![The bar filled by DATA: one press now confirms.](img/manual/project-turn-full.png)
 
-Anything else closes the warning with nothing done: another key, a pad, an encoder, a tap outside it, or a page key
-(the page then opens as always).
-
-When it is done, the result stays on the screen until you move on: **OK** (F1) and, where it can be taken back,
-**UNDO** (the wide key, or pad 16).
+Anything else closes the warning with nothing done. When it is done, the result stays until you move on: **OK** and,
+where it can be taken back, **UNDO**.
 
 ![Done: the result with OK and UNDO.](img/manual/project-done-new.png)
 
-**Sound.** NEW, LOAD and the clears stop the sequencer first. The notes that sound ring out through their gates, with
-no click. Press **PLAY** to hear the new song.
+**Sound.** NEW, LOAD and the clears stop the sequencer first. The notes ring out through their gates, with no click.
 
-**MOTION CALM.** The bar moves in three still steps and the countdown in half seconds. Nothing on this screen blinks.
+**MOTION CALM.** The bar moves in three still steps and the countdown in half seconds. Nothing blinks.
 
 ![The same warning in MOTION CALM.](img/manual/project-calm-hold-half.png)
 
@@ -2146,16 +2143,15 @@ no click. Press **PLAY** to hear the new song.
 
 ### 14.6 UNDO
 
-UNDO (F6 on the list, or on a result screen) brings back the song from before the last NEW, LOAD, LOAD FACTORY or
-CLEAR ALL. Press it again to go forward (REDO). It is kept in memory: it is gone when the instrument restarts. Replacing a
-slot with SAVE AS cannot be undone.
+UNDO (line 8, F6 on the list, or the result screen) brings back the song from before the last NEW, LOAD, FACTORY DEMO or
+CLEAR ALL. Press it again to go forward (REDO). It is kept in memory: it is gone when the instrument restarts. Replacing
+a slot with SAVE AS cannot be undone.
 
 ### 14.7 Where slots live
 
 | Where you play | Where the slots are |
 |---|---|
-| A DAW (VIBE FM VST) | Inside the DAW project, with the working project, per plugin instance. They are kept when you save the DAW project. They are not DAW parameters. |
+| A DAW (VIBE FM VST) | Inside the DAW project, with the working project, per plugin instance. Kept when you save the DAW project. Not DAW parameters. |
 | The browser | In the browser's storage for the site. |
-| The phone player | On the phone, in this browser. About 7 projects the size of the factory demo fit (that is where the number 7 comes from). A fuller phone says STORE FULL and keeps what it had. DELETE EVERYTHING SAVED in the help sheet deletes the slots too. |
+| The phone player | On the phone, in this browser. About 7 projects the size of the factory demo fit. A fuller phone says STORE FULL and keeps what it had. DELETE EVERYTHING SAVED in the help sheet deletes the slots too. |
 | The VIBE Box | On the card, in `rp/s1a` … `rp/s7b`. Not tried on a Box. |
-

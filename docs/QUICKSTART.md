@@ -59,15 +59,15 @@ Song mode is on in a fresh project. That is why **PLAY** plays the song. A proje
 
 ## Save your song, start a blank one, load it back
 
-1. **SHIFT + F1** on PLAY opens **PROJECT**. **F2 SAVE AS**: tap the letters of a name, then **F6 SAVE**. The strip says `SAVED: SLOT 1 …`.
-2. **F4 NEW**: read the warning, then **hold** the wide key at the bottom (or pad 16) for 1.5 s, or turn **DATA** right until the bar is full and press. A blank song.
-3. **F3 LOAD**, choose slot 1, **F6 LOAD**. Your song is back. (**F6 UNDO** takes back NEW, LOAD or a CLEAR. More: manual chapter 14.)
+1. Tap the **PROJECT** chip above the four values (or **SHIFT + REC**, on any page). Line 2 **SAVE AS**: tap the letters of a name, then **F6 SAVE**. The strip says `SAVED: SLOT 1 …`.
+2. Line 5 **NEW (BLANK)**: read the warning, then **hold** the wide key at the bottom (or pad 16) for 1.5 s, or turn **DATA** right until the bar is full and press. A totally blank project: **INIT** on every track.
+3. Line 3 **LOAD**, choose slot 1, **F6 LOAD**. Your song is back. (Line 8 or **F6 UNDO** takes back NEW, LOAD or a CLEAR. More: manual chapter 14.)
 
 ## Clear every pattern, or every sound
 
-1. **SHIFT + F1** on PLAY, then **F5 CLR PAT** (every note and lock, and the song) or **SHIFT + F5 CLR TRK** (every sound back to the blank kit).
+1. Open **PROJECT** (the chip, or SHIFT + REC). Line 6 **CLEAR ALL PATTERNS** (every note and lock, and the song) or line 7 **CLEAR ALL TRACKS** (every sound back to INIT).
 2. The warning says what goes and what stays. **F1 CANCEL** is one press.
-3. Hold the wide key 1.5 s (or DATA right, then press) to confirm; **F6 UNDO** brings it back.
+3. Hold the wide key 1.5 s (or DATA right, then press) to confirm; **UNDO** brings it back. One track only: **SOUND F6 INIT**, pressed twice.
 
 ## Cheat sheet: the global controls
 
@@ -85,4 +85,4 @@ Song mode is on in a fresh project. That is why **PLAY** plays the song. A proje
 | **OCT − / +** | Keyboard octave −4 to +4 |
 | Pads 1–8 / 9–16 (VIBE FM) | Play / mute tracks 1–8 (default) |
 | **F3 MOTION** on PLAY | FULL or CALM (no moving pictures) |
-| **SHIFT + F1** on PLAY | PROJECT: save, save as, load, new, clear all (a chip `UNSAVED` shows changes not in a slot) |
+| **PROJECT** chip, **SHIFT + REC**, **MENU** | PROJECT on every page: save, save as, load, new, clear all (`PROJECT *` = changes not in a slot) |

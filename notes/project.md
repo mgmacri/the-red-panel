@@ -29,3 +29,33 @@
 
 ## CPU
 Nothing on the audio flow: the bulk copy (about 700 KB) runs in the control flow once per action. Draw max ~3.5 ms in the tour.
+
+## Round 2 (19 Dec 2026, after the owner tried it: "1 reset 2 keep 3 ... a project section would be nice like the digitakt")
+- NEW = the blank project's DATA: `data/factory/new-project.txt` -> `rp/new/head.bin` (factory.py, the normal writer),
+  `rp_factory_new` / `rp_store_files_read(..., "rp/new/", ...)`. `rp_edit_project_blank` (C) is gone. NEW keeps only
+  MOTION and the MIDI mode (the reviewer's exception) and the slots.
+- INIT: `sound INIT` last in `sounds.txt`; `blank.txt`'s kit INIT x 8 (the TEST data keeps its own kit). SOUND F6
+  "TO INIT" (SURE? + UNDO). The caption is "TO INIT", not "INIT": the content guard forbids a sound's name as a C string.
+  PLAY's fallback for a nameless sound became "NO NAME" for the same reason.
+- PROJECT is a page (`RP_PG_PROJECT`), not a SEQ tab; the chip in the legend strip (right edge fixed), SHIFT + REC, MENU.
+  SEQ has four tabs again; `nopads.json` and `gen_shots.py` are main's again.
+- Cost: the chip takes ~72 px of the legend strip; with UNDO SOUND and OCT showing too, a long toast is cut with ".".
+
+## The CPU tail (round 2), measured
+vibe-check's single-run 99.9th percentile of the random run, three runs each, % of a 128-frame block:
+| wasm | run 1 | run 2 | run 3 |
+|---|---|---|---|
+| main (the old firmware) | 21.8 | 24.3 | 28.4 |
+| round 1 | 23.8 | 16.4 | 30.9 |
+| round 2 | 18.6 | 15.8 | 15.5 |
+The same firmware moves between ~11 % and ~30 % from run to run: the machine's noise (other processes, the JIT, timers).
+`tools/perf/fuzz-cpu.mjs` replays the deterministic random run 5 times and keeps each block's least time (the work):
+| wasm | min mean | min 99.9th | min peak |
+|---|---|---|---|
+| main | 5.27 | 7.93 | 13.2 |
+| round 1 | 5.56 | 7.60 | 11.8 |
+| round 2 | 4.37 | 6.63 | 11.3 |
+(earlier the same day: main 7.62 / 8.14, round 1 7.71 / 6.97 / 7.15, a round-1 build the run cannot use PROJECT in 7.63.)
+The random run reaches SAVE (21 store writes, the longest control event, 7 - 10 ms) and the slot list; it never completes
+NEW, LOAD or a CLEAR. None of that is inside `vibe_wasm_audio`, which is all the checker times; with
+`VIBE_PARALLEL_AUDIO` the control flow has no audio deadline. Nothing to fix.

@@ -366,18 +366,6 @@ static void notes_wipe(rp_track_seq *q)              /* a copy nobody plays: no 
   memset(q->lock_val, 0, sizeof q->lock_val);
 }
 
-void rp_edit_project_blank(rp_project *d)
-{
-  rp_pattern blank;
-  rp_pattern_init(&blank);                           /* the empty pattern: data/factory/blank.txt (ADR 0026) */
-  for (int i = 0; i < RP_PATTERNS; i++) d->pat[i] = blank;
-  memset(d->song, 0, sizeof d->song);
-  for (int i = 0; i < RP_SONG_ROWS; i++) d->song[i].repeats = 1;
-  d->song_len = 0; d->song_loop = 0; d->song_mode = 0; d->tempo_per_pattern = 0;   /* an empty song: PLAY loops the pattern */
-  d->mute = 0; d->solo = 0; d->rec = 0;
-  d->bpm = blank.bpm;                                /* the empty pattern's tempo is the blank project's */
-}
-
 void rp_edit_project_clear_notes(rp_project *d)
 {
   for (int i = 0; i < RP_PATTERNS; i++)

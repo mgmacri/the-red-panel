@@ -46,9 +46,10 @@ extern const uint32_t RPC_TRACK[RP_TRACKS];   /* one cap colour per track: blue 
 #define RPL_SOFT_Y    282        /* soft keys: y 282..319, six fields of 80 px */
 
 /* ---- pages ---- */
-enum rp_page_id { RPP_PLAY, RPP_SOUND, RPP_GATE, RPP_MATRIX, RPP_KEYS, RPP_FX, RPP_SEQ, RPP_COUNT };
+enum rp_page_id { RPP_PLAY, RPP_SOUND, RPP_GATE, RPP_MATRIX, RPP_KEYS, RPP_FX, RPP_SEQ, RPP_PROJECT, RPP_COUNT };
 /*   RETURN = PLAY (the start page)   K1 SOUND   K2 GATE (LPG + ENV)   K3 MATRIX (sources + router)   K4 KEYS (Easel keyboard / ARP)
-     K5 FX (SPRING, LEVELER, MIXER)   K6 SEQ (GRID, STEP, PATTERN, SONG, PROJECT) */
+     K5 FX (SPRING, LEVELER, MIXER)   K6 SEQ (GRID, STEP, PATTERN, SONG)
+     PROJECT (no K key; ADR 0028): the PROJECT chip in the legend strip on every page, SHIFT + REC, MENU. BACK returns. */
 typedef struct {
   const char *name;                        /* in the header */
   const char *const *tabs; int ntabs;      /* the tab row (0 = none) */
@@ -63,6 +64,7 @@ typedef struct {
 } rp_page;
 extern const rp_page RP_PG_PLAY, RP_PG_SOUND, RP_PG_GATE, RP_PG_KEYS, RP_PG_FX;   /* UI-CORE: rp_ui_pages.c */
 extern const rp_page RP_PG_MATRIX, RP_PG_SEQ;                                      /* UI-SEQ:  rp_ui_matrix.c, rp_ui_seq.c */
+extern const rp_page RP_PG_PROJECT;                                                /* rp_ui_proj.c (ADR 0028) */
 
 /* ---- shared UI state (control flow) ---- */
 typedef struct {
@@ -134,7 +136,7 @@ void  rpui_focus_item(int item, int x, int y, int w, int h);
    do it. Anything else (another button, an encoder, a pad, a tap) disarms. Before doing it call rpui_undo_save: the key
    then reads UNDO until anything else is done, and pressing it puts the snapshot back (rpui_undo_take returns 1). ---- */
 enum { RPUI_ACT_NONE, RPUI_ACT_TRACK_CLEAR, RPUI_ACT_TRACK_PASTE, RPUI_ACT_PAT_CLEAR, RPUI_ACT_PAT_PASTE, RPUI_ACT_STEP_PASTE,
-       RPUI_ACT_STEP_NOLOCK, RPUI_ACT_SONG_DELETE, RPUI_ACT_ROUTE_CLEAR, RPUI_ACT_ROUTES_CLEAR };
+       RPUI_ACT_STEP_NOLOCK, RPUI_ACT_SONG_DELETE, RPUI_ACT_ROUTE_CLEAR, RPUI_ACT_ROUTES_CLEAR, RPUI_ACT_SOUND_INIT };
 enum { RPUI_UNDO_TRACK, RPUI_UNDO_PATTERN, RPUI_UNDO_SONG, RPUI_UNDO_ROUTES };   /* what a snapshot holds */
 int   rpui_confirm(int act, const char *question);     /* 1 = confirmed: do it now */
 int   rpui_armed(int act);                             /* 1 while armed (the key is lit and reads SURE?) */
@@ -148,6 +150,9 @@ void  rpui_shift_latch(int on);                        /* on < 0: toggle */
 int   rpui_sound_browsing(int track);                  /* 1 = a browse of this track can be undone (the chip shows) */
 int   rpui_sound_undo(void);                           /* the selected track: restore the sound from before browsing, 1 = done */
 int   rpui_sound_edited(int track);                    /* 1 = not the factory sound of its name: the header says EDITED */
+/* INIT SOUND (SOUND page F6, ADR 0028): the track's sound becomes the empty pattern's sound for that track – INIT, from
+   data/factory/blank.txt – as one whole-word copy. The caller asks first (rpui_confirm) and keeps the UNDO (rpui_undo_save). */
+void  rpui_sound_init(int track);
 
 /* ---- WARNING + HOLD TO CONFIRM (rp_ui_hold.c, ADR 0028): the ONE way a project-wide destructive action is confirmed.
    A full-width warning over body, values and legend: the action's name, up to three plain lines (what is lost, what is
@@ -183,14 +188,10 @@ int  rpui_hold_state(void);
 int  rpui_hold_fired(void);                            /* how many times fire() ran since boot */
 float rpui_hold_progress(void);                        /* 0..1: the bar */
 
-/* ---- the PROJECT tab of SEQ (rp_ui_proj.c, ADR 0028): NEW, SAVE, SAVE AS, LOAD, CLEAR ALL PATTERNS / TRACKS, UNDO ---- */
-void rpui_proj_enter(void);
-void rpui_proj_draw(void);                             /* body + four values + soft keys + legend */
-int  rpui_proj_event(const vibe_event *e);
-void rpui_proj_pads(void);
-int  rpui_proj_help(const char *const **rows);
-void rpui_proj_focus(int item);
-void rpui_proj_open(void);                             /* go there: SEQ, tab PROJECT (PLAY's SHIFT + F1, the UNSAVED chip) */
+/* ---- the PROJECT section (rp_ui_proj.c, ADR 0028): a page of its own, on no K key. Opened from EVERY page by the
+   PROJECT chip of the legend strip (tap or FOCUS), SHIFT + REC, or MENU; BACK (F1, RETURN) goes to the page it came from ---- */
+void rpui_proj_open(void);
+void rpui_proj_back(void);
 
 /* ---- widgets (rp_ui.c). All draw with vg_*; those marked (F) also register FOCUS + vibe_led_ring where it applies ---- */
 void rpw_panel(int x, int y, int w, int h, const char *title);          /* a red panel section with a cream rule + title */

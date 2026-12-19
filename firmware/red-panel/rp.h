@@ -442,7 +442,6 @@ uint32_t rp_edit_changes(void);
 void  rp_edit_touch_view(void);                /* [C] RP.view moved (track, FOLLOW, router window): the autosave keeps it, no UNSAVED */
 /* [C] project-wide edits (ADR 0028). They work on a WHOLE project held elsewhere (rp_proj.c's stage) – never on RP
    directly, so the working project is untouched until rp_edit_project_apply hands the finished one over. */
-void  rp_edit_project_blank(rp_project *d);    /* every pattern = the empty pattern (blank data), no song, tempo = blank's; settings of d kept */
 void  rp_edit_project_clear_notes(rp_project *d);   /* every pattern's trigs, locks and lanes go; the song's rows go; kits stay */
 void  rp_edit_project_clear_kits(rp_project *d);    /* every pattern's eight sounds = the empty pattern's kit; notes stay */
 /* RP <- src, as one bulk edit the audio flow never sees half done: every track's seqlock is odd for the whole copy,
@@ -459,6 +458,7 @@ void  rp_factory_sound(int i, rp_sound *out);                      /* [*] sound 
 void  rp_factory_kit(rp_sound kit[RP_TRACKS]);                     /* [*] the empty pattern's kit, from data/factory/blank.txt */
 void  rp_factory_load(void);                                       /* [I] loads the embedded factory project into RP, with the loader that loads a saved one */
 int   rp_factory_read(rp_project *d, int *open);                   /* [C] the same project into d (RP untouched): LOAD's FACTORY row. 0 = ok */
+int   rp_factory_new(rp_project *d);                               /* [C] the blank project (new-project.txt) into d: NEW. 0 = ok */
 
 /* ---- rp_spring.c / rp_comp.c : the two effects --------------------------------------------------------------------- */
 void  rp_spring_init(float sr);                                    /* [I] */

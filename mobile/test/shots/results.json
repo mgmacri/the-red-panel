@@ -34,7 +34,7 @@
   "ok": true,
   "info": {
    "peak": 0.3112,
-   "rms": 0.05173
+   "rms": 0.06284
   }
  },
  {
@@ -54,7 +54,7 @@
   "ok": true,
   "info": {
    "peak": 0.2522,
-   "rms": 0.03844
+   "rms": 0.04101
   }
  },
  {
@@ -66,8 +66,8 @@
   "name": "PLAY: the demo (MOTM FULL) sounds",
   "ok": true,
   "info": {
-   "peak": 0.2809,
-   "rms": 0.09957
+   "peak": 0.2806,
+   "rms": 0.09949
   }
  },
  {
@@ -144,7 +144,7 @@
     "rp/p37.bin"
    ],
    "vsBefore": 0,
-   "vsFactory": 0.1087
+   "vsFactory": 0.1065
   }
  },
  {
@@ -220,6 +220,14 @@
   }
  },
  {
+  "name": "MENU opens PROJECT and MENU again goes back (the header changes and comes back)",
+  "ok": true,
+  "info": {
+   "open": 0.143,
+   "back": 0
+  }
+ },
+ {
   "name": "DELETE EVERYTHING: an early release deletes nothing",
   "ok": true,
   "info": {
@@ -241,7 +249,7 @@
   "name": "status (info)",
   "ok": true,
   "info": {
-   "cpu": 1.5,
+   "cpu": 1.6,
    "underruns": 0,
    "buffer": 2048
   }

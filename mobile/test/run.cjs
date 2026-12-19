@@ -228,7 +228,8 @@ async function startPlayer(page, cdp) {
     // PROJECT (ADR 0028): SAVE AS a slot, NEW by holding the wide key, an early release that does nothing, LOAD after a reload
     const soft = async (f, hold = 90) => tapPt(cdp, await lcdXY(page, f * 80 + 40, 300), hold);   // F1..F6 = 0..5 on the display
     const lcdTap = async (x, y) => tapPt(cdp, await lcdXY(page, x, y), 60);
-    const toProject = async () => { await tapSel(page, cdp, '[data-btn="15"]'); await sleep(250); await lcdTap(427, 54); await sleep(300); };
+    const toProject = async () => { await lcdTap(300, 208); await sleep(300); };      // the PROJECT chip, on any page
+    const line = async (i) => { await tapSel(page, cdp, `.pad[data-pad="${i}"]`); await sleep(250); };   // the list's lines = pads 1-8
     const save = async () => { await page.evaluate(() => window.dispatchEvent(new Event('pagehide'))); await sleep(200); };
     const head = async (name) => page.evaluate((name) => {   // the head file as the firmware wrote it (rp_store.c's layout)
       const v = localStorage.getItem('redpanel-mobile.v1:' + name); if (!v) return null;
@@ -244,7 +245,7 @@ async function startPlayer(page, cdp) {
     const slotFiles = async () => page.evaluate(() => Object.keys(localStorage).filter((k) => /:rp\/s1[ab]\//.test(k)).map((k) => k.slice(19)));
     await toProject();
     await page.screenshot({ path: path.join(OUT, '15-portrait-project.png') });
-    await soft(1); await sleep(250);                                   // SAVE AS
+    await line(1);                                                     // SAVE AS
     await lcdTap(12 + 0 * 24 + 11, 163); await lcdTap(12 + 1 * 24 + 11, 163);   // A, B on the display's keyboard
     await page.screenshot({ path: path.join(OUT, '16-portrait-save-as.png') });
     await soft(5); await sleep(300);                                   // SAVE: slot 1 was empty
@@ -252,7 +253,7 @@ async function startPlayer(page, cdp) {
     await save(); const h0 = await head('rp/head.bin');
     check('SAVE AS writes slot 1 (its files in localStorage) and the project knows it', s1.some((f) => /head\.bin$/.test(f)) && h0 && h0.meta && h0.meta.slot === 1 && h0.meta.name === 'AB' && h0.used > 0,
       { slotFiles: s1.length, head: h0 });
-    await soft(3); await sleep(250);                                   // NEW: the warning
+    await line(4);                                                     // NEW (BLANK): the warning
     await page.screenshot({ path: path.join(OUT, '17-portrait-warn-new.png') });
     let key = await lcdXY(page, 280, 300);
     await touches(cdp, 'touchStart', [key]); await sleep(500); await touches(cdp, 'touchEnd', []); await sleep(200);
@@ -260,7 +261,7 @@ async function startPlayer(page, cdp) {
     await soft(0); await sleep(200);                                   // CANCEL
     await save(); const h1 = await head('rp/head.bin');
     check('hold-to-confirm: an early release (0.5 s) cancels, the project is untouched', h1 && h1.used === h0.used && h1.songLen === h0.songLen, { before: h0, after: h1 });
-    await soft(3); await sleep(250);
+    await line(4);
     key = await lcdXY(page, 280, 300);
     await touches(cdp, 'touchStart', [key]); await sleep(900);
     await page.screenshot({ path: path.join(OUT, '19-portrait-holding.png') });
@@ -269,10 +270,11 @@ async function startPlayer(page, cdp) {
     await soft(0); await sleep(200);                                   // OK
     await save(); const h2 = await head('rp/head.bin');
     check('hold-to-confirm completes: NEW gives a blank project (no pattern in use, no song, no slot)', h2 && h2.used === 0 && h2.songLen === 0 && h2.meta.slot === 0, h2);
+    await page.screenshot({ path: path.join(OUT, '20b-portrait-project-chip.png') });
     await page.reload();
     await startPlayer(page, cdp);
     await toProject();
-    await soft(2); await sleep(300);                                   // LOAD: slot 1 is chosen
+    await line(2);                                                     // LOAD: slot 1 is chosen
     await page.screenshot({ path: path.join(OUT, '21-portrait-load.png') });
     await soft(5); await sleep(400);                                   // nothing unsaved: loads at once
     await save(); const h3 = await head('rp/head.bin');
@@ -283,7 +285,16 @@ async function startPlayer(page, cdp) {
     });
     check('SAVE AS + LOAD round trip survives a reload (slot 1 back, bit for bit)', h3 && h3.used === h0.used && h3.meta.slot === 1 && h3.meta.name === 'AB' && same.n === h0.used && same.equal,
       { head: h3, patterns: same });
-    await tapSel(page, cdp, '[data-btn="16"]'); await sleep(200);     // RETURN to PLAY
+    await tapSel(page, cdp, '[data-btn="16"]'); await sleep(200);     // RETURN: back where it came from (PLAY)
+    await tapSel(page, cdp, '#tabs .t[data-view="knobsView"]'); await sleep(200);   // MENU lives on the KNOBS deck
+    const onPlay = await region(page, 0, 0, 120, 38);
+    await tapSel(page, cdp, '[data-btn="19"]'); await sleep(300);     // MENU: PROJECT
+    const onProj = await region(page, 0, 0, 120, 38);
+    await tapSel(page, cdp, '[data-btn="19"]'); await sleep(300);     // MENU again: back
+    const after = await region(page, 0, 0, 120, 38);
+    check('MENU opens PROJECT and MENU again goes back (the header changes and comes back)', diff(onPlay, onProj) > 0.05 && diff(onPlay, after) < 0.01,
+      { open: +diff(onPlay, onProj).toFixed(3), back: +diff(onPlay, after).toFixed(3) });
+    await tapSel(page, cdp, '#tabs .t[data-view="padsView"]'); await sleep(200);
 
     // DELETE EVERYTHING (the page's own dialog) follows the same rule: CANCEL first, HOLD 1.5 s; an early release does nothing
     await page.click('#infoBtn'); await page.click('#resetBtn'); await sleep(150);

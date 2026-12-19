@@ -608,15 +608,16 @@ int rp_store_slot_read(int slot, rp_project *d, int *open)
   return 0;
 }
 
-int rp_store_files_read(const rp_file *files, int n, rp_project *d, int *open)
+int rp_store_files_read(const rp_file *files, int n, const char *folder, rp_project *d, int *open)
 {
   int cur = 0, r;
   memcpy(d, &RP, sizeof *d);                              /* (before the source is set: rp_pattern_init reads data too) */
   for (int i = 0; i < RP_PATTERNS; i++) rp_pattern_init(&d->pat[i]);
   src_files = files; src_n = n; use_slot(0, 0);
+  if (folder) { int k = 0; for (; folder[k] && k < (int)sizeof pfx - 1; k++) pfx[k] = folder[k]; pfx[k] = 0; }
   r = parse_head(&RP);
   if (!r && load_into(d, 1, &cur)) r = -2;
-  src_files = 0; src_n = 0;
+  src_files = 0; src_n = 0; use_slot(0, 0);
   if (open) *open = cur;
   return r ? RP_SLOT_DAMAGED : 0;
 }

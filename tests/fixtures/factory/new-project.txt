@@ -1,0 +1,43 @@
+# THE RED PANEL – TEST DATA, not factory content (CLAUDE.md rule 1). The blank project of the TEST data (tests/fixtures/
+# factory), as data/factory/new-project.txt is the real one: what PROJECT > NEW gives in the native tests.
+
+tempo 100
+tempo_per_pattern off
+song_mode off
+song_loop off
+metronome off
+mute -
+solo -
+open A01
+view_track 1
+view_follow off
+view_matrix 0 0
+
+# the two effects: the spring silent, the levelling amplifier off, the output at the factory's level
+fx spring_mix 0
+fx spring_decay 0.55
+fx spring_tone 0.5
+fx spring_drip 0.4
+fx comp_peak 0.44
+fx comp_gain 0
+fx comp_mode 0
+fx comp_on 0
+fx master 0.88
+
+# the keyboard
+arp off
+arp_mode 0
+arp_rate 3
+arp_octaves 1
+arp_gate 50
+hold off
+octave 0
+transpose 0
+preset 0
+legato off
+midi_mode OMNI
+motion FULL
+
+# no song: rows 1 .. song_length are played (none)
+song_length 0
+empty_row A01 1

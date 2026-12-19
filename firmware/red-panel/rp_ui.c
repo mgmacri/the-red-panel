@@ -50,7 +50,8 @@
 rp_ui_state UI;
 const uint32_t RPC_TRACK[RP_TRACKS] = { RPC_BLUE, RPC_PANEL_HI, RPC_ORANGE, RPC_YELLOW, RPC_GREEN, RPC_VIOLET, RPC_WHITE, RPC_SILVER };
 
-static const rp_page *const PG[RPP_COUNT] = { &RP_PG_PLAY, &RP_PG_SOUND, &RP_PG_GATE, &RP_PG_MATRIX, &RP_PG_KEYS, &RP_PG_FX, &RP_PG_SEQ };
+static const rp_page *const PG[RPP_COUNT] = { &RP_PG_PLAY, &RP_PG_SOUND, &RP_PG_GATE, &RP_PG_MATRIX, &RP_PG_KEYS, &RP_PG_FX, &RP_PG_SEQ,
+                                              &RP_PG_PROJECT };
 static const char *const KNAME[6] = { "SOUND", "GATE", "MATRIX", "KEYS", "FX", "SEQ" };
 static const int KPAGE[6] = { RPP_SOUND, RPP_GATE, RPP_MATRIX, RPP_KEYS, RPP_FX, RPP_SEQ };
 
@@ -99,7 +100,7 @@ static const char *leg[4];
 #define FO_PAT    202
 #define FO_SHIFT  203
 #define FO_UNDO   204
-#define FO_UNSAVED 205
+#define FO_PROJECT 205
 static float    fo_track, fo_sound, fo_pat;
 
 /* ------------------------------------------------------------------------------------------------------------------ */
@@ -644,6 +645,19 @@ int rpui_sound_undo(void)
   rpui_toast("UNDONE: SOUND AS BEFORE");
   return 1;
 }
+void rpui_sound_init(int track)
+{
+  rp_sound kit[RP_TRACKS];
+  char b[28], n[4];
+  track &= 7;
+  rp_factory_kit(kit);                       /* the empty pattern's kit: INIT on every track (blank.txt) */
+  put_words(rp_snd(track), &kit[track], sizeof(rp_sound));
+  brw[track].on = 0; snd_idx[track] = -1;
+  rp_edit_touch();
+  rpui_app(rpui_app(rpui_app(b, "T"), vg_itoa(track + 1, n)), " IS INIT. AGAIN = UNDO");
+  rpui_toast(b);
+}
+
 static void turn_sound(int steps)
 {
   int t = UI.track, n = rp_factory_sound_count(), i = sound_find(t);
@@ -795,7 +809,7 @@ static int leg_chip(int xr, const char *t, uint32_t ground, uint32_t ink)   /* a
   return x;
 }
 static int shift_chip_x0 = 410;
-static int unsaved_x0 = -1, unsaved_x1 = -1;   /* the UNSAVED chip (touch: opens PROJECT), -1 = not shown */
+static int proj_x0 = -1, proj_x1 = -1;         /* the PROJECT chip (touch: opens / leaves PROJECT) */
 static void draw_legend(void)
 {
   static const char *const KEY[4] = { "A", "B", "DATA", "PUSH" }, *const DEF[4] = { "TRACK", "BROWSE", "PATTERN", 0 };
@@ -815,6 +829,23 @@ static void draw_legend(void)
     vf_button(FO_SHIFT, x, y, w, RPL_LEG_H);
     xr = x - 6;
   }
+  /* PROJECT (ADR 0028): always there, always in the same place – its right edge where the widest SHIFT chip ends – on every page. A tap
+     or FOCUS opens the PROJECT section (on it: goes back). A star and a pencil tip (a word mark and a shape, never only a
+     colour) say the project has changes its slot does not hold. While SHIFT is on it shows its key: REC. */
+  {
+    int sw = vg_text_width("SHIFT LATCH", VG_BOLD) + 26, ch = rp_store_proj_changed(), on = UI.page == RPP_PROJECT;
+    const char *t = UI.shift ? "REC: PROJECT" : ch ? "PROJECT *" : "PROJECT";
+    int w = vg_text_width(t, VG_BOLD) + 22, x1 = 470 - sw - 6;   /* its right edge never moves; it is as wide as its word */
+    x = x1 - w;
+    vg_round(x, y, w, RPL_LEG_H, 3, on ? RPC_CREAM : RPC_PANEL_DK);
+    vg_frame(x, y, w, RPL_LEG_H, 1, RPC_CREAM);
+    if (ch && !UI.shift) vg_tri((float)x + 5, (float)y + 12, (float)x + 8, (float)y + 4, (float)x + 12, (float)y + 8, on ? RPC_BLACK : RPC_CREAM);
+    else { vg_rect(x + 5, y + 5, 8, 7, on ? RPC_BLACK : RPC_CREAM); vg_rect(x + 5, y + 3, 4, 2, on ? RPC_BLACK : RPC_CREAM); }   /* a folder */
+    vg_text(t, x + 16, LEG_TY, VG_BOLD, on ? RPC_BLACK : RPC_CREAM, VG_LEFT);
+    proj_x0 = x; proj_x1 = x1;
+    vf_button(FO_PROJECT, x, y, w, RPL_LEG_H);
+    if (xr > x - 6) xr = x - 6;
+  }
   /* UNDO (B browsed this track's sound): the way back, while the browsed sound is still untouched. Tap or FOCUS press */
   undo_chip_x0 = undo_chip_x1 = -1;
   if (rpui_sound_browsing(UI.track)) {
@@ -825,20 +856,6 @@ static void draw_legend(void)
     vg_text("UNDO SOUND", xr + 15, LEG_TY, VG_BOLD, RPC_BLACK, VG_LEFT);
     undo_chip_x0 = xr; undo_chip_x1 = x1;
     vf_button(FO_UNDO, xr, y, x1 - xr, RPL_LEG_H);
-    xr -= 6;
-  }
-  /* UNSAVED (ADR 0028): the working project has changes its slot does not hold (or it is in no slot and was edited).
-     A lasting chip – a word with a pencil-tip mark, never only a colour – on every page; a tap (or FOCUS) opens PROJECT */
-  unsaved_x0 = unsaved_x1 = -1;
-  if (rp_store_proj_changed()) {
-    int x1 = xr, w = vg_text_width("UNSAVED", VG_BOLD) + 22;
-    xr = x1 - w;
-    vg_round(xr, y, w, RPL_LEG_H, 3, RPC_PANEL_DK);
-    vg_frame(xr, y, w, RPL_LEG_H, 1, RPC_CREAM);
-    vg_tri((float)xr + 4, (float)y + 12, (float)xr + 7, (float)y + 4, (float)xr + 11, (float)y + 8, RPC_CREAM);   /* a pencil tip */
-    vg_text("UNSAVED", xr + 14, LEG_TY, VG_BOLD, RPC_CREAM, VG_LEFT);
-    unsaved_x0 = xr; unsaved_x1 = x1;
-    vf_button(FO_UNSAVED, xr, y, w, RPL_LEG_H);
     xr -= 6;
   }
   if (fill_latched) xr = leg_chip(xr, "FILL ON", RPC_CREAM, RPC_BLACK) - 6;
@@ -853,7 +870,11 @@ static void draw_legend(void)
   /* the toast lies over the legend, never over a value or the header */
   if (toast[0] && (int)(toast_until - rpui_ms()) > 0) {
     vg_round(8, y, xr - 10, RPL_LEG_H, 3, RPC_CREAM);
-    text_fit(toast, 8 + (xr - 10) / 2, LEG_TY, xr - 20, VG_BOLD, VG_SMALL, RPC_BLACK);
+    { char t[sizeof toast]; int n = 0;             /* the chips leave less room: a toast that does not fit ends in "." */
+      for (; toast[n]; n++) t[n] = toast[n];
+      t[n] = 0;
+      while (n > 2 && vg_text_width(t, VG_SMALL) > xr - 20) { t[--n] = 0; t[n - 1] = '.'; }
+      text_fit(t, 8 + (xr - 10) / 2, LEG_TY, xr - 20, VG_BOLD, VG_SMALL, RPC_BLACK); }
     return;
   }
   toast[0] = 0;
@@ -944,8 +965,9 @@ static int global_keys(const vibe_event *e)
     if (y >= RPL_LEG_Y - 2 && y < RPL_LEG_Y + RPL_LEG_H + 2 && undo_chip_x0 >= 0 && x >= undo_chip_x0 - 2 && x < undo_chip_x1 + 2) {
       rpui_sound_undo(); return 1;
     }
-    if (y >= RPL_LEG_Y - 2 && y < RPL_LEG_Y + RPL_LEG_H + 2 && unsaved_x0 >= 0 && x >= unsaved_x0 - 2 && x < unsaved_x1 + 2) {
-      rpui_proj_open(); return 1;
+    if (y >= RPL_LEG_Y - 2 && y < RPL_LEG_Y + RPL_LEG_H + 2 && proj_x0 >= 0 && x >= proj_x0 - 2 && x < proj_x1 + 2) {
+      if (UI.page == RPP_PROJECT) rpui_proj_back(); else rpui_proj_open();
+      return 1;
     }
     return 0;
   }
@@ -953,6 +975,7 @@ static int global_keys(const vibe_event *e)
   if (e->id >= VB_K1 && e->id <= VB_K6) { if (e->down) rpui_goto(KPAGE[e->id - VB_K1]); return 1; }
   switch (e->id) {
     case VB_RETURN:                      /* a held / latched step is let go first (R01: the Box's way out of a LOCK) */
+      if (UI.page == RPP_PROJECT) return 0;             /* PROJECT: back one level, then to the page it came from */
       if (e->down) { if (UI.held_step >= 0) { UI.held_step = -1; rpui_toast("STEP RELEASED"); } else rpui_goto(RPP_PLAY); }
       return 1;
     case VB_LEFT: case VB_RIGHT:
@@ -961,7 +984,11 @@ static int global_keys(const vibe_event *e)
       return 1;
     case VB_PLAY: if (e->down) rp_send(RP_CMD_PLAY, 0, UI.shift ? 1 : 0, 0, 0); return 1;
     case VB_STOP: if (e->down) rp_send(RP_CMD_STOP, 0, 0, 0, 0); return 1;
-    case VB_REC:  if (e->down) { RP.rec = !RP.rec; rpui_toast(RP.rec ? "RECORD ARMED" : "RECORD OFF"); } return 1;
+    case VB_REC:                         /* SHIFT + REC: PROJECT, from every page (ADR 0028); REC alone: record */
+      if (e->down && UI.shift) { rpui_proj_open(); return 1; }
+      if (e->down) { RP.rec = !RP.rec; rpui_toast(RP.rec ? "RECORD ARMED" : "RECORD OFF"); }
+      return 1;
+    case VB_MENU: if (e->down) rpui_proj_open(); return 1;   /* MENU (VIBE FM, controllers): PROJECT too */
     case VB_OCT_DOWN: case VB_OCT_UP:
       if (e->down) {
         char b[16], n[8], *p; int o = RP.keys.octave + (e->id == VB_OCT_UP ? 1 : -1);
@@ -1034,7 +1061,7 @@ static int ui_event(const vibe_event *e)
   else if (r == VF_CHANGED && id == FO_TRACK) rpui_set_track((int)(fo_track + 0.5f));
   else if (r == VF_CHANGED && id == FO_SOUND) browse_to(UI.track, (int)(fo_sound + 0.5f));
   else if (r == VF_PRESS && id == FO_UNDO) rpui_sound_undo();
-  else if (r == VF_PRESS && id == FO_UNSAVED) rpui_proj_open();
+  else if (r == VF_PRESS && id == FO_PROJECT) { if (UI.page == RPP_PROJECT) rpui_proj_back(); else rpui_proj_open(); }
   else if (r == VF_CHANGED && id == FO_PAT) turn_pattern((int)(fo_pat + 0.5f) - pat_base());
   else if ((r == VF_PRESS || r == VF_CHANGED) && id >= RPUI_FO_PAGE && pg->focus) pg->focus(id - RPUI_FO_PAGE);
   if (r != VF_NO) return 1;

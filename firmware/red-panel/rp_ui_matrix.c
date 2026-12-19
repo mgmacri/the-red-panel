@@ -466,7 +466,7 @@ static void mtx_pads(void)
 }
 
 /* HOME (R08): one overview per tab, the VIBE Box's way first (no pads, no ENTER, no < > there). 11 rows at most. */
-#define MF_ROW "SHIFT / FOCUS", "tap SHIFT = latched;  hold DATA pressed 0.6 s"
+#define MF_ROW "SHIFT / FOCUS", "tap = latch; DATA held 0.6 s; SHIFT+REC: PROJECT"
 static const char *const HELP[] = {     /* ROUTER */
   "A / B", "the source (row) / destination (column)",
   "SHIFT + A / B", "track / browse sounds, as on every page",

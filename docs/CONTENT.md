@@ -15,6 +15,7 @@
 | `data/factory/sounds.txt` | The sound library: what the browse offers (SOUND page, encoder B), in this order |
 | `data/factory/blank.txt` | The empty pattern: what every pattern slot that holds nothing starts as, and its kit |
 | `data/factory/project.txt` | A fresh project's settings (tempo, BPM/PAT, song mode, effects, keyboard) and the song rows |
+| `data/factory/new-project.txt` | The **blank project**: what PROJECT › NEW (BLANK) gives. The lines of `project.txt`, no patterns (ADR 0028) |
 | `data/factory/patterns/<slot>.txt` | One file per pattern that holds something: `A01.txt`, `C01.txt` … |
 | `tools/factory/factory.py` | Reads and checks the text, writes it back (export) |
 | `tools/factory/rpfac.c` | The bridge to the firmware: linked with the firmware's own `rp_store.c` |
@@ -74,10 +75,13 @@ bpm 108                 # the tempo stored in the pattern (used while BPM/PAT is
 track 1 length 16 scale 4 sound BONGO LO     # one line per track: its length, speed and kit sound
 ```
 
-`blank.txt` is also what a **blank song** is made of (ADR 0028): SEQ › PROJECT › NEW gives every one of the 64 patterns
-this empty pattern, and its `bpm` becomes the new song's tempo; CLEAR ALL TRACKS puts this kit into every pattern. A
-change here changes what NEW and CLEAR ALL TRACKS give, after the next build. What NEW keeps from the song before it
-(the effects, the keyboard, MOTION, the metronome, the saved slots) is not in this file: ADR 0028 explains why.
+`blank.txt` is also what a **blank project** is made of (ADR 0028): every pattern of a new project is this empty
+pattern, and its kit is **INIT** on every track. CLEAR ALL TRACKS puts this kit into every pattern, and SOUND F6 INIT puts
+one track's sound of it on the selected track. A change here changes all three, after the next build.
+
+**INIT** is the last sound of `sounds.txt`: the init patch, the plainest audible sound (the fundamental alone; no fold,
+wood, series, noise, FM or AM; no route; no spring send; every other value its descriptor's default). It is last so that
+every other sound keeps its place. `test_factory` checks that every value is neutral and that a note on it sounds.
 
 ### 3.3 `project.txt`
 
@@ -95,6 +99,14 @@ change here changes what NEW and CLEAR ALL TRACKS give, after the next build. Wh
 | `song_length 19` | Rows 1 .. 19 are played. Each needs a `row` line |
 | `empty_row A01 1` | What every row that is not listed holds |
 | `row 19 D03 1 mute 2 3 end` | Row 19 plays D03 once with tracks 2 and 3 muted; it is the END |
+
+### 3.3b `new-project.txt`
+
+The blank project: the same lines as `project.txt` (all of them required), and no `patterns/` folder, so every pattern
+is the empty pattern of `blank.txt`. The build writes it with the firmware's own writer as `rp/new/head.bin` in the
+firmware's table (never to a card); PROJECT › NEW loads it with the normal loader. NEW applies every line except `motion`
+and `midi_mode`: those stay the player's (ADR 0028). Shipped: 120 BPM, the spring's mix 0, the levelling amplifier off,
+the output 0.88, the keyboard at its plain settings, song mode, loop and BPM/PAT off, no rows, no mutes, no metronome.
 
 ### 3.4 `patterns/<slot>.txt`
 

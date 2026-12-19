@@ -4,13 +4,13 @@
 >
 > - **What this is.** The requirements for THE RED PANEL, a West Coast synthesiser firmware for the VIBE FM SDK.
 > - **How it is organised.** Milestones > Epics > Features > Stories > Tasks, classified by [`TAXONOMY.md`](TAXONOMY.md).
-> - **Size.** 7 milestones, 26 epics, 89 features, 136 stories, 449 tasks. 201 requirements in section 7,
+> - **Size.** 7 milestones, 26 epics, 89 features, 138 stories, 458 tasks. 204 requirements in section 7,
 >   31 non-functional requirements, 15 constraints (recounted 19 Dec 2026 with `tools/docs/srs_count.py`, after the song
->   slots, NEW, the two big clears and the hold to confirm, F3.3.3, ADR 0028).
+>   slots, NEW, the two big clears and the hold to confirm, F3.3.3, ADR 0028, and again after its addendum: the blank project as data, INIT, the PROJECT section).
 > - **How to use it.** Find your work by ID in section 7. Check the brief in section 10. Open questions for the owner are
 >   in section 11.
-> - **Status.** Version 0.2, 16 Dec 2026, checked against the repository and the gate. 112 of 136 stories and 404 of 449 tasks are `done`, and 4 stories and 20 tasks are `deferred` (recounted 19 Dec 2026 by `tools/docs/srs_count.py` after the song slots and the hold to confirm, F3.3.3, which wait for the owner to try them, OI-45; before that 18 Dec 2026 by script after the owner chose the first drawing's side view with the see-through mouth, S2.4.2.5; before that after the mascot was redrawn a third time, seen from above with a see-through mouth, S2.4.2.4; before that after it was redrawn from above with a pale mouth, S2.4.2.3; before that after it was redrawn as authored data, ADR 0027, F2.4.2; before that by script 17 Dec 2026 after the factory content became data, ADR 0026, F5.1.4; before that after MOTM FULL became the demo, ADR 0025, F1.6.13; before that after the removal of LANTERN, ADR 0024; before that after the acid / MOTM work, F1.6.4, LANTERN, the dark-range pass, MOTM FULL and the 606-style kit, F1.6.5 to F1.6.8, and the noise source, the function generator, their controls and the rebuilt kit, F1.6.9 to F1.6.12); the rest
->   waits for the owner or is listed in section 11. Nobody has listened to the new content (OI-30), and the owner has not yet accepted MOTM FULL as what PLAY plays (OI-39). The factory content is data since 17 Dec 2026, loaded like a saved project (ADR 0026, F5.1.4; OI-40 closed). Gate: 36 of 36 checks on 19 Dec, after the song slots (`tools/test.sh`, with the new `test_slots`, `test_project` and the `project-tour` script; 33 of 33 on 18 Dec, with the content and art guards, the content export, and the mascot's tests `test_art` and `test_art_shipped`; see 7.2). The mascot was redrawn true to life as authored data on 18 Dec (ADR 0027, F2.4.2) and accepted (OI-43); the same day the owner asked for it to be seen from above with a pale mouth (S2.4.2.3), and then to push the view further with nothing behind the open mouth (S2.4.2.4); having seen it, the owner chose to go back to the first drawing's side view with the see-through mouth (S2.4.2.5), which the owner has not yet accepted (OI-44).
+> - **Status.** Version 0.2, 16 Dec 2026, checked against the repository and the gate. 112 of 138 stories and 411 of 458 tasks are `done`, and 4 stories and 20 tasks are `deferred` (recounted 19 Dec 2026 by `tools/docs/srs_count.py` after the song slots and the hold to confirm, F3.3.3, which wait for the owner to try them, OI-45; before that 18 Dec 2026 by script after the owner chose the first drawing's side view with the see-through mouth, S2.4.2.5; before that after the mascot was redrawn a third time, seen from above with a see-through mouth, S2.4.2.4; before that after it was redrawn from above with a pale mouth, S2.4.2.3; before that after it was redrawn as authored data, ADR 0027, F2.4.2; before that by script 17 Dec 2026 after the factory content became data, ADR 0026, F5.1.4; before that after MOTM FULL became the demo, ADR 0025, F1.6.13; before that after the removal of LANTERN, ADR 0024; before that after the acid / MOTM work, F1.6.4, LANTERN, the dark-range pass, MOTM FULL and the 606-style kit, F1.6.5 to F1.6.8, and the noise source, the function generator, their controls and the rebuilt kit, F1.6.9 to F1.6.12); the rest
+>   waits for the owner or is listed in section 11. Nobody has listened to the new content (OI-30), and the owner has not yet accepted MOTM FULL as what PLAY plays (OI-39). The factory content is data since 17 Dec 2026, loaded like a saved project (ADR 0026, F5.1.4; OI-40 closed). Gate: 36 of 36 checks on 19 Dec, after the song slots and again after the PROJECT section and INIT (`tools/test.sh`, with the new `test_slots`, `test_project` and the `project-tour` script; 33 of 33 on 18 Dec, with the content and art guards, the content export, and the mascot's tests `test_art` and `test_art_shipped`; see 7.2). The mascot was redrawn true to life as authored data on 18 Dec (ADR 0027, F2.4.2) and accepted (OI-43); the same day the owner asked for it to be seen from above with a pale mouth (S2.4.2.3), and then to push the view further with nothing behind the open mouth (S2.4.2.4); having seen it, the owner chose to go back to the first drawing's side view with the see-through mouth (S2.4.2.5), which the owner has not yet accepted (OI-44).
 
 | | |
 |---|---|
@@ -187,7 +187,7 @@ A dagger (†) marks a number that this SRS set as a target. All other numbers c
 
 ### 7.2 Status roll-up
 
-Counted by script from the tables in this document, first on 16 Dec 2026 and again on 17 Dec 2026 after features F1.6.4 to F1.6.12 and story S5.3.1.2 (the task and story status cells; the 16 Dec table had one M5 task counted as ready that the cell says is done, corrected now). Added on 17 Dec: four features, 12 stories, 36 tasks (F1.6.5 to F1.6.8 and S5.3.1.2), 14 requirements; then four features, 10 stories, 29 tasks and 15 requirements (F1.6.9 to F1.6.12, the noise source, the function generator, their controls and the rebuilt kit). Changed on 17 Dec, recounted: LANTERN removed at the owner's request (ADR 0024), so feature F1.6.5, its 3 stories and its 9 tasks are `deferred`; two tasks added (T1.6.7.3.e, T5.3.1.2.e). Changed again on 17 Dec, recounted by script: MOTM FULL became the demo (ADR 0025), so feature F1.6.13 adds one story and six tasks, and four tasks that wrote the removed demo patterns are `deferred` (T1.6.3.1.d, T1.6.3.2.c, T1.6.3.2.e, T1.6.4.4.b). Changed again on 17 Dec, recounted by script: the factory content became data (ADR 0026), so feature F5.1.4 adds two stories (`done`), 13 tasks (`done`) and four requirements (REQ-PLATFORM-024 to 027), section 8 adds NFR-MAINT-001 to 003, and T1.6.13.1.f is `done`. Changed on 18 Dec: T1.6.7.2.d (the velocity refit of MOTM FULL, at the owner's request) added, `done`. Changed again on 18 Dec, recounted: the mascot was redrawn as authored data at the owner's request (ADR 0027), so feature F2.4.2 adds two stories (S2.4.2.1 `in progress` until the owner accepts the drawing, OI-43; S2.4.2.2 `done`), 11 tasks (10 `done`, 1 `ready`) and three requirements (REQ-ART-004 to 006). Changed again on 18 Dec, recounted by script: the owner accepted the mascot (OI-43, T2.4.2.1.f `done`, S2.4.2.1 `done`) and asked for it to be seen from above with a pale mouth, so story S2.4.2.3 adds 7 tasks (6 `done`, 1 `ready`) and one requirement (REQ-ART-007); F2.4.2 stays `in progress` until the owner accepts it (OI-44). Changed again on 18 Dec, recounted by script: the owner looked at the second drawing and named changes ("Push it further and make it so there's no background where the mouth opens"), so T2.4.2.3.g and S2.4.2.3 are `done` and story S2.4.2.4 adds 8 tasks (7 `done`, 1 `ready`) and one requirement (REQ-ART-008); OI-44 now covers the third drawing. Changed again on 18 Dec, recounted by script: offered "Go back to the first drawing, optionally with the see-through mouth", the owner chose it, so T2.4.2.4.h and S2.4.2.4 are `done`, REQ-ART-007 (the view from above) is `deferred`, and story S2.4.2.5 adds 8 tasks (7 `done`, 1 `ready`) and one requirement (REQ-ART-009); OI-44 now covers this fourth drawing. Epic E1.6 stays `in progress`. Changed on 19 Dec 2026, recounted with `tools/docs/srs_count.py` (it reads the status cells of every story and task table and derives features, epics and milestones by the rule below): the owner asked for a blank song, a Digitakt-like save flow and two big clears with a warning and a hold to confirm (B22, ADR 0028), so feature F3.3.3 adds four stories (`in progress`, awaiting the owner, OI-45), 17 tasks (13 `done`, 4 `ready` for the owner) and ten requirements (REQ-SEQ-025 to 029, REQ-PLATFORM-028 and 029, REQ-UI-034 to 036); M3 and E3.3 are `in progress` again until the owner accepts them. The script also found the 18 Dec table one task behind its cells (M2: 1 `ready`, 90 `done`; corrected). Epics, features and milestones have no status cell of their own: their status is derived from their stories (rule below).
+Counted by script from the tables in this document, first on 16 Dec 2026 and again on 17 Dec 2026 after features F1.6.4 to F1.6.12 and story S5.3.1.2 (the task and story status cells; the 16 Dec table had one M5 task counted as ready that the cell says is done, corrected now). Added on 17 Dec: four features, 12 stories, 36 tasks (F1.6.5 to F1.6.8 and S5.3.1.2), 14 requirements; then four features, 10 stories, 29 tasks and 15 requirements (F1.6.9 to F1.6.12, the noise source, the function generator, their controls and the rebuilt kit). Changed on 17 Dec, recounted: LANTERN removed at the owner's request (ADR 0024), so feature F1.6.5, its 3 stories and its 9 tasks are `deferred`; two tasks added (T1.6.7.3.e, T5.3.1.2.e). Changed again on 17 Dec, recounted by script: MOTM FULL became the demo (ADR 0025), so feature F1.6.13 adds one story and six tasks, and four tasks that wrote the removed demo patterns are `deferred` (T1.6.3.1.d, T1.6.3.2.c, T1.6.3.2.e, T1.6.4.4.b). Changed again on 17 Dec, recounted by script: the factory content became data (ADR 0026), so feature F5.1.4 adds two stories (`done`), 13 tasks (`done`) and four requirements (REQ-PLATFORM-024 to 027), section 8 adds NFR-MAINT-001 to 003, and T1.6.13.1.f is `done`. Changed on 18 Dec: T1.6.7.2.d (the velocity refit of MOTM FULL, at the owner's request) added, `done`. Changed again on 18 Dec, recounted: the mascot was redrawn as authored data at the owner's request (ADR 0027), so feature F2.4.2 adds two stories (S2.4.2.1 `in progress` until the owner accepts the drawing, OI-43; S2.4.2.2 `done`), 11 tasks (10 `done`, 1 `ready`) and three requirements (REQ-ART-004 to 006). Changed again on 18 Dec, recounted by script: the owner accepted the mascot (OI-43, T2.4.2.1.f `done`, S2.4.2.1 `done`) and asked for it to be seen from above with a pale mouth, so story S2.4.2.3 adds 7 tasks (6 `done`, 1 `ready`) and one requirement (REQ-ART-007); F2.4.2 stays `in progress` until the owner accepts it (OI-44). Changed again on 18 Dec, recounted by script: the owner looked at the second drawing and named changes ("Push it further and make it so there's no background where the mouth opens"), so T2.4.2.3.g and S2.4.2.3 are `done` and story S2.4.2.4 adds 8 tasks (7 `done`, 1 `ready`) and one requirement (REQ-ART-008); OI-44 now covers the third drawing. Changed again on 18 Dec, recounted by script: offered "Go back to the first drawing, optionally with the see-through mouth", the owner chose it, so T2.4.2.4.h and S2.4.2.4 are `done`, REQ-ART-007 (the view from above) is `deferred`, and story S2.4.2.5 adds 8 tasks (7 `done`, 1 `ready`) and one requirement (REQ-ART-009); OI-44 now covers this fourth drawing. Epic E1.6 stays `in progress`. Changed on 19 Dec 2026, recounted with `tools/docs/srs_count.py` (it reads the status cells of every story and task table and derives features, epics and milestones by the rule below): the owner asked for a blank song, a Digitakt-like save flow and two big clears with a warning and a hold to confirm (B22, ADR 0028), so feature F3.3.3 adds four stories (`in progress`, awaiting the owner, OI-45), 17 tasks (13 `done`, 4 `ready` for the owner) and ten requirements (REQ-SEQ-025 to 029, REQ-PLATFORM-028 and 029, REQ-UI-034 to 036); M3 and E3.3 are `in progress` again until the owner accepts them. Changed again on 19 Dec, recounted with the script: the owner tried it and answered (B23), so stories S3.3.3.5 (INIT) and S3.3.3.6 (the PROJECT section) add 9 tasks (7 `done`, 2 `ready` for the owner) and three requirements (REQ-SEQ-030, REQ-UI-037, REQ-UI-038); REQ-SEQ-025 and 027 changed. The script also found the 18 Dec table one task behind its cells (M2: 1 `ready`, 90 `done`; corrected). Epics, features and milestones have no status cell of their own: their status is derived from their stories (rule below).
 
 **Tasks by milestone.**
 
@@ -196,11 +196,11 @@ Counted by script from the tables in this document, first on 16 Dec 2026 and aga
 | M0 | 0 | 3 | 0 | 32 | 0 | 35 |
 | M1 | 0 | 8 | 0 | 136 | 13 | 157 |
 | M2 | 0 | 1 | 1 | 90 | 0 | 92 |
-| M3 | 0 | 4 | 0 | 71 | 1 | 76 |
+| M3 | 0 | 6 | 0 | 78 | 1 | 85 |
 | M4 | 0 | 0 | 0 | 18 | 0 | 18 |
 | M5 | 0 | 8 | 0 | 56 | 3 | 67 |
 | M6 | 0 | 0 | 0 | 1 | 3 | 4 |
-| **All** | 0 | 24 | 1 | 404 | 20 | 449 |
+| **All** | 0 | 26 | 1 | 411 | 20 | 458 |
 
 **All levels.**
 
@@ -209,8 +209,8 @@ Counted by script from the tables in this document, first on 16 Dec 2026 and aga
 | Milestones | 0 | 0 | 5 | 2 | 0 | 7 |
 | Epics | 0 | 0 | 10 | 16 | 0 | 26 |
 | Features | 0 | 2 | 15 | 70 | 2 | 89 |
-| Stories | 0 | 2 | 18 | 112 | 4 | 136 |
-| Tasks | 0 | 24 | 1 | 404 | 20 | 449 |
+| Stories | 0 | 2 | 20 | 112 | 4 | 138 |
+| Tasks | 0 | 26 | 1 | 411 | 20 | 458 |
 
 **How the statuses are decided.**
 
@@ -3862,7 +3862,7 @@ Added 19 Dec 2026 at the owner's request (B22, ADR 0028). The owner says "song" 
 
 **Requirements.**
 
-- **REQ-SEQ-025** (functional, Must, unit test): SEQ shall have a PROJECT tab, reached from PLAY with SHIFT + F1 (the caption says PROJECT while SHIFT is on) or K6 and the tab, offering SAVE (into the project's own slot), SAVE AS (a slot 1 to `RP_SLOTS` and a name of up to 12 characters, typed with encoders, DATA, pads or by touch), LOAD (a slot, or the factory demo) and UNDO.
+- **REQ-SEQ-025** (functional, Must, unit test; changed 19 Dec 2026, ADR 0028 addendum: a section, not a SEQ tab, REQ-UI-038): A PROJECT section shall offer SAVE (into the project's own slot), SAVE AS (a slot 1 to `RP_SLOTS` and a name of up to 12 characters, typed with encoders, DATA, pads or by touch), LOAD (a slot, or the factory demo) and UNDO.
 - **REQ-SEQ-026** (functional, Must, unit test): The number of slots shall be a named constant derived from the tightest store the instrument runs on (`RP_SLOTS` = 7, the phone player's localStorage; derivation in `rp.h` and ADR 0028).
 - **REQ-PLATFORM-028** (reliability, Must, unit test): A slot shall hold the same files as the working project (head + used patterns, the same versioned frames and loader). A save shall write the slot's other side and delete the old copy only when the new one is complete, so a full store, a failed write, a damaged or a newer slot never changes the working project or the slot's previous copy, and says so in words.
 - **REQ-PLATFORM-029** (usability, Must, unit test): The working project shall keep its slot, its name and whether it changed since that slot (a META block appended to the head; a head from before it loads as a project in no slot); the legend strip shall show a lasting UNSAVED chip (a word and a mark, never only a colour) while it has changes its slot does not hold. Moving the view (track, FOLLOW) is not a change.
@@ -3893,7 +3893,7 @@ Then slot 1's patterns are the working project's, byte for byte
 |---|---|---|---|---|---|
 | T3.3.3.1.a | Slots in `rp_store.c`: two sides per slot, the META block, check every file before a load, `RP_SLOTS` from the measured budget | PLATFORM | PLATFORM | unit test | done |
 | T3.3.3.1.b | `rp_proj.c`: LOAD / LOAD FACTORY / SAVE / SAVE AS; the project handed over in one bulk edit | SEQ | SEQ | unit test | done |
-| T3.3.3.1.c | The PROJECT tab: the list, SAVE AS with the name editor (encoders, DATA, pads, touch), LOAD with names and EMPTY / DAMAGED | UI | UI-SEQ | scripted wasmtest | done |
+| T3.3.3.1.c | The PROJECT list (first a SEQ tab, now a section, S3.3.3.6), SAVE AS with the name editor (encoders, DATA, pads, touch), LOAD with names and EMPTY / DAMAGED | UI | UI-SEQ | scripted wasmtest | done |
 | T3.3.3.1.d | The UNSAVED chip (legend strip, tap or FOCUS opens PROJECT) | UI | UI-CORE | unit test | done |
 | T3.3.3.1.e | The phone player: a refused localStorage write reaches the firmware as a failed write; the help text | PLATFORM | PLATFORM | scripted wasmtest | done |
 | T3.3.3.1.f | The owner tries SAVE, SAVE AS and LOAD and accepts them (`CLAUDE.md` rule 3) | SEQ | OWNER | demo | ready |
@@ -3908,7 +3908,7 @@ Then slot 1's patterns are the working project's, byte for byte
 
 **Requirements.**
 
-- **REQ-SEQ-027** (functional, Must, unit test): NEW shall give every pattern the empty pattern of the blank data (`data/factory/blank.txt`, through the normal loader), no song rows, song mode and tempo-per-pattern off, the blank data's tempo, no mutes; it shall keep the effects, the keyboard settings, MOTION, the metronome and the saved slots. It asks first (REQ-UI-034) and UNDO brings the old project back.
+- **REQ-SEQ-027** (functional, Must, unit test; changed 19 Dec 2026 at the owner's answer "1 reset", ADR 0028 addendum): NEW shall load the blank project from data (`data/factory/new-project.txt`, built by the firmware's own writer into `rp/new/head.bin`, read by the normal loader): every pattern the empty pattern of `blank.txt` (INIT on all 8 tracks, no trigs, no locks), no song, the effects, keyboard, mutes, metronome and tempo of the file. It shall keep only MOTION and the MIDI mode (the player's set-up; the reviewer's exception, open to the owner) and the saved slots. No C code sets the blank values. It asks first (REQ-UI-034) and UNDO brings the old project back.
 
 **Also verifies.** NFR-A11Y-012, NFR-MAINT-001
 
@@ -3926,7 +3926,8 @@ Then all 64 patterns equal the blank data's empty pattern, the song is empty and
 
 | Task | What | Domain | Owner | Verification | Status |
 |---|---|---|---|---|---|
-| T3.3.3.2.a | `rp_edit_project_blank` from the blank data; what NEW keeps, decided and written in ADR 0028 | SEQ | SEQ | unit test | done |
+| T3.3.3.2.a | `rp_edit_project_blank` from the blank data; what NEW keeps, decided and written in ADR 0028 (replaced by T3.3.3.2.d) | SEQ | SEQ | unit test | done |
+| T3.3.3.2.d | The blank project as data: `new-project.txt` -> `rp/new/head.bin` (factory.py, the normal writer), `rp_factory_new`; the C path removed; NEW = that data byte for byte but MOTION / MIDI mode (`test_slots`) | SEQ | SEQ | unit test | done |
 | T3.3.3.2.b | NEW in the PROJECT tab through the warning | UI | UI-SEQ | scripted wasmtest | done |
 | T3.3.3.2.c | The owner tries NEW and accepts what it keeps | SEQ | OWNER | demo | ready |
 
@@ -3941,7 +3942,7 @@ Then all 64 patterns equal the blank data's empty pattern, the song is empty and
 **Requirements.**
 
 - **REQ-SEQ-028** (functional, Should, unit test): CLEAR ALL PATTERNS shall erase every trig, every lock and every lock lane in all 64 patterns, and the song's rows (a song of empty patterns would play silence); it shall keep every kit, every length, speed, swing, pattern tempo and name, the effects, the mutes and the slots.
-- **REQ-SEQ-029** (functional, Should, unit test): CLEAR ALL TRACKS shall set every track's sound in all 64 patterns to the blank data's kit (the kit lives in the pattern, ADR 0004); it shall keep every trig and lock, the song, the tempos, the effects and the slots. The smaller clears (track, pattern) stay as they are (ADR 0019).
+- **REQ-SEQ-029** (functional, Should, unit test): CLEAR ALL TRACKS shall set every track's sound in all 64 patterns to the blank data's kit (INIT on every track since 19 Dec 2026) (the kit lives in the pattern, ADR 0004); it shall keep every trig and lock, the song, the tempos, the effects and the slots. The smaller clears (track, pattern) stay as they are (ADR 0019).
 
 **Also verifies.** NFR-A11Y-012
 
@@ -4006,6 +4007,77 @@ Then no confirm completes
 | T3.3.3.4.c | Fuzz safety measured on the vibe-check mix | QA | UI-CORE | unit test | done |
 | T3.3.3.4.d | The phone player's DELETE EVERYTHING follows the same rule (CANCEL first, hold 1.5 s, or tick + DELETE) | UI | PLATFORM | scripted wasmtest | done |
 | T3.3.3.4.e | The owner tries the hold on a device and accepts the 1.5 s and the texts | UI | OWNER | demo | ready |
+
+###### S3.3.3.5 · An init sound
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| SEQ | functional | Must | M | unit test | in progress |
+
+**Story.** As a player, I want one plain sound to start from, like a synth's init patch, on every track of a new project and one key away for one track, so that "blank" really is blank.
+
+**Requirements.**
+
+- **REQ-SEQ-030** (functional, Must, unit test): The library shall hold INIT, defined in data (`sounds.txt`, its last sound): the fundamental alone; fold, wood, series, noise, FM, AM, resonance, gate level, porta, send, scan mix 0; no route; every other parameter its descriptor's default. The empty pattern's kit (`blank.txt`) shall be INIT on every track. A note on INIT shall be audible, below full scale and without DC.
+- **REQ-UI-037** (functional, Should, unit test): SOUND F6 INIT shall put the empty pattern's sound for the selected track (INIT) on it, with SURE? and UNDO on the same key (ADR 0019); B browses to INIT at the end of the list.
+
+**Also verifies.** NFR-A11Y-012, NFR-MAINT-001
+
+**Acceptance criteria.**
+
+```gherkin
+Given the factory data
+Then INIT is the last sound, every value is neutral (none listed), the empty pattern's kit is INIT x 8
+When a note plays on INIT
+Then its peak is above -24 dBFS, no sample is at full scale, and its DC is below -40 dB
+Given the SOUND page
+When I press F6 twice
+Then the track's sound is INIT; a third press brings the old sound back
+```
+
+**Evidence (19 Dec 2026).** `test_factory` `test_init` (peak −9.2 dBFS, DC −72 dB, no clip, no non-neutral value); `test_content` (re-pinned; the 29 other sounds checked against the old pin); `test_project` `test_init_sound`; tour pictures p15, p26, p27. Not yet heard by the owner (OI-45).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T3.3.3.5.a | INIT in `sounds.txt` (last), `blank.txt`'s kit INIT x 8, the TEST data's INIT | SEQ | VOICE | unit test | done |
+| T3.3.3.5.b | `test_init`: neutral values listed, audible, no clip, no DC | QA | VOICE | unit test | done |
+| T3.3.3.5.c | SOUND F6 INIT with SURE? / UNDO (`rpui_sound_init`) | UI | UI-CORE | unit test | done |
+| T3.3.3.5.d | The owner listens to INIT and accepts it as the blank sound | SEQ | OWNER | listening test | ready |
+
+###### S3.3.3.6 · A PROJECT section I can find from anywhere
+
+| Domain | Type | Priority | Risk | Verification | Status |
+|---|---|---|---|---|---|
+| UI | usability | Must | M | unit test | in progress |
+
+**Story.** As a player, I want the project functions in one obvious place that every page shows me, like the Digitakt's project menu, so that I never have to remember where they live ("a bit unclear where that function lives").
+
+**Requirements.**
+
+- **REQ-UI-038** (usability, Must, unit test): PROJECT shall be a full-screen section of its own (not a SEQ tab; SEQ keeps four tabs), opened from every page the same way: a PROJECT chip always in the same place of the legend strip (tap or FOCUS; a star and a pencil tip when unsaved), SHIFT + REC (shown on the chip while SHIFT is held; in HOME), and MENU. It shall show the project's name, slot and state at the top and one plainly described line per action (SAVE, SAVE AS, LOAD, FACTORY DEMO, NEW (BLANK), CLEAR ALL PATTERNS, CLEAR ALL TRACKS, UNDO / REDO), opened by DATA + press, F keys, pads 1-8, touch and FOCUS, and a BACK to the page the player came from.
+
+**Also verifies.** NFR-A11Y-001, NFR-A11Y-004, NFR-A11Y-005, NFR-A11Y-008, NFR-A11Y-009
+
+**Acceptance criteria.**
+
+```gherkin
+Given any page, and every SEQ tab
+Then the PROJECT chip is drawn in the same place, and reads REC: PROJECT while SHIFT is held
+When I press SHIFT + REC, MENU, or tap the chip
+Then PROJECT opens without arming REC, and F1 BACK or RETURN returns to that page
+Given the PROJECT list
+When I choose a line by DATA, encoder 1, F2 / F3, a pad, a tap or FOCUS, and open it
+Then it opens that action
+```
+
+**Evidence (19 Dec 2026).** `test_project` `test_entry` (7 pages, the four SEQ tabs: chip, SHIFT + REC, F1 BACK, the chip twice, MENU, RETURN), `test_list_paths`; `project-tour.json` (p01 - p04, p25); `mobile/test/run.cjs` (the chip by touch, MENU). Not yet tried by the owner (OI-45).
+
+| Task | What | Domain | Owner | Verification | Status |
+|---|---|---|---|---|---|
+| T3.3.3.6.a | `RP_PG_PROJECT`: the list with descriptions, the top line, BACK to the page it came from; the SEQ tab removed (four tabs, `nopads.json` and the manual's shots restored) | UI | UI-SEQ | unit test | done |
+| T3.3.3.6.b | The chip in the legend strip, SHIFT + REC, MENU, the HOME rows | UI | UI-CORE | unit test | done |
+| T3.3.3.6.c | The CPU tail measured: `tools/perf/fuzz-cpu.mjs` (per-block minimum over runs); no work on the audio path | QA | INTEGRATOR | unit test | done |
+| T3.3.3.6.d | The owner finds PROJECT and accepts the section | UI | OWNER | demo | ready |
 
 #### E3.4 · Sequencer UI
 
@@ -5309,6 +5381,7 @@ Each line of the owner's brief, the requirements that answer it, the stories tha
 | **B20** | "Strip all that shit out I don't like the song as a demo motm is the new demo" (added 17 Dec 2026; the owner's words): MOTM FULL is the only demo and plays on PLAY | REQ-PLATFORM-008, REQ-QA-017 | S1.6.13.1 | unit test, scripted wasmtest, inspection, listening test | `test_factory`, `test_voice`, the fixtures; `tools/test.sh` ALL PASSED; ADR 0025. The owner has not yet listened (OI-39). | in progress, owner |
 | **B21** | "There's no excuse for hardcoded content" (added 17 Dec 2026; the owner's words, `CLAUDE.md` rule 1): content and configuration are data, loaded like a saved project; tests use their own data | REQ-PLATFORM-024, REQ-PLATFORM-025, REQ-PLATFORM-026, REQ-PLATFORM-027, NFR-MAINT-001, NFR-MAINT-002, NFR-MAINT-003 | S5.1.4.1, S5.1.4.2 | unit test, scripted wasmtest, inspection | `test_content`, the content guard and the content export in `tools/test.sh` ALL PASSED; bit-identical to `8ccd626`; ADR 0026. Left: OI-41, OI-42. | done |
 | **B22** | "Make it easy to initialize a blank song, add a save current song flow like the digitakt. Separately, make it easy to clear all patterns and tracks in current song both with warning and a hold to confirm button" (added 19 Dec 2026; the owner's words; "song" = the whole project) | REQ-SEQ-025, REQ-SEQ-026, REQ-SEQ-027, REQ-SEQ-028, REQ-SEQ-029, REQ-PLATFORM-028, REQ-PLATFORM-029, REQ-UI-034, REQ-UI-035, REQ-UI-036, NFR-A11Y-011, NFR-A11Y-012 | S3.3.3.1, S3.3.3.2, S3.3.3.3, S3.3.3.4 | unit test, scripted wasmtest | `test_slots`, `test_project`, `test_store`, `project-tour.json`, `mobile/test/run.cjs`; ADR 0028. The owner has not yet tried it (OI-45). | in progress, owner |
+| **B23** | "1 reset 2 keep 3 make it so there is the equivalent of an init patch it should be totally blank for a new project a bit unclear where that function lives a project section would be nice like the digitakt" (added 19 Dec 2026; the owner's words, after trying the first build) | REQ-SEQ-027, REQ-SEQ-030, REQ-UI-037, REQ-UI-038 | S3.3.3.2, S3.3.3.5, S3.3.3.6 | unit test, scripted wasmtest | `test_slots`, `test_factory` `test_init`, `test_project`, `test_content`, `project-tour.json`, `mobile/test/run.cjs`; ADR 0028 addendum. The owner has not yet tried it (OI-45). | in progress, owner |
 
 ## 11. Open issues and validation
 
@@ -5353,7 +5426,7 @@ Things the swarm cannot close alone. The first table is open (16 Dec 2026, 23 is
 | OI-42 | **Values still in code that may be configuration.** (a) A new trig's note, velocity and length (60, 100, 4) in `rp_edit.c`; (b) the arpeggiator's fixed velocity (0.8) in `rp_keys.c`; (c) each parameter's `.def` in `rp_params.c` / `rp_fx_params.c` (the DAW's reset value and the value a parameter appended later loads with, ADR 0012; one comment there still says "demo"); (d) `rp.h` still describes `rp_factory_load()` and `rp_pattern_init()` as building content (not changed: `rp.h` is the contract). | Each may be editing behaviour or protocol rather than content; the owner rules what is content (`CLAUDE.md` rule 1). | Decide per item; move what is content into `data/factory` (a new line in `blank.txt` or `project.txt`), correct the `rp.h` comments. | Owner decides; SEQ, VOICE, integrator | ADR 0026, `docs/CONTENT.md` |
 | OI-43 | **CLOSED 18 Dec 2026 – the owner looked at the new mascot and accepted it, and asked for the mouth to open all the way.** The mouth is now scaled (`rpui_mouth`, `RPUI_GAPE_PANEL` 0.50, `RPUI_GAPE_HEADER` 0.25 in rp_ui.h) so loud notes reach the full gape; in MOTION CALM the playing pose is the full gape, held still. Was: **Accept the new mascot.** At the owner's request (18 Dec 2026, "more true to life and gritty") the cartoon was replaced by a three-quarter view of a hissing opossum in rough ink, drawn as data (ADR 0027), in the header (32 px), on the PLAY panel (88 px) and in the icon. Not derived from the reference photograph. Known shortfalls: at 32 px the teeth are a dotted row and the eye one dark dash; at 88 px the fur reads partly as noise, the lower jaw is shortened to keep the LPG label clear; in the shipping UI the mood reached 0.6 (panel) and 0.3 (header) at most in our runs, so the full gape is rarely seen. | `CLAUDE.md` rule 3: what a user meets by default is done only when the owner accepts it. | Look at `art/preview/mascot-sweep.png`, `mascot-in-ui.png`, `icon-240.png`, `before-after.png`; accept, or name changes (the drawings are text in `data/art/possum/`). Also say whether the mood should reach the full gape more often (a UI mapping, not the art). | Owner | S2.4.2.1, ADR 0027 |
 | OI-44 | **CLOSED 18 Dec 2026 – the owner looked at the fourth drawing (the first drawing's side view with the see-through mouth) and accepted it.** Was: **Accept the fourth drawing of the mascot.** After an isometric view without the dark red patch (S2.4.2.3) and a view clearly from above with nothing behind the open mouth (S2.4.2.4: "Push it further and make it so there's no background where the mouth opens I want to see inside the mouth if you can't do no background then match the red"), the owner was offered "Go back to the first drawing, optionally with the see-through mouth" and chose it (18 Dec 2026). The fourth drawing, at 32 px, 88 px and in the icon (ADR 0027, third addendum): the first drawing, side view facing left, unchanged except the mouth: no dark red; the gap between the jaws see-through (the panel shows); small teeth with a canine on both jaws, a pink gum on each, the tongue on the lower jaw, a thin cheek strip at the hinge. The red-fill fallback was not needed. Known shortfalls: at 88 px the lower teeth are 2 to 3 pixels each, more a white edge than separate teeth; at 32 px the upper teeth merge into a white edge at the full gape; the closed mouth shows pink dashes (as in the first drawing); the "mouth colours grow" check passes only after tuning and is fragile for this drawing. | `CLAUDE.md` rule 3: what a user meets by default is done only when the owner accepts it. | Look at `art/preview/mascot-sweep.png`, `mascot-in-ui.png`, `icon-240.png`, `before-after.png` (the first drawing beside this one) and `mouth-proof.png` (the gap on green); accept, or name changes (the drawings are text in `data/art/possum/`). | Owner | S2.4.2.5, S2.4.2.4, S2.4.2.3, ADR 0027 |
-| OI-45 | **Try and accept the PROJECT flows (ADR 0028).** NEW, SAVE, SAVE AS with the name editor, LOAD, CLEAR ALL PATTERNS, CLEAR ALL TRACKS, UNDO, the UNSAVED chip, and the warning with its 1.5 s hold, built 19 Dec 2026 and tested (`test_slots`, `test_project`, the phone player's test), not yet used by the owner. Choices the owner meets by default and may change: what NEW keeps (effects, keyboard, MOTION, metronome), CLEAR ALL PATTERNS also empties the song, CLEAR ALL TRACKS acts on all 64 patterns, 7 slots, 1.5 s, the wide key F2 - F6, the texts. | `CLAUDE.md` rule 3: nothing is a default until the owner has used it and accepted it. | Try the flows on a device or the phone player (`build/preview/project/project-flows.png` shows every screen) and accept or name changes. | OWNER | S3.3.3.1 to S3.3.3.4, ADR 0028 |
+| OI-45 | **Try and accept the PROJECT section, NEW (BLANK) and INIT (ADR 0028 and its addendum).** Rewritten 19 Dec 2026 after the owner tried the first build ("1 reset 2 keep 3 ... a project section would be nice like the digitakt"). To try: open PROJECT from any page (the chip above the four values, SHIFT + REC, MENU) and back; SAVE, SAVE AS with a name, LOAD, FACTORY DEMO; NEW (BLANK) – everything resets to the blank project's data, INIT on every track; CLEAR ALL PATTERNS / TRACKS; UNDO / REDO; the 1.5 s hold and the DATA way; SOUND F6 INIT. Choices met by default, each the owner may change: the reviewer's exception that NEW keeps MOTION and the MIDI mode (CALM is an accessibility setting); INIT's sound (the fundamental, COMBO gate, medium decay); the blank project's 120 BPM, silent spring, leveller off; INIT last in the browser; the chip's place and text; SHIFT + REC; 7 slots; 1.5 s. | `CLAUDE.md` rule 3: nothing is a default until the owner has used it and accepted it. | Try it (`build/preview/project/project-flows.png` shows every screen), listen to INIT, accept or name changes. | OWNER | S3.3.3.1 to S3.3.3.6, ADR 0028 |
 | OI-46 | **Two confirm behaviours.** Project-wide actions use the warning + hold (ADR 0028); the small undoable clears and pastes inside one pattern keep SURE? + UNDO (ADR 0019), as the owner's request said to keep them unchanged. | One behaviour is easier to learn; a 1.5 s hold for every track clear would slow everyday editing. | Decide: keep both (recommended: the small ones are one press from UNDO), or move the small clears to the warning too. | OWNER | ADR 0019, ADR 0028 |
 
 ### 11.2 Closed
@@ -5606,11 +5679,12 @@ All functional requirements by domain. The Status column is the status of the re
 | REQ-SEQ-022 | When the host loops, the sequencer shall wrap on the exact frame of the loop point. | functional | Should | unit test | S3.1.1.3 | B04 | done |
 | REQ-SEQ-023 | The metronome shall click on the quarter notes of the sequencer clock at every pattern scale. | functional | Should | unit test | S3.2.4.1 | B04 | done |
 | REQ-SEQ-024 | A negative micro timing on step 1 shall play at the end of the previous round, once. | functional | Should | unit test | S3.1.3.3 | B04 | done |
-| REQ-SEQ-025 | A PROJECT tab (SHIFT + F1 on PLAY) shall offer SAVE, SAVE AS (slot + name by encoders, DATA, pads, touch), LOAD (a slot or the factory demo) and UNDO. | functional | Must | unit test | S3.3.3.1 | B22 | in progress |
+| REQ-SEQ-025 | A PROJECT section shall offer SAVE, SAVE AS (slot + name by encoders, DATA, pads, touch), LOAD (a slot or the factory demo) and UNDO. | functional | Must | unit test | S3.3.3.1 | B22 | in progress |
 | REQ-SEQ-026 | The number of slots shall be a named constant derived from the tightest store (`RP_SLOTS` = 7). | functional | Must | unit test | S3.3.3.1 | B22 | in progress |
-| REQ-SEQ-027 | NEW shall give the blank data's empty pattern everywhere, no song, the blank tempo; it keeps effects, keyboard, MOTION, metronome and slots; UNDO brings the old one back. | functional | Must | unit test | S3.3.3.2 | B22 | in progress |
+| REQ-SEQ-027 | NEW shall load the blank project from data (`new-project.txt`): INIT everywhere, no notes, no song, its effects, keyboard and tempo; it keeps only MOTION, the MIDI mode and the slots; UNDO brings the old one back. | functional | Must | unit test | S3.3.3.2 | B22 | in progress |
 | REQ-SEQ-028 | CLEAR ALL PATTERNS shall erase every trig, lock and lane in all 64 patterns and the song rows, and keep kits, lengths, tempos, effects, mutes and slots. | functional | Should | unit test | S3.3.3.3 | B22 | in progress |
 | REQ-SEQ-029 | CLEAR ALL TRACKS shall set every track's sound in all 64 patterns to the blank kit, and keep every trig, lock, the song, tempos, effects and slots. | functional | Should | unit test | S3.3.3.3 | B22 | in progress |
+| REQ-SEQ-030 | The library shall hold INIT (data, last), the plain init sound; the empty pattern's kit is INIT x 8; a note on it is audible, below full scale, without DC. | functional | Must | unit test | S3.3.3.5 | B22, B23 | in progress |
 
 ### REQ-UI
 
@@ -5652,4 +5726,6 @@ All functional requirements by domain. The Status column is the status of the re
 | REQ-UI-034 | Every project-wide destructive action shall open one warning (name, three plain lines, CANCEL first, a state line) and need the wide key F2 - F6 or pad 16 held 1.5 s of audio time; an early release does nothing; it runs once; anything else closes it. | accessibility | Must | unit test | S3.3.3.4 | B16, B22 | in progress |
 | REQ-UI-035 | The confirm shall also work without a hold: DATA right 12 detents, then one press (FOCUS, NFR-A11Y-011); MOTION CALM shows a stepped bar; nothing blinks. | accessibility | Must | unit test | S3.3.3.4 | B16, B22 | in progress |
 | REQ-UI-036 | The vibe-check random mix shall never complete a confirm; the action stops the sequencer through the ring with no click. | reliability | Must | unit test | S3.3.3.4 | B22 | in progress |
+| REQ-UI-037 | SOUND F6 INIT puts INIT on the selected track, with SURE? and UNDO; B browses to INIT. | functional | Should | unit test | S3.3.3.5 | B23 | in progress |
+| REQ-UI-038 | PROJECT is a section of its own, opened from every page by a chip always in one place, SHIFT + REC and MENU; a described list; BACK returns. | usability | Must | unit test | S3.3.3.6 | B23 | in progress |
 

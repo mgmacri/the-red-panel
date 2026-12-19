@@ -65,9 +65,9 @@ static const char *const PLAY_HELP[] = {
   "A / B / DATA", "track / browse sounds (UNDO SOUND chip) / pattern",
   "TABS", "the eight tracks: tap one (or A)",
   "K1-K6", "SOUND  GATE  MATRIX  KEYS  FX  SEQ",
-  "F1 F2 / F3", "HARMONICS (SHIFT: PROJECT), GATE / MOTION FULL-CALM",
+  "F1 F2 / F3", "to HARMONICS, GATE / MOTION: FULL or CALM (still)",
   "F4 / F5 / F6", "strike / mute the track / FILL (SHIFT + F6: stays on)",
-  "SHIFT", "tap = latched (chip bottom right); tap again = off",
+  "SHIFT", "tap = latch (chip bottom right); SHIFT + REC = PROJECT",
   "FOCUS", "hold DATA pressed 0.6 s: DATA walks, a push uses",
   "PLAY STOP REC", "the sequencer (SHIFT + PLAY continues)",
   "OCT - / +", "keyboard octave (shown as OCT in the strip)",
@@ -89,11 +89,11 @@ static void harm_bars(int x, int y, int w, int h, int t)
 static void play_draw(void)
 {
   /* F3 was MATRIX (the same as K3): now MOTION – FULL (smoothed) / CALM (still), lit while CALM (R02) */
-  const char *cap[6] = { UI.shift ? "PROJECT" : "HARM", "GATE", "MOTION", "STRIKE", "MUTE", "FILL" };   /* SHIFT + F1: PROJECT (ADR 0028) */
+  static const char *const cap[6] = { "HARM", "GATE", "MOTION", "STRIKE", "MUTE", "FILL" };
   static rpui_level mood;
   int t = UI.track, font = VG_BIG | VG_X2;
   float g = rpui_glow(t), pk = clamp01(ST.peak_l > ST.peak_r ? ST.peak_l : ST.peak_r), raw = clamp01(ST.glow[t]);
-  const char *name = rp_snd(t)->name[0] ? rp_snd(t)->name : "INIT";
+  const char *name = rp_snd(t)->name[0] ? rp_snd(t)->name : "NO NAME";
   rpw_panel(BX, BY, 306, BH, "HARMONIC OSCILLATOR");
   if (vg_text_width(name, font) > 290) font = VG_BIG;
   vg_text(name, BX + 10, BY + (font == VG_BIG ? 36 : 25), font, RPC_CREAM, VG_LEFT);
@@ -120,7 +120,7 @@ static int play_event(const vibe_event *e)
   if (common_keys(e)) return 1;
   if (e->type != VIBE_EV_BUTTON) return 0;
   switch (e->id) {
-    case VB_F1: if (e->down) { if (UI.shift) rpui_proj_open(); else { rpui_goto(RPP_SOUND); rpui_set_tab(0); } } return 1;
+    case VB_F1: if (e->down) { rpui_goto(RPP_SOUND); rpui_set_tab(0); } return 1;
     case VB_F2: if (e->down) rpui_goto(RPP_GATE); return 1;
     case VB_F3: if (e->down) rpui_motion_toggle(); return 1;
     case VB_F6:                          /* FILL while held; SHIFT + F6 latches it (R04: no held gesture needed) */
@@ -424,11 +424,12 @@ static const tabdef *cur_def(int *which, int *tab)
 static void table_draw(void)
 {
   int g, t, set; const tabdef *d = cur_def(&g, &t);
-  const char *cap[6] = { d->cap[0][0] ? d->cap[0] : "-", d->cap[1][0] ? d->cap[1] : "-", "-", "STRIKE", "MUTE", "-" };
+  const char *cap[6] = { d->cap[0][0] ? d->cap[0] : "-", d->cap[1][0] ? d->cap[1] : "-", "-", "STRIKE", "MUTE",
+                         g ? "-" : rpui_cap(RPUI_ACT_SOUND_INIT, "TO INIT") };   /* SOUND F6: the track's sound to INIT (ADR 0028) */
   set = d->cap[1][0] ? set_of[g][t] & 1 : 0;
   d->body(set);
   for (int i = 0; i < 4; i++) { if (d->p[set][i] >= 0) rpw_param(i, d->p[set][i]); else rpw_empty(i); }
-  rpw_softkeys(cap, common_lit() | (d->cap[1][0] ? 1u << set : 0u));
+  rpw_softkeys(cap, common_lit() | (d->cap[1][0] ? 1u << set : 0u) | (!g && rpui_armed(RPUI_ACT_SOUND_INIT) ? 32u : 0u));
 }
 
 static int table_event(const vibe_event *e)
@@ -441,6 +442,16 @@ static int table_event(const vibe_event *e)
     if (e->down && d->cap[1][0]) set_of[g][t] = (uint8_t)(e->id - VB_F1);
     return 1;
   }
+  if (e->type == VIBE_EV_BUTTON && e->id == VB_F6 && !g) {       /* INIT SOUND: SURE?, then UNDO on the same key (R05) */
+    char b[24], n[4];
+    if (!e->down) return 1;
+    if (rpui_undo_take(RPUI_ACT_SOUND_INIT)) return 1;
+    rpui_app(rpui_app(rpui_app(b, "T"), vg_itoa(UI.track + 1, n)), " TO INIT SOUND?");
+    if (!rpui_confirm(RPUI_ACT_SOUND_INIT, b)) return 1;
+    rpui_undo_save(RPUI_ACT_SOUND_INIT, RPUI_UNDO_TRACK, UI.track);
+    rpui_sound_init(UI.track);
+    return 1;
+  }
   return 0;
 }
 
@@ -449,10 +460,10 @@ static const char *const SOUND_HELP[] = {
   "TABS", "HARMONICS SCAN TIMBRE MOD OSC PITCH/MIX NOISE",
   "F1 / F2", "H 1-4 / H 5-8, SCAN / SERIES, FM / AM, PITCH / MIX",
   "SERIES NOISE", "SCAN F2: SERIES; NOISE tab: NOISE, N.COLOR, F>NOISE",
-  "F4 / F5", "STRIKE: play the track / MUTE it",
-  "A / B / DATA", "track / browse sounds (UNDO SOUND chip) / pattern",
+  "F4 F5 / F6", "STRIKE, MUTE / TO INIT: the track's sound to INIT (twice)",
+  "A / B / DATA", "track / browse sounds (INIT first; UNDO SOUND) / pattern",
   "LOCK S5 (header)", "a SEQ step is latched: the values LOCK it (L)",
-  "SHIFT", "tap = latched (chip bottom right); tap again = off",
+  "SHIFT", "tap = latch (chip bottom right); SHIFT + REC = PROJECT",
   "FOCUS", "hold DATA pressed 0.6 s: DATA walks, a push uses",
   "RETURN", "back to PLAY (first lets go of a latched step)",
   "PADS / < >", "VIBE FM: pads 1-8 play, 9-16 mute; < > = tabs",
@@ -465,7 +476,7 @@ static const char *const GATE_HELP[] = {
   "F4 / F5", "STRIKE: play the track (watch the lamp) / MUTE",
   "A / B / DATA", "track / browse sounds (UNDO SOUND chip) / pattern",
   "LOCK S5 (header)", "a SEQ step is latched: the values LOCK it (L)",
-  "SHIFT", "tap = latched (chip bottom right); tap again = off",
+  "SHIFT", "tap = latch (chip bottom right); SHIFT + REC = PROJECT",
   "FOCUS", "hold DATA pressed 0.6 s: DATA walks, a push uses",
   "RETURN", "back to PLAY (first lets go of a latched step)",
   "PADS / < >", "VIBE FM: pads 1-8 play, 9-16 mute; < > = tabs",
@@ -716,7 +727,7 @@ static const char *const KEYS_HELP[] = {
   "F1 F2 F3", "ARP, HOLD, LEGATO on / off (lit = on)",
   "F4 / F5 / F6", "strike / mute / next preset (KEYBOARD: MIDI)",
   "A / B / DATA", "track / browse sounds (UNDO SOUND chip) / pattern",
-  "SHIFT", "tap = latched (chip bottom right); tap again = off",
+  "SHIFT", "tap = latch (chip bottom right); SHIFT + REC = PROJECT",
   "FOCUS", "hold DATA pressed 0.6 s: DATA walks, a push uses",
   "RETURN", "back to PLAY",
   "PADS 1-8 (FM)", "preset 1-4, ARP, HOLD, LEGATO, arp mode",
@@ -873,7 +884,7 @@ static const char *const FX_HELP[] = {
   "MIXER", "A or a tap on a strip = the track;  F6 SOLO",
   "F4 / F5", "strike the track / mute it",
   "A / B / DATA", "track / browse sounds (UNDO SOUND chip) / pattern",
-  "SHIFT", "tap = latched (chip bottom right); tap again = off",
+  "SHIFT", "tap = latch (chip bottom right); SHIFT + REC = PROJECT",
   "FOCUS", "hold DATA pressed 0.6 s: DATA walks, a push uses",
   "RETURN", "back to PLAY",
   "PADS (VIBE FM)", "1-8 play the tracks, 9-16 mute them",

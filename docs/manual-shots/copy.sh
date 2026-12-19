@@ -17,8 +17,8 @@ for n in play-idle play-playing home-play home-seq-grid sound-harmonics sound-sc
 done
 # the PROJECT chapter (14): the scripted tour of ADR 0028 on the factory project (tools/preview/project.sh)
 sh tools/preview/project.sh build/red-panel.wasm
-for n in play-shift menu saveas-named unsaved load warn-new hold-half done-new warn-clear-patterns warn-clear-tracks \
-         turn-full warn-replace calm-hold-half; do
+for n in play-chip seq-shift section saveas-named load warn-new new-sound hold-half done-new warn-clear-patterns \
+         warn-clear-tracks turn-full warn-replace calm-hold-half; do
   f=$(ls build/preview/project/p*-"$n".png | head -n 1); cp "$f" "docs/img/manual/project-$n.png"
 done
 echo "copied to docs/img/manual/"

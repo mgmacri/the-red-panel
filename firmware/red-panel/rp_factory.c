@@ -8,6 +8,7 @@
  *   rp/sounds.bin   the sound library: what the browse offers (rp_factory_sound*), by name
  *   rp/blank.bin    the empty pattern: what an untouched pattern slot holds (rp_pattern_init -> rp_factory_blank)
  *   rp/head.bin + rp/p<NN>.bin   the factory project itself, loaded into RP
+ *   rp/new/head.bin   the blank project PROJECT > NEW gives (data/factory/new-project.txt, ADR 0028)
  */
 #include "rp_factory.h"
 
@@ -80,5 +81,13 @@ void rp_factory_load(void)
 int rp_factory_read(rp_project *d, int *open)
 {
   need();
-  return rp_store_files_read(RP_FACTORY_FILES, RP_FACTORY_NFILES, d, open);
+  return rp_store_files_read(RP_FACTORY_FILES, RP_FACTORY_NFILES, 0, d, open);
+}
+
+/* the blank project (data/factory/new-project.txt -> rp/new/head.bin, ADR 0028): no pattern in use, so every pattern is
+   the empty pattern of blank.txt (the INIT kit) */
+int rp_factory_new(rp_project *d)
+{
+  need();
+  return rp_store_files_read(RP_FACTORY_FILES, RP_FACTORY_NFILES, "rp/new/", d, 0);
 }

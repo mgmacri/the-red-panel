@@ -61,12 +61,13 @@ static void test_tables(void)
     for (int a = 0; a < RP_SRC_COUNT; a++)
       for (int d = 0; d < RP_DST_COUNT; d++)
         CHECK(s.mtx_amt[a][d] >= -100 && s.mtx_amt[a][d] <= 100, "%s: route %d>%d amount %d", nm, a, d, s.mtx_amt[a][d]);
-    CHECK((s.mtx_on[RP_SRC_ENV] >> RP_DST_LPG) & 1, "%s: no ENV -> LPG route", nm);
+    /* every played sound opens its gate through the matrix (ADR 0005); INIT, the init patch, routes nothing (test_init) */
+    if (strcmp(nm, "INIT")) CHECK((s.mtx_on[RP_SRC_ENV] >> RP_DST_LPG) & 1, "%s: no ENV -> LPG route", nm);
   }
+  /* the empty pattern's kit is INIT on every track (ADR 0028, addendum; was eight different sounds) */
   rp_sound kit[RP_TRACKS];
   rp_factory_kit(kit);
-  for (int t = 0; t < RP_TRACKS; t++)
-    for (int u = 0; u < t; u++) CHECK(strcmp(kit[t].name, kit[u].name), "kit tracks %d and %d are both '%s'", u, t, kit[t].name);
+  for (int t = 0; t < RP_TRACKS; t++) CHECK(!strcmp(kit[t].name, "INIT"), "kit track %d is '%s', not INIT", t + 1, kit[t].name);
 }
 
 /* ---- 2. every sound at note 60, velocity 0.8, a short key (a sound that needs a held key fails here) ------------- */
@@ -381,8 +382,8 @@ static void test_song_data(void)
   /* A01 is the old A04, moved: the whole pattern byte for byte (its kit, its line, its FILL drums) */
   CHECK(!memcmp(&RP.pat[0], &old[3], sizeof RP.pat[0]), "A01 is not the old A04, byte for byte");
   /* the pool: 23 sounds, then the 606 kit (23 .. 28); LANTERN's seven voices are gone (section 8 checks the kit); the
-     acid sounds of the removed A03 stay (they are presets, not a song) */
-  CHECK(rp_factory_sound_count() == 29, "%d factory sounds, want 29", rp_factory_sound_count());
+     acid sounds of the removed A03 stay (they are presets, not a song); INIT last (ADR 0028) */
+  CHECK(rp_factory_sound_count() == 30, "%d factory sounds, want 30 (29 + INIT)", rp_factory_sound_count());
   static const char *const GONE[7] = { "ROOT", "PEDAL", "BLOOM", "GLASS", "HOLLOW", "AIR", "FULL SAW" };
   for (int i = 0; i < rp_factory_sound_count(); i++)
     for (int k = 0; k < 7; k++) CHECK(strcmp(rp_factory_sound_name(i), GONE[k]), "sound %d is LANTERN's %s (removed)", i, GONE[k]);
@@ -407,7 +408,7 @@ static void test_song_data(void)
     pats += p->used != 0;
     if (in_use) continue;
     for (int t = 0; t < RP_TRACKS; t++) for (int st = 0; st < RP_STEPS; st++) trigs += !!(p->seq[t].step[st].flags & (RP_ST_TRIG | RP_ST_LOCK));
-    CHECK(!p->used && !p->name[0] && !trigs && p->length == 16 && p->bpm == 108.0f && !strcmp(p->sound[0].name, "BONGO LO"),
+    CHECK(!p->used && !p->name[0] && !trigs && p->length == 16 && p->bpm == 108.0f && !strcmp(p->sound[0].name, "INIT"),
           "%c%02d: an empty pattern with the default kit (used %d, '%s', %d steps set)", 'A' + i / 16, i % 16 + 1, p->used, p->name, trigs);
     CHECK(strcmp(p->name, "POSSUM STRUT") && strcmp(p->name, "BACKBONE") && strcmp(p->name, "ACID"), "%c%02d: an old demo pattern", 'A' + i / 16, i % 16 + 1);
   }
@@ -1049,10 +1050,58 @@ static void test_mf_mix(void)
   memset(&tr, 0, sizeof tr);
 }
 
+
+/* ---- INIT (ADR 0028, addendum): the plainest audible sound, the init patch of this instrument. It is the last of
+   the library, the empty pattern's kit on every track, and what a blank project (new-project.txt) and CLEAR ALL TRACKS
+   give. Every parameter is at its neutral value: the depths and extras 0 (the harmonics above the fundamental, fold,
+   wood, FM, AM, resonance, gate level, porta, send, series, noise, scan mix), the fundamental full, every other parameter
+   its descriptor's default; no route on, every amount 0. Played, it sounds: audible, not clipping, no DC. */
+static void test_init(void)
+{
+  static const int ZERO[] = { RP_H2, RP_H3, RP_H4, RP_H5, RP_H6, RP_H7, RP_H8, RP_FOLD, RP_WOOD, RP_FM, RP_AM, RP_LPG_RESO,
+                              RP_LPG_LEVEL, RP_PORTA, RP_SEND, RP_SERIES, RP_NOISE, RP_FG_NOISE, RP_SCAN_MIX };
+  int n = rp_factory_sound_count(), off = 0, k;
+  rp_sound s;
+  CHECK(n > 0 && !strcmp(rp_factory_sound_name(n - 1), "INIT"), "INIT is the library's last sound");
+  rp_factory_sound(n - 1, &s);
+  for (int i = 0; i < RP_P_COUNT; i++) {
+    float want = RP_PARAM[i].def;
+    for (k = 0; k < (int)(sizeof ZERO / sizeof ZERO[0]); k++) if (ZERO[k] == i) want = 0.0f;
+    if (i == RP_H1) want = 1.0f;
+    if (fabsf(s.p[i] - want) > 1e-6f) { printf("  INIT: %s is %g, neutral is %g\n", RP_PARAM[i].id, (double)s.p[i], (double)want); off++; }
+  }
+  for (int a = 0; a < RP_SRC_COUNT; a++) { if (s.mtx_on[a]) off++; for (int b = 0; b < RP_DST_COUNT; b++) if (s.mtx_amt[a][b]) off++; }
+  CHECK(!off, "INIT: %d values away from neutral (listed above; none expected)", off);
+  { rp_sound kit[RP_TRACKS]; rp_factory_kit(kit);
+    for (int t = 0; t < RP_TRACKS; t++) CHECK(!memcmp(&kit[t], &s, sizeof s), "the empty pattern's track %d is not INIT", t + 1); }
+  { static rp_project blank; int used = 0, init = 1;
+    CHECK(rp_factory_new(&blank) == 0, "the blank project (rp/new/head.bin) loads");
+    for (int i = 0; i < RP_PATTERNS; i++) { used += blank.pat[i].used; for (int t = 0; t < RP_TRACKS; t++) init &= !memcmp(&blank.pat[i].sound[t], &s, sizeof s); }
+    CHECK(!used && init && blank.song_len == 0 && !blank.song_mode && blank.bpm == 120.0f && blank.fx[RP_FX_SPRING_MIX] == 0.0f && blank.fx[RP_FX_COMP_ON] == 0.0f,
+          "the blank project: no pattern in use (%d), INIT everywhere (%d), no song, 120 bpm, the spring silent, the leveller off", used, init); }
+  /* a note on INIT: audible, no clip, no DC (test_sounds checks every sound the same way; this is the one that must) */
+  boot();
+  RP.pat[0].sound[0] = s;
+  for (int t = 1; t < RP_TRACKS; t++) RP.pat[0].sound[t].p[RP_LEVEL] = 0.0f;
+  rp_voice_note_on(0, 60, 0.8f, 0, 0);
+  float peak = 0.0f; double sum = 0, e = 0; long nfr = 0; int clip = 0;
+  for (k = 0; k < (int)(1.0f * SR / 32.0f); k++) {
+    if (k == (int)(0.2f * SR / 32.0f)) rp_voice_note_off(0, -1);
+    memset(cl, 0, sizeof cl); memset(cr, 0, sizeof cr); memset(cs, 0, sizeof cs);
+    rp_voice_render(cl, cr, cs, 32, 120.0f);
+    for (int j = 0; j < 32; j++) { float a = fabsf(cl[j]); if (a > peak) peak = a; if (a >= 0.999f) clip++; sum += cl[j]; e += (double)cl[j] * cl[j]; }
+    nfr += 32;
+  }
+  double pk = dB(peak), rms = dB(sqrt(e / (double)nfr)), dc = dB(fabs(sum) / (double)nfr / (peak > 0 ? peak : 1));
+  printf("  INIT        peak %6.1f  rms(1 s) %6.1f  dc %6.1f\n", pk, rms, dc);
+  CHECK(pk > -24.0 && !clip && dc < -40.0, "INIT: peak %.1f dBFS (audible above -24), %d clipped, DC %.1f dB", pk, clip, dc);
+}
+
 int main(void)
 {
   test_tables();
   test_sounds();
+  test_init();
   test_velocity();
   test_demo_data();
   test_demo_mix();
