@@ -70,3 +70,43 @@ jobs:
             build/wasmtest
             build/test-logs
           if-no-files-found: ignore
+
+  # The browser player on GitHub Pages (https://mgmacri.github.io/the-red-panel/): after the tests pass on main, the
+  # page from mobile/ and the firmware this run just built go to the gh-pages branch. Nothing else lives on that branch.
+  pages:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: site
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: red-panel
+          path: built
+
+      - name: Copy the player, the firmware and the licence; push only if something changed
+        run: |
+          cp src/mobile/index.html site/index.html
+          cp built/red-panel.wasm site/red-panel.wasm
+          cp src/LICENSE site/LICENSE
+          touch site/.nojekyll
+          cd site
+          git add -A
+          if git diff --cached --quiet; then echo "Pages: nothing changed"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Player and firmware from ${GITHUB_SHA}"
+          git push origin gh-pages
